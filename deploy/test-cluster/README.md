@@ -10,14 +10,21 @@ are kept out of the repository, in the untracked `CLAUDE.local.md`.
 | node-a | 192.0.2.1 | 7537 | 1983 | 8183 |
 | node-b | 192.0.2.2 | 7537 | 1983 | 8183 |
 | node-c | 192.0.2.3 | 7537 | 1983 | 8183 |
+| node-d | 192.0.2.4 | 7537 | 1983 | 8183 |
 
 Any node serves any client; the cluster is one broker. Connect to whichever
 is up. The ports keep clear of other sessions' test nodes on Dannan's 7437.
 
-Three nodes. A fourth, node-d, served from 2026-11-15 and left the build
-cluster for good on 2026-11-24 (the maintainer's word: its machine became
-another project's node). Three nodes keep a majority (2 of 3) through any
-one loss. Each stays a build machine too: the unit holds lir-node's memory
+Four nodes, a majority of 3 of 4 through any one loss. The first node-d
+served from 2026-11-15, left the build cluster on 2026-11-24 and was
+retired on 2026-12-01. A new node-d, on another build node, joined on
+2026-12-01 (the maintainer's word).
+
+On the old code a retirement is local to each node. A node joining later
+learns the retired ids from its peers and counts them as members. After
+it joins, compare its `$lir/nodes/<id>` reading with the others' and
+retire on it each id they no longer count (stop, `--retire`, start, as
+below). Each stays a build machine too: the unit holds lir-node's memory
 (MemoryMin, OOMScoreAdjust) against a build that runs out.
 
 ## Coordinating through it
@@ -87,7 +94,7 @@ release build: `LIR_ONLY=<name>` does one node, for a rolling upgrade, and
 `node.yaml.in`) and restarts. `LIR_DEPLOY_DIR` (default `/opt/lir-cluster`)
 and `LIR_DEPLOY_USER` (default `lir`, which must exist) say where and as whom
 each node runs; the unit is made from `lir-node.service.in`. Its arguments are
-the build and the three `NAME=ADDRESS` pairs:
+the build and every node's `NAME=ADDRESS` pair:
 
 ```
 LIR_ONLY=node-b sh deploy/test-cluster/install.sh root@192.0.2.2:/root/lir-work/<build>/release \

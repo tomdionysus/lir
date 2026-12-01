@@ -11,6 +11,39 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-01, evening: a fourth node joins the standing cluster; the plan read against Dagda 0.5.0
+
+- **node-d joins again, on another build node** (the maintainer's word,
+  through the coordinator, confirmed in this session). It runs the deployed
+  old code (`4762186`, Dannan 0.9.2), copied from node-a, as a system user
+  from the default deploy directory, with a node of its own (the build
+  node's own users' directories left alone). Board notes went up before and
+  after. The three existing nodes were not restarted; each one's
+  `cluster.bootstrap` now names the new node (each original kept beside it). Majority 3 of 4.
+- Found: the new node first took a roster of 6. It still had the node-d
+  id retired that morning, and an old id on node-c's other port. On the old
+  code a retirement is local to each node, so a node that joins later
+  learns retired ids again and counts them toward its majority. It would
+  have called itself a minority with one node down. Both ids were retired
+  on the new node alone (stop, `--retire`, start). Every node then read 4
+  members, 4 reachable, and the board answered on the new node's HTTP port
+  with the same claims as node-a.
+- Open: the new node's kernel has no `cgroup_enable=memory`, so the unit's
+  memory settings do nothing there. Changing it needs a reboot, which is
+  the maintainer's call.
+- `ACTIVE.md` read against what Dannan and Dagda have released (`6422bf2`).
+  Dagda 0.5.0 unblocks retained messages. Its leases do not carry Lir's
+  client-id and will design: there is no take-over from a present holder,
+  no release, the absence window is node-wide (10 minutes), and a claim
+  needs a majority. Lir never asked for those; the ask went to Dagda
+  through the coordinator, and wills and 0.3.0 wait on it. Also brought
+  into line: Dannan 0.14.0 (atomic commit, Boost 1.92.0), and item 31
+  (selective interest) with DTLS after 0.15.0. Nothing in Lir is RSA.
+
+**Handoff.** Answer Dannan's slow-peers questions first, then step 1 of
+"Next" (the repin), then retained messages. Dagda's D5 answer comes to
+this session directly. No cores are held.
+
 ## 2026-12-01: node-d retired from the standing cluster
 
 The maintainer chose to retire node-d now, on the old code. Its id
