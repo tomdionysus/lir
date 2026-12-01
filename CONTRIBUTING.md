@@ -11,12 +11,12 @@ Dannan the network layer (`../dannan`), Dagda the store (`../dagda`) and
 Lugh the directory (`../lugh`). `../dagda/TODO/2026-11-03-stack.md` says
 what each owns. Hosted systems use Dannan as their network layer and Dagda
 for what they persist, and no code is duplicated between the projects (the maintainer,
-2026-11-03). Lir links Dannan now and Dagda as its nouns ship; an optional
-Lugh plugin will link Lugh's client library, and Lir builds without it (the
+2026-11-03). Lir links Dannan now and Dagda as its nouns ship; the optional
+Lugh plugin links Lugh's client library, and Lir builds without it (the
 maintainer, 2026-11-14). Lir is an MQTT broker, clustered and distributed
 on Dannan, rewritten from scratch on 2026-11-20 from the design in
 `TODO/2026-11-20-rewrite-design.md` (the maintainer's original:
-`TODO/2026-11-03-lir-plan.md`, with `TODO/2026-11-04-lir-sections.md`).
+`TODO/archive/2026-11-03-lir-plan.md`, with `TODO/archive/2026-11-04-lir-sections.md`).
 
 `../dannan/CONTRIBUTING.md` is the reference text for the conventions the
 projects share. This file follows it in everything but the project's name,
@@ -72,8 +72,9 @@ cmake --build build -j8
 Dannan is fetched into the build tree at the tag pinned in `CMakeLists.txt`
 (`LIR_DANNAN_TAG`), from the checkout at `../dannan` or from the repository
 `-DLIR_DANNAN_REPOSITORY` names, a path or a URL. Building Lir never touches
-`../dannan`. `-DLIR_BUILD_SERVER=OFF` builds only the codec (`lir::mqtt`),
-as a project that fetches Lir builds it.
+`../dannan`. `-DLIR_BUILD_SERVER=OFF` builds only the codec (`lir::mqtt`)
+and the client (`lir::client`), as a project that fetches Lir builds them.
+`-DLIR_LUGH=ON` adds the Lugh plugin, fetching Lugh at `LIR_LUGH_TAG`.
 
 Run the test binary rather than `ctest`. `tools/ci.sh <step>` is one CI step
 on Debian 13, as the nodes have it: `check` (the header block and the
@@ -90,8 +91,9 @@ The project's own sessions build and test on the shared build servers
 only, never on the workstation (the maintainer, 2026-11-14): claim cores on the board
 (`deploy/test-cluster/README.md`), run `tools/ci.sh <step>` with `LIR_CI_JOBS`
 no more than the cores claimed, under `nice 19`, and release the claim when
-the job ends. Sanitizers run at the release gate, or to hunt a bug that
-cannot be pinned any other way. A test is repeated only for a stated reason:
+the job ends. Sanitizers and fuzzing run before a feature merges onto
+`develop` and at the release gate, or to hunt a bug that cannot be pinned
+any other way. A test is repeated only for a stated reason:
 a flaky test, odd behaviour, or a fix.
 
 `-DLIR_BUILD_FUZZING=ON` (clang only) builds the libFuzzer targets in
@@ -102,14 +104,15 @@ Lir has no compose bed. Its proof on real machines is the standing cluster
 (`deploy/test-cluster/`), upgraded by hand and only with the maintainer's approval.
 
 Write tests from the design and the laws, not from the current behaviour. A
-test is never deleted.
+test is never deleted, unless the code it tests leaves Lir, and the record
+says so.
 
 ## Dependencies
 
 Dannan, Dagda (as its nouns ship), Boost (Asio, and Beast and JSON, which
 are part of it) and OpenSSL 3, plus GoogleTest for the test build. yaml-cpp
-comes with Dannan, whose settings reader `lir-node` will use. The optional
-Lugh plugin will add Lugh's `lugh_client`. The tests require `mosquitto_pub`
+comes with Dannan, whose node-program helper and settings reader `lir-node`
+runs on. The optional Lugh plugin adds Lugh's `lugh_client`. The tests require `mosquitto_pub`
 and `mosquitto_sub`, a real MQTT client. Prefer writing something by hand
 over adding a library, and say so if a dependency really is the right call.
 
@@ -121,9 +124,12 @@ headers in `lir/include/lir/`, subsystems in `lir/<subsystem>/`,
 interfaces in `lir/contract/`, tests in `lir/test/` (one binary
 `lir_tests`, fixtures in `lir/test/fixtures/`), fuzz targets in `lir/fuzz/`,
 tools in `tools/`. No presets. Lir adds `lir_mqtt` (the codec, its own
-target, in `lir/mqtt/`), will add `lir/client/` (the client library, its
-own target), and has `deploy/test-cluster/` (the standing cluster's unit, config
-and install script), and has no `test/compose/`.
+target, in `lir/mqtt/`) and `lir_client` (the client library, its own
+target, in `lir/client/`); the broker's subsystems are `lir/broker/`,
+`lir/edge/`, `lir/auth/` and `lir/system/`, and `tools/lir_node.cpp` is the
+node. `config/config.yaml` and `deploy/lir.service.in` are the `lir`
+package's; `deploy/test-cluster/` is the standing cluster's unit, config and
+install script. There is no `test/compose/`.
 
 ## Shared code
 

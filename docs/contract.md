@@ -90,8 +90,9 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   [`conformance.md`](conformance.md).
 - **Signing in:** a Lugh access token as the CONNECT password, or by the
   MQTT 5 authentication method, when the Lugh plugin is on; anonymous
-  clients refused unless a node allows them, then held to a configured
-  scope set.
+  clients refused unless a node allows them, then held to configured
+  publish, retain and subscribe topic filters (the maintainer,
+  2026-11-22).
 - **Topic scopes**, the grammar the maintainer decided on 2026-11-04
   (`../lugh/TODO/2026-11-04-oauth.md`, "Topic scopes, for Lir"):
   `"lir:" ("pub" | "sub" | "retain") ":" percent-encoded MQTT filter`.
@@ -104,15 +105,18 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
 - **The system topics**, JSON, subscribe-only for clients: `$lir/nodes/<id>`
   and `$dannan/nodes/<id>` (retained, each node its own), `$lir/cluster`
   (retained), `$lir/clients/connected` and `/disconnected` (events),
-  `$dannan/roster/joined`, `/left`, `/changed` (events). The old code
-  published `$lir/cluster` and the roster events from "the Lir node with
-  the lowest id", a special node the premise forbids: the rewrite keeps the
-  topics and finds them a shape with no special node, or asks the maintainer.
+  `$dannan/roster/joined`, `/left`, `/changed` (events). Each view is
+  rendered by the subscriber's own node from Dannan's roster and adverts,
+  and every payload says which node rendered it ("from"); a connection
+  event is published by the node that saw it. No node publishes for
+  another (`TODO/2026-11-22-system-topics.md`, built on `develop`). The
+  views sent at SUBSCRIBE carry RETAIN 1 though Lir stores nothing for
+  them.
 - **The operator's side** (the `lir-node` command line, `config.yaml`, the
   HTTP API, the rules engine, MQTT-SN's predefined topics as retained
   messages under `$lir/mqttsn/topics/`) is described in the old README at
   `e809114`. It is Lir's product, built again from the design's sections
-  (`TODO/2026-11-04-lir-sections.md`), and not a contract with another
+  (`TODO/archive/2026-11-04-lir-sections.md`), and not a contract with another
   system.
 
 ## 7. The HTTP endpoints the claim board uses

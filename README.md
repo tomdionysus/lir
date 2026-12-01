@@ -17,9 +17,12 @@ distributed system and network layer, and
 
 ## Status
 
-**The broker is not yet functional.** Lir is being rewritten from scratch,
-and no release yet contains a broker that serves clients. What a release
-holds today is the two libraries the stack's projects link:
+**No release yet contains the broker.** Lir is being rewritten from scratch.
+The broker on `develop` (`lir-node`) serves MQTT 5.0, 3.1.1 and 3.1 across a
+cluster over TCP, TLS and WebSocket, but only at QoS 0, with no retained
+messages, wills or persistent sessions until the Dagda pieces those need are
+in; it is released as 0.3.0 once retained messages and wills are. What a
+release holds today is the two libraries the stack's projects link:
 
 - `lir::mqtt`, the MQTT codec: every control packet of MQTT 5.0, 3.1.1 and
   3.1, encoded and decoded, with every MUST the specification states about a
@@ -31,7 +34,7 @@ holds today is the two libraries the stack's projects link:
   at every connect, and Lir's nodes found in Dannan's roster.
 
 The broker's progress is tracked in [`TODO/ACTIVE.md`](TODO/ACTIVE.md);
-what "supports MQTT" will mean is [`docs/conformance.md`](docs/conformance.md),
+what "supports MQTT" means, statement by statement, is [`docs/conformance.md`](docs/conformance.md),
 and the contract other systems build against is
 [`docs/contract.md`](docs/contract.md). Changes per release are in
 [`CHANGELOG.md`](CHANGELOG.md).
