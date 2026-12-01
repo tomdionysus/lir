@@ -28,9 +28,11 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   on the new node alone (stop, `--retire`, start). Every node then read 4
   members, 4 reachable, and the board answered on the new node's HTTP port
   with the same claims as node-a.
-- Open: the new node's kernel has no `cgroup_enable=memory`, so the unit's
-  memory settings do nothing there. Changing it needs a reboot, which is
-  the maintainer's call.
+- The new node's kernel lacked `cgroup_enable=memory`, so the unit's
+  memory settings did nothing there. On the maintainer's word the
+  coordinator added it and rebooted the node. It rejoined under its own
+  id, 4 of 4 reachable on every node, with its memory bounds in force.
+  node-a lacks it too; that is with the maintainer.
 - `ACTIVE.md` read against what Dannan and Dagda have released (`6422bf2`).
   Dagda 0.5.0 unblocks retained messages. Its leases do not carry Lir's
   client-id and will design: there is no take-over from a present holder,
