@@ -1,5 +1,7 @@
 # What full MQTT needs that Dannan does not provide: a second reading
 
+> Archived 2026-12-01: an independent reading of what full MQTT needs that Dannan does not provide, written as the rewrite began; the rewrite's design and requirements took it in.
+
 Written 2026-11-20 as an independent answer to the maintainer's question: "What is required to
 implement full MQTT that Dannan does not already provide, AND how would you do that
 building on top of Dannan?" Read from the design (`2026-11-03-lir-plan.md`, the

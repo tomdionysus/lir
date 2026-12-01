@@ -1,5 +1,7 @@
 # Lir design: the seven unwritten sections, the maintainer's answers
 
+> Archived 2026-12-01: the seven further sections of the maintainer's original design. The rewrite replaces it; its scope (WebSockets, MQTT-SN, the rules engine, history, Server Reference) is kept in TODO/ACTIVE.md's decisions.
+
 Asked in turn on 2026-11-04; all seven are answered. This file and
 `2026-11-03-lir-plan.md` are the design and the source of truth; the starter Claude Doc
 will be deleted. The answers are kept as given. A *Note* says where a later decision

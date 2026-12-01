@@ -1,5 +1,7 @@
 # Step 5: Lir on Dagda (design, 2026-11-13)
 
+> Archived 2026-12-01: built on the interim cluster's shape, which the premise of 2026-11-19 withdrew.
+
 Written as a draft for the maintainer on 2026-11-13. It maps Lir's interim state onto
 the nouns the maintainer ruled on that day (`ACTIVE.md`, Decisions;
 `../dagda/TODO/2026-11-13-three-systems-design.md`, "Ruled"), lists the

@@ -26,7 +26,7 @@ Lir has none. And more than "uses Dannan": "built on Dannan".
   none of these is Lir's to design. Lir inherits them by being made of
   Dannan's nouns, and Dagda's for what persists. The maintainer's design said so from
   the start: "It introduces no cluster-wide state of its own ... The table
-  is the whole contract" (`2026-11-03-lir-plan.md`, "What Lir takes from
+  is the whole contract" (`archive/2026-11-03-lir-plan.md`, "What Lir takes from
   Dannan").
 
 What follows:
@@ -206,7 +206,7 @@ What this says:
 
 A fresh agent, given the maintainer's design and the contracts and none of Lir's
 conclusions, answered the question in
-[`2026-11-20-second-reader.md`](2026-11-20-second-reader.md). It agrees
+[`archive/2026-11-20-second-reader.md`](archive/2026-11-20-second-reader.md). It agrees
 on the shape: transport, matching, the SUBACK hold, live order and the
 clock need only Dannan; everything MQTT keeps past a connection waits on
 Dagda's unshipped nouns. Where it differs:
