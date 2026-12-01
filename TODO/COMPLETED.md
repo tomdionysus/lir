@@ -11,6 +11,18 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-01: node-d retired from the standing cluster
+
+The maintainer chose to retire node-d now, on the old code. Its id
+(`921fdefc`) is the one agreed member none of the three live nodes is.
+A board note went up first. Then on node-a, node-b and node-c in turn:
+stop, `lir-node --retire`, start (each `"retired":true`). After the last
+restart, every node read majority 3 of 3 with none unreachable, and the
+board answered from node-a with every claim kept. A board note and word to
+the coordinator followed. Also brought into line: the maintainer's
+testing rules of 2026-12-01, in `ACTIVE.md` and CONTRIBUTING. The full
+matrix runs once per `x.y.0`; branches get a release build and the suite.
+
 ## 2026-11-24 to 2026-12-01: Dannan 0.12.1, node-d out, the plan rationalised
 
 - Dannan 0.12.1 pinned (a patch: only the call watchdog). Hosted CI green.

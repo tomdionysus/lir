@@ -91,9 +91,12 @@ The project's own sessions build and test on the shared build servers
 only, never on the workstation (the maintainer, 2026-11-14): claim cores on the board
 (`deploy/test-cluster/README.md`), run `tools/ci.sh <step>` with `LIR_CI_JOBS`
 no more than the cores claimed, under `nice 19`, and release the claim when
-the job ends. Sanitizers and fuzzing run before a feature merges onto
-`develop` and at the release gate, or to hunt a bug that cannot be pinned
-any other way. A test is repeated only for a stated reason:
+the job ends. Branches, merges and patch releases get a release build and
+the test suite there, with their sanitizers on hosted CI. The full matrix
+(sanitizers, fuzzing, coverage, tidy, packages) runs once, for an `x.y.0`
+release, a finding rerun by the configuration that found it until fixed;
+sanitizers otherwise only to hunt a bug that cannot be pinned any other way
+(the maintainer, 2026-12-01). A test is repeated only for a stated reason:
 a flaky test, odd behaviour, or a fix.
 
 `-DLIR_BUILD_FUZZING=ON` (clang only) builds the libFuzzer targets in

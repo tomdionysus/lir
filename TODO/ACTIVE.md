@@ -65,20 +65,12 @@ In short (the maintainer, 2026-11-19 and 20):
     RSA); 0.12.4, a stream channel keeps its order.
   - **Lugh 0.7.0** (on Dannan 0.12.4 and Dagda 0.5.0), for the plugin.
 - The standing cluster that carries the claim board runs the old code
-  (`4762186`, Dannan 0.9.2) on three build nodes. node-d left the build
-  cluster for good on 2026-11-24 and is still a member of its agreed
-  roster, so a majority needs 3 of 4: one more node down puts the board in
-  a minority. Correction (2026-12-01): the old code has
-  `lir-node --retire NODE_ID` (`cb13e37`, used on 2026-11-17 to retire a
-  stale member, one stopped node at a time), so node-d can be retired on
-  the cluster as it is, without a redeploy. The maintainer's ruling of
-  2026-11-25 ("wait for retained, build retire now") rested on the wrong
-  premise that it had none; it goes back to him. Every restart of that
-  cluster needs his word (`deploy/test-cluster/README.md`). Moving the
-  board onto current code needs retained messages and the board's HTTP
-  endpoints (`docs/contract.md`, section 7: `POST /publish`,
-  `GET /retained`, server-sent events), which wait on Dannan 0.13.0's HTTP
-  core.
+  (`4762186`, Dannan 0.9.2) on three build nodes, majority 3 of 3: node-d
+  was retired on 2026-12-01 with the old code's `lir-node --retire`.
+  Moving the board onto current code needs retained messages and its HTTP
+  endpoints (`docs/contract.md`, section 7), which wait on Dannan 0.13.0's
+  HTTP core. Every restart of that cluster needs the maintainer's word
+  (`deploy/test-cluster/README.md`).
 
 **Next, in this order.**
 1. Dagda 0.5.0 and Dannan 0.12.4: read both changelogs against Lir's code,
@@ -124,8 +116,16 @@ In short (the maintainer, 2026-11-19 and 20):
 - Features land on `develop` as one squash commit each, from a
   `feature/<name>` branch (the maintainer, 2026-11-20). Test once; a test
   is repeated only for a stated reason; no flaky test is tolerated.
-  Sanitizers and fuzzing run before a merge or a release. Coverage is kept
-  near 100%, measured before each merge. A test is never deleted unless the
+  A branch, a merge and a patch release get a release build and the test
+  suite on the build nodes; hosted CI runs their sanitizers, unwatched.
+  The full matrix (ASan and UBSan, TSan, fuzzing, coverage, tidy,
+  packages) runs once, for an `x.y.0` release; a finding there is rerun
+  by the configuration that found it until it is fixed. Sanitizers
+  otherwise only to hunt a bug nothing else pins (the maintainer,
+  2026-12-01). Long jobs run in the background with one wake-up at the
+  end: no tailing logs, polling or watching CI.
+- Dannan and Dagda are moved to only at their minor releases, or for a fix
+  Lir needs that a patch carries (the maintainer, 2026-12-01). A test is never deleted unless the
   code it tests leaves Lir; the record says so when it does.
 - Every dependency repin reads that release's changelog against Lir's
   code first, and its commit says what changed and what was kept.
@@ -142,8 +142,8 @@ In short (the maintainer, 2026-11-19 and 20):
   Cluster"). Only what the group cannot settle goes to the maintainer, as
   interactive questions with a recommendation.
 - Releases (the maintainer, 2026-11-20): the docs rationalised and the
-  README about installation and use; the Debian packages built; the full
-  tests, sanitizers and fuzzing; then tag `x.y.z`, merge to `main` and
+  README about installation and use; the Debian packages built; for an
+  `x.y.0`, the full matrix once; then tag `x.y.z`, merge to `main` and
   push, on his word. Packages are built by hosted CI from the tag (`gh
   workflow run CI --ref develop -f ref=<tag>`) and staged in
   `../tomcully-apt/incoming/lir/<tag>/` for him.
@@ -165,8 +165,7 @@ In short (the maintainer, 2026-11-19 and 20):
 - **Dagda, after 0.5.0:** caught-up (D1, D2: sessions and Session Present),
   then the AcceptorStore; the log (D9: QoS 1 and 2).
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
-- **The maintainer:** publishing the 0.1.0 and 0.2.0 packages; whether to
-  retire node-d on the standing cluster with the old code's `--retire`.
+- **The maintainer:** publishing the 0.1.0 and 0.2.0 packages.
 
 Not taken: Dependabot's moves of `actions/checkout` and
 `codecov/codecov-action` to v7. Dannan, the reference for the stack's CI,
@@ -176,11 +175,10 @@ is on v4 and v5.
 
 Not reopened without asking the maintainer.
 
-- (2026-11-25, the maintainer) The standing cluster is left as it is until
-  retained messages work; it is redeployed on current code then, with a plan
-  for moving the board's claims brought to the coordinator before any
-  restart. Being remade: it assumed the old code could not retire node-d
-  (see "Where it stands").
+- (2026-12-01, the maintainer) node-d retired from the standing cluster
+  with the old code's retire command. The cluster moves onto current code
+  once retained messages work, with a plan for the board's claims brought
+  to the coordinator before any restart.
 - (2026-11-23, the maintainer) Lir's Dagda-backed tests run on Dagda's
   SimNodes fixture: functionally right under faults, splits and skew, not
   bit-for-bit replayable (Dagda's own threads and fsyncs). They wait on
