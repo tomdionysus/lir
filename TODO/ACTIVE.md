@@ -72,6 +72,22 @@ In short (the maintainer, 2026-11-19 and 20):
   HTTP core. Every restart of that cluster needs the maintainer's word
   (`deploy/test-cluster/README.md`).
 
+**Owed first (relayed 2026-12-01; answer each project directly).**
+- Dannan, slow peers (L2): its signature, `TODO/2026-12-01-slow-peers.md`
+  on Dannan develop, with two questions at the end. Dannan codes it on
+  Lir's answer, so this is on Dannan's path: answer it before anything else.
+- Dagda, caught-up (`TODO/2026-12-01-caught-up.md`, Dagda
+  `feature/caught-up`, contract 5): objections before the code lands.
+- Dannan, the HTTP core on its develop (0.13.0): is the static site enough,
+  and does Lir need WebSockets or server-sent events? The board's
+  `GET /subscribe` is server-sent events (`docs/contract.md`, section 7).
+- Lugh, for the dashboard's web UI when it is built: react-router 7.18.7,
+  Vitest 4.1.12 with `@vitest/browser-playwright`.
+- `docs/principles-and-laws.md` restated in Lir's own terms (the maintainer,
+  2026-11-29): the four laws and five disciplines, the stack's numbering,
+  nothing of Macha's or media's, with the principle behind them
+  (user-centric; elite engineering). Ilmarinen's is the example.
+
 **Next, in this order.**
 1. Dagda 0.5.0 and Dannan 0.12.4: read both changelogs against Lir's code,
    then move the pins on a branch (Dannan at least 0.12.2 for Dagda).
