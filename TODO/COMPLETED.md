@@ -11,6 +11,34 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-11-24 to 2026-12-01: Dannan 0.12.1, node-d out, the plan rationalised
+
+- Dannan 0.12.1 pinned (a patch: only the call watchdog). Hosted CI green.
+- L2, the SUBACK hold's per-peer bound, agreed with Dannan for 0.13.0's
+  slow peers (the shape is in `ACTIVE.md`, "What waits").
+- node-d left the build cluster for good (2026-11-24, the maintainer): its
+  lir-node had already been removed; it is out of the three remaining
+  nodes' `cluster.bootstrap` (each original kept as
+  `node.yaml.before-uranus`), with no restart. It is still in the standing
+  cluster's agreed roster. Lir told the coordinator and the maintainer the
+  old code had no retire command, which was wrong: `lir-node --retire`
+  (`cb13e37`, in the deployed `4762186`) exists, and the deployed binary
+  has no `--help`, which is why a check found nothing. The ruling of
+  2026-11-25 that rested on it goes back to the maintainer.
+- Retained messages: Lir did not build against Dagda's unpushed
+  `feature/sim-store` (refused, and right: Lir builds on another project's
+  pushed work only). Dagda 0.5.0 has since shipped it.
+- The plan and docs rationalised: `ACTIVE.md` rewritten to where the work
+  stands; the documents the rewrite superseded and the first Lir's record
+  moved to `TODO/archive/`; CONTRIBUTING, the README's status and the
+  contract brought up to date.
+
+**Handoff.** Start with `ACTIVE.md`, "Next": read Dagda 0.5.0's and Dannan
+0.12.4's changelogs against Lir, move the pins on a branch, then retained
+messages by `2026-11-23-retained.md` on Dagda's SimNodes fixture. The
+standing cluster's node-d retirement waits for the maintainer. Nothing is
+running and no cores are held.
+
 ## 2026-11-24: Dannan 0.12.0, lir-node on Dannan's node-program helper
 
 - Read against Dannan 0.12.0's changelog: Lir's node binary moves onto
