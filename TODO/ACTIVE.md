@@ -170,7 +170,12 @@ In short (the maintainer, 2026-11-19 and 20):
   Set `LIR_DANNAN_REPOSITORY` to Dannan's GitHub URL on a build node.
 - Features land on `develop` as one squash commit each, from a
   `feature/<name>` branch (the maintainer, 2026-11-20). Test once; a test
-  is repeated only for a stated reason; no flaky test is tolerated.
+  is repeated only for a stated reason, and never more than 10 times
+  (the maintainer, 2026-12-01: no `--gtest_repeat` over 10, no loops of
+  runs). A suspected flake is found by reading the code and making its
+  cause deterministic (injected time, explicit ordering, a forced
+  interleaving), never by running it until it fails. No flaky test is
+  tolerated.
   A branch, a merge and a patch release get a release build and the test
   suite on the build nodes; hosted CI runs their sanitizers, unwatched.
   The full matrix (ASan and UBSan, TSan, fuzzing, coverage, tidy,

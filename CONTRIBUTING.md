@@ -96,8 +96,12 @@ the test suite there, with their sanitizers on hosted CI. The full matrix
 (sanitizers, fuzzing, coverage, tidy, packages) runs once, for an `x.y.0`
 release, a finding rerun by the configuration that found it until fixed;
 sanitizers otherwise only to hunt a bug that cannot be pinned any other way
-(the maintainer, 2026-12-01). A test is repeated only for a stated reason:
-a flaky test, odd behaviour, or a fix.
+(the maintainer, 2026-12-01). A test is repeated only for a stated reason
+(odd behaviour, or a fix), and never more than 10 times: no `--gtest_repeat`
+over 10 and no loops of runs. A suspected flaky test is found by reading the
+code and making its cause deterministic (injected time, explicit ordering, a
+forced interleaving), never by running it until it fails (the maintainer,
+2026-12-01).
 
 `-DLIR_BUILD_FUZZING=ON` (clang only) builds the libFuzzer targets in
 `lir/fuzz/`, one for each parser of untrusted bytes, with the whole build
