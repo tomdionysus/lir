@@ -76,8 +76,9 @@ In short (the maintainer, 2026-11-19 and 20):
     can take no lease, where the design has both sides hold it and serve;
     and a will's take-over comes after minutes, not the keep-alive. Lir's
     requirements asked only for the move on absence (`2026-11-20-requirements.md`,
-    "D5"), so the gap is Lir's ask not made, not Dagda's fault. Owed to
-    Dagda, below; step 3 waits on it.
+    "D5"), so the gap is Lir's ask not made, not Dagda's fault. Answered
+    the same day (Decisions, 2026-12-01): `release` and `take_over` in
+    Dagda 0.6.0, and the client-id owner in a D6 register.
   - **Dannan 0.12.2 to 0.12.4**: Dagda 0.5.0 needs 0.12.2 at least; 0.12.3
     "no RSA anywhere" (nothing in Lir's tree is RSA, searched 2026-12-01;
     its test certificates are EC); 0.12.4, a stream channel keeps its
@@ -87,8 +88,9 @@ In short (the maintainer, 2026-11-19 and 20):
     only for a fix it needs), Dannan 0.13.0 (target 2026-12-05), Dannan
     0.14.0 (mid-December).
 - The standing cluster that carries the claim board runs the old code
-  (`4762186`, Dannan 0.9.2) on three build nodes, majority 3 of 3: node-d
-  was retired on 2026-12-01 with the old code's `lir-node --retire`.
+  (`4762186`, Dannan 0.9.2) on four build nodes, majority 3 of 4: the
+  first node-d was retired on 2026-12-01 with the old code's
+  `lir-node --retire`, and a new node-d joined that evening.
   Moving the board onto current code needs retained messages and its HTTP
   endpoints (`docs/contract.md`, section 7), which wait on Dannan 0.13.0's
   HTTP core. Every restart of that cluster needs the maintainer's word
@@ -100,15 +102,6 @@ In short (the maintainer, 2026-11-19 and 20):
   Lir's answer, so this is on Dannan's path: answer it before anything else.
 - Dagda, caught-up (`TODO/2026-12-01-caught-up.md`, Dagda
   `feature/caught-up`, contract 5): objections before the code lands.
-- Dagda, D5 as Lir needs it (found 2026-12-01, above): a take-over of a
-  present holder's lease at epoch + 1 (the newcomer's node, after its
-  call to the holder), or a release the holder makes when its connection
-  ends; an absence window per scope, short enough for a will; and how a
-  minority side serves a CONNECT when no lease can be taken. The last
-  meets the goal ("both sides of a split serve") against majority
-  commits (the maintainer, 2026-11-29): if Dagda cannot answer it inside
-  its rules, it goes to the maintainer with a recommendation, through the
-  coordinator.
 - Dannan, the HTTP core on its develop (0.13.0): is the static site enough,
   and does Lir need WebSockets or server-sent events? The board's
   `GET /subscribe` is server-sent events (`docs/contract.md`, section 7).
@@ -131,15 +124,21 @@ In short (the maintainer, 2026-11-19 and 20):
    on conditions with `run_paced`. Retain Available 1, a 3.x retained
    publish taken, Retain Handling and Retain As Published, Message Expiry,
    payloads over 64 KiB as Dagda objects named by the register.
-3. Wills and the client-id lease on D5, **waiting on Dagda's answer to
-   the D5 ask above** (0.5.0's leases cannot move between live nodes): a
-   will armed on the lease holder's node at 1.5 times the keep-alive,
-   published with (client id, epoch) so a stale one is dropped; one
-   connection per client id.
+3. One connection per client id, on D6 now: the client id's owner (node,
+   connection) is a register, written by the node a CONNECT reaches,
+   on either side of a split, merged at the heal by (stamp, node id); a
+   node that sees its connection's register taken by a later write ends
+   that connection (MQTT-3.1.4-3). The design's "Client id" row is
+   rewritten to it before code. Wills wait on Dagda 0.6.0's `release`
+   and `take_over`: a lease per will, released when its connection ends
+   cleanly, taken over by the newcomer's node, and taken after a silent
+   holder at Dannan's `dead_after` plus the window Lir passes to
+   `acquire`. Open: whether `dead_after` is short enough for a will's
+   timing; if not, it is a Dannan option to ask for.
 4. AthenaSIP's liveness scenario passes (`lir/test/scenario_liveness_test.cpp`,
    disabled until 2 and 3), then release `0.3.0` on the maintainer's word,
-   and word to Louhi and AthenaSIP. Because of 3, 0.3.0 waits on Dagda's
-   next lease release; Louhi and AthenaSIP are told so once Dagda says
+   and word to Louhi and AthenaSIP. Because of wills, 0.3.0 waits on
+   Dagda 0.6.0's leases; Louhi and AthenaSIP are told so once Dagda says
    when.
 5. `lir-node`'s retire command on the current code, asked of Dannan
    (2026-11-25): whether the node-program helper should offer one for
@@ -224,7 +223,8 @@ In short (the maintainer, 2026-11-19 and 20):
   MQTT-SN DTLS gateway).
 - **Dagda, after 0.5.0:** 0.5.1 (bug fixes); caught-up (D1, D2: sessions
   and Session Present, retained reads at CONNECT), on its branch; D5's
-  take-over or release (asked, above); then the AcceptorStore and the
+  `Leases::release` and `take_over`, and an absence window per
+  `acquire` (0.6.0, on a branch after caught-up; Dagda says when); then the AcceptorStore and the
   lease-bound secret (others'); the log (D9: QoS 1 and 2) and D1/D2
   placement, unscheduled.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
@@ -237,6 +237,15 @@ is on v4 and v5.
 ## Decisions
 
 Not reopened without asking the maintainer.
+
+- (2026-12-01, the maintainer, relayed by the coordinator with Dagda's
+  answer) A client id's owner is a D6 register, written on both sides
+  of a split and merged at the heal; a lease is used only where one
+  writer cluster-wide is needed, and leases keep majority commits. Dagda
+  0.6.0 adds `Leases::release(scope, name, mine)` (no holder at
+  epoch + 1), `Leases::take_over(scope, name, deadline, executor, done)`
+  (a present holder's lease at epoch + 1, the old holder fenced), and an
+  absence window per `acquire`, floored at Dannan's `dead_after`.
 
 - (2026-12-01, the maintainer) node-d retired from the standing cluster
   with the old code's retire command. The cluster moves onto current code
