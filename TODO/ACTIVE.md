@@ -129,8 +129,11 @@ In short (the maintainer, 2026-11-19 and 20):
    on either side of a split, merged at the heal by (stamp, node id); a
    node that sees its connection's register taken by a later write ends
    that connection (MQTT-3.1.4-3). The design's "Client id" row is
-   rewritten to it before code. Wills wait on Dagda 0.6.0's `release`
-   and `take_over`: a lease per will, released when its connection ends
+   rewritten to it before code. Wills are built on Dagda 0.6.0's
+   `release` and `take_over` (contract 6, pushed on Dagda's
+   `feature/lease-release`, `c538d89`, on its caught-up branch: a Lir
+   feature branch may build on it, and merges onto `develop` only once
+   0.6.0 is tagged): a lease per will, released when its connection ends
    cleanly, taken over by the newcomer's node, and taken after a silent
    holder at Dannan's `dead_after` plus the window Lir passes to
    `acquire`. Open: whether `dead_after` is short enough for a will's
@@ -224,7 +227,8 @@ In short (the maintainer, 2026-11-19 and 20):
 - **Dagda, after 0.5.0:** 0.5.1 (bug fixes); caught-up (D1, D2: sessions
   and Session Present, retained reads at CONNECT), on its branch; D5's
   `Leases::release` and `take_over`, and an absence window per
-  `acquire` (0.6.0, on a branch after caught-up; Dagda says when); then the AcceptorStore and the
+  `acquire` (built and passing on `feature/lease-release`, contract 6,
+  for 0.6.0; no date yet); then the AcceptorStore and the
   lease-bound secret (others'); the log (D9: QoS 1 and 2) and D1/D2
   placement, unscheduled.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
