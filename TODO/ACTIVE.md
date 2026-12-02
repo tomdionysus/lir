@@ -34,19 +34,19 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**Handoff (2026-12-02, later, before a /clear).** `develop` is clean and
-pushed at `15e820c` (a node crash fixed, 283 of 283). No job running, no
-cores held. Retained messages are built on `feature/retained` (`7a1e27b`,
-local only) and wait on Dagda 0.5.1: its 0.5.0 `list()` stops at once under
-the simulated world (`COMPLETED.md`, 2026-12-02 later). Start with "Next"
-1: rebase `feature/retained` onto `develop`; move the branch to Dannan
-0.13.0 (read its "Adopting 0.13.0" against Lir's code first, as a repin
-does) and to Dagda's pushed `feature/audit-bugs` (`ddd5d0e`, 0.5.1's
-fixes); rewrite `ATopicPastTheStoresKeyBoundIsDeliveredButNotKept` (Dannan's
-4096-byte channel bound comes before Dagda's 8 KiB key bound); then the
-release build and suite. It merges onto `develop` only once Dagda tags
-0.5.1 (the maintainer's tag; Dagda tells this session). Node-a's missing
-memory controller is with the maintainer, through the coordinator.
+**Handoff (2026-12-02, night).** `develop` is pushed. No job running, no
+cores held. Retained messages are done on `feature/retained` (`d48b417`,
+local only), rebased onto `develop`, on Dannan 0.13.0 and Dagda
+`ddd5d0e` (pushed `feature/audit-bugs`, 0.5.1's fixes): release build and
+suite 306 of 306 (`COMPLETED.md`, 2026-12-02 night). The retained read is
+now a converged head read before the list. It merges onto `develop` as one
+squash commit once Dagda tags 0.5.1: then pin `LIR_DAGDA_TAG` to
+`0.5.1` (`tools/ci.sh` reads only an `x.y.z` pin), build and run the
+suite once more, and run the Lugh plugin build only with a Lugh release
+on Dannan 0.13.0 (Lugh 0.7.0 is on 0.12.4, and its decoders would run
+lenient). Dagda's `main` and `develop` were at `9f72886` on 2026-12-02,
+not yet tagged. Then "Next" 2. Node-a's missing memory controller is with
+the maintainer, through the coordinator.
 
 **Dannan 0.13.0 is tagged** (relayed 2026-12-02; Dannan `main`
 `cfb3995`, `libdannan0.13`, ABI changes: move from 0.12.x in one step,

@@ -11,6 +11,42 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-02 (night): retained messages green on Dannan 0.13.0 and Dagda's 0.5.1 fixes
+
+- **`feature/retained` rebased onto `develop`** (`d21024b`; the two
+  conflicts in `Link::on_publish` and `broker_link_test.cpp` kept both
+  sides: the channel-bound refusal, then the retained write).
+- **Moved to Dannan 0.13.0 and Dagda `ddd5d0e`** (`a5e9b53`, Dagda's
+  pushed `feature/audit-bugs`, until 0.5.1 is tagged). Dannan's "Adopting
+  0.13.0" read against Lir's code: Lir calls none of the decoders made
+  lenient (base64, base32, percent), its UTF-8 check is unchanged, it sets
+  none of the changed defaults (relay, `fail_in_backoff`, `max_pre_auth`,
+  `forget_after`, the CPU target) and never called `verify_rs256`.
+  `Pushed::slow` is logged; a SUBACK grants when `missed` is empty.
+  `debian/control` moves to `libdannan-dev` 0.13 and `libdagda-dev` 0.5.1.
+  The key-bound test is rewritten as
+  `Retained.ATopicAtTheChannelsBoundIsKept` and
+  `Retained.ATopicPastTheChannelsBoundIsNeitherDeliveredNorKept` (Dannan's
+  4096-byte topic bound comes before Dagda's 8 KiB key bound).
+- **First run on Dagda's fixes:** 302 passed, 4 retained tests failed.
+  Two were the fixture's: a server may send a matching PUBLISH before the
+  SUBACK (MQTT 5.0, 3.8.4), and the probe expected the SUBACK first. Two
+  were Lir's read: `HeadRead::local` holds only this node's commits, so on
+  three nodes each saw only its own retained message, and after a heal
+  node 0 kept its side's write. Dagda's guide ("Reading another node's
+  write", `docs/guide/simulation.md`) reads after a converged head read.
+- **Fixed** (`d48b417`): the retained read is `HeadRead::converged`
+  before the list; the fixture keeps a PUBLISH that comes before the
+  SUBACK; the probe leaves out live publishes (RETAIN 0) and asks again
+  when a SUBACK is refused around a heal. The retained design's
+  "What it acknowledges" says so.
+- Release build and suite on a build node, `-j2`: **306 of 306**, 6
+  disabled (AthenaSIP's scenario). The Lugh plugin build was not run.
+- **Finding, for the merge:** Lugh 0.7.0 is on Dannan 0.12.4. Built
+  against 0.13.0, the plugin's Lugh client compiles, but its decoders run
+  lenient, which Lugh fixed at eleven call sites on its develop. The
+  plugin moves to 0.13.0 only with a Lugh release on it.
+
 ## 2026-12-02 (later): a node crash fixed; retained messages built and waiting on Dagda 0.5.1
 
 - **A client could stop a node** (found by a retained test, fixed on
