@@ -11,6 +11,35 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-02: Dannan 0.12.4; the owed answers; the principles restated
+
+- **Dannan 0.12.1 to 0.12.4** (squashed from `feature/dannan-0.12.4`).
+  Read against Lir's code: 0.12.2's buffer pool fix touches nothing Lir
+  calls; 0.12.3 refuses RSA in TLS and the cluster CA, and Lir's test
+  certificates are EC and it calls neither `verify_rs256` nor `checkip`;
+  0.12.4 keeps a stream channel's order, which ordered QoS 0 relies on.
+  Release build and suite on a build node, `-j2`: 281 of 281 passed, 6
+  disabled (AthenaSIP's scenario, as before).
+- **Answered:** Dannan's slow peers (yes to both), Dagda's caught-up (no
+  objection), Dannan's HTTP core (the static site is enough; no WebSocket
+  or SSE support needed). The replies:
+  - Dannan: `latency_multiple = 0` means `per_peer` alone
+    (`dannan/net/peer_bound.h:31-35`). A slow peer's push is one send, not
+    retried, but every heartbeat's roster pull carries each node's current
+    advert, so a peer still in the roster holds the interest by its next
+    heartbeat. That is the guarantee the SUBACK needs.
+  - Dagda: N concurrent `fresh` calls cost at most two refreshes per peer,
+    with a test for it before 0.6.0; per space, no per-key form unless Lir
+    brings numbers; on a node not holding the space, `fresh` answers false
+    with a `why`, never a silent true.
+  - Dannan, HTTP: `Server::stop` does not end a streamed answer. It waits
+    for `end()`, the idle deadline or the total. A client's close is seen
+    only at the next `write`. So **Lir's SSE handler must end its own
+    streams at shutdown**: its keepalive keeps idle from firing, and stop
+    would never finish.
+- `docs/principles-and-laws.md` restated in Lir's own terms (`da6c650`), on
+  Ilmarinen's shape, the stack's numbering kept.
+
 ## 2026-12-01, evening: a fourth node joins the standing cluster; the plan read against Dagda 0.5.0
 
 - **node-d joins again, on another build node** (the maintainer's word,

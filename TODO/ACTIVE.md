@@ -50,7 +50,7 @@ has a date. Node-a's missing memory controller is with the maintainer,
 through the coordinator.
 
 **Where it stands (2026-12-01).**
-- `develop` (`df20edf` and after, hosted CI green; Dannan `0.12.1`, Lugh
+- `develop` (`df20edf` and after, hosted CI green; Dannan `0.12.4`, Lugh
   `0.6.0`, no Dagda yet): the broker, step 2 of
   the design. One client's protocol (`lir::broker::Link`) over Dannan's
   streams (`lir::edge`), every node alike (`lir::edge::Server`); QoS 0
@@ -111,32 +111,19 @@ through the coordinator.
   HTTP core. Every restart of that cluster needs the maintainer's word
   (`deploy/test-cluster/README.md`).
 
-**Answered 2026-12-01 (late evening); replies awaited, nothing blocks.**
-- Dannan, slow peers: yes to both questions (`slow` apart from `missed`;
-  the larger of `per_peer` and 4 x RTT). Asked: whether `latency_multiple = 0`
-  means `per_peer` alone, and whether a slow peer's push keeps going after
-  `done` until it lands or the peer leaves the roster (Lir needs that).
-- Dagda, caught-up: no objection. Asked: whether concurrent `fresh` calls
-  share one refresh per peer (reconnect storms), with a test for it; what
-  `fresh` answers on a node that does not hold the space. Per-space
-  granularity accepted for now.
-- Dannan, HTTP core: the static site is enough; SSE fits `begin`/`write`/`end`
-  with `total` unset and a comment keepalive under `idle`; Lir's WebSocket
-  stays on `dannan/listen/beast.h`. Asked: does `Server::stop` end open
-  streamed answers, and is a client's close noticed without a pending write.
-- Lugh, for the dashboard's web UI when it is built: react-router 7.18.7,
-  Vitest 4.1.12 with `@vitest/browser-playwright` (noted, nothing to answer).
-
-- `docs/principles-and-laws.md` restated in Lir's own terms (2026-12-02),
-  on Ilmarinen's shape: the stack's numbering kept, the classes in MQTT's
-  terms (a slow subscriber fills only its own queue, law 2), "built on
-  Dannan" as a principle and the noun question as a review gate.
+**Owed: nothing.** Slow peers, caught-up and the HTTP core were answered
+and their replies taken on 2026-12-02 (`COMPLETED.md`). Carried into the
+work: the SUBACK on 0.13.0 grants when `missed` is empty and logs `slow`;
+the board's SSE handler ends its own streams at shutdown (Dannan's
+`Server::stop` waits for them); the dashboard's web UI takes react-router
+7.18.7 and Vitest 4.1.12 with `@vitest/browser-playwright`.
 
 **Next, in this order.**
-1. Dagda 0.5.0, Dannan 0.12.4 and Lugh 0.7.0 (the plugin; one Dannan a
-   build): read the changelogs against Lir's code, then move the pins on
-   a branch. Dannan 0.12.4 moves alone first if Dagda's link takes
-   longer, since it fixes a stream channel's order.
+1. Lugh 0.7.0 for the plugin (Dannan 0.12.4 landed 2026-12-02). Its
+   changelog is Lugh's server side (sign-in, passkeys, refresh tokens,
+   RSA refused); the plugin verifies ES256 and EdDSA tokens only, so the
+   pin moves with a `-DLIR_LUGH=ON` build and suite. Dagda 0.5.0 is linked
+   for the first time in step 2.
 2. Retained messages on Dagda's register map, by
    [`2026-11-23-retained.md`](2026-11-23-retained.md): Lir links Dagda for
    the first time; each lir-node runs a `dagda::Node` (settings
