@@ -54,8 +54,12 @@ through the coordinator.
 reading its "Adopting 0.13.0" first). Dagda 0.5.0 is on Dannan 0.12, and
 one Dannan runs in a process, so Lir moves to 0.13.0 only together with a
 Dagda released on it: retained is built on Dagda 0.5.0 and Dannan 0.12.4.
-Ask Dagda when its release on 0.13.0 comes. The slow peers (`PeerBound`)
-and the HTTP core are taken at that move.
+Dagda's first release on 0.13.0 is 0.5.1 (date not yet known; Dagda
+says when it is tagged): 0.5.0 plus the audit's fixes and contract 4,
+and code built on 0.5.0 builds on it unchanged. So retained, built on
+0.5.0, moves to Dagda 0.5.1 and Dannan 0.13.0 together, and takes slow
+peers (`PeerBound`) and the HTTP core at that move. 0.6.0 follows on the
+same Dannan.
 
 **Where it stands (2026-12-02).**
 - `develop` (hosted CI green to `df20edf`; Dannan `0.12.4`, Lugh `0.7.0`,
