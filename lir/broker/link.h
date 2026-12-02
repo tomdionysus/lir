@@ -112,7 +112,7 @@ class Link : public std::enable_shared_from_this<Link> {
   void accept(std::shared_ptr<const contract::Grant> grant, std::optional<mqtt::Bytes> data);
   void refuse_connect(uint8_t reason);
   void on_subscribe(const mqtt::Subscribe& subscribe);
-  void on_held(uint64_t token, const std::string& filter, bool missed);
+  void on_held(uint64_t token, const std::string& filter, bool missed, size_t slow);
   void answer(uint64_t suback, size_t index, uint8_t reason);
   void on_unsubscribe(const mqtt::Unsubscribe& unsubscribe);
   void on_publish(const mqtt::Publish& publish);

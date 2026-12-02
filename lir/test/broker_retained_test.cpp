@@ -413,21 +413,36 @@ TEST(Retained, APayloadPastARegistersBoundIsKeptAsAnObject) {
   EXPECT_EQ(cluster.retained[0]->failed(), 0u);
 }
 
-// The store's key bound is 8 KiB: a retained publish to a longer topic is
-// delivered live, not kept, and counted as failed.
-TEST(Retained, ATopicPastTheStoresKeyBoundIsDeliveredButNotKept) {
+// Dannan's channel carries a topic of up to 4096 bytes, inside the store's
+// 8 KiB key bound, so the channel's is the bound a retained publish meets: a
+// topic at it is delivered and kept.
+TEST(Retained, ATopicAtTheChannelsBoundIsKept) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
-  const std::string topic(9000, 'k');
+  const std::string topic(4096, 'k');
+  Client publisher(cluster, 0);
+  publisher.connect();
+  publisher.send(retained_of(topic, "one"));
+  EXPECT_TRUE(eventually(cluster, 0, "#", {{topic, "one"}}));
+  EXPECT_EQ(cluster.retained[0]->failed(), 0u);
+}
+
+// A retained publish to a topic past the channel's bound ends only that
+// connection, Topic Name invalid, before it is delivered or kept.
+TEST(Retained, ATopicPastTheChannelsBoundIsNeitherDeliveredNorKept) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
   Client client(cluster, 0);
   client.connect();
   client.subscribe({"#"});
   Client publisher(cluster, 0);
   publisher.connect();
-  publisher.send(retained_of(topic, "one"));
-  ASSERT_TRUE(cluster.run([&] { return cluster.retained[0]->failed() == 1; }));
-  EXPECT_EQ(client.publishes().size(), 1u);
+  publisher.send(retained_of(std::string(4097, 'k'), "one"));
+  EXPECT_EQ(publisher.expect<mqtt::Disconnect>().reason, reason::topic_name_invalid);
+  EXPECT_TRUE(publisher.closes());
+  EXPECT_TRUE(client.publishes().empty());
   EXPECT_EQ(retained_at(cluster, 0, "#"), Seen{});
+  EXPECT_EQ(cluster.retained[0]->failed(), 0u);
 }
 
 // The register's value is the publisher's id and its PUBLISH, as sent.

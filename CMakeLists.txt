@@ -50,12 +50,14 @@ endif()
 set(LIR_DANNAN_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../dannan" CACHE STRING "Dannan's repository, a path or a URL")
 # Not a cache variable: a moved pin must take effect in a build tree that
 # already exists.
-set(LIR_DANNAN_TAG "0.12.4")
+set(LIR_DANNAN_TAG "0.13.0")
 # Dagda, the store, at its tag, as Dannan is: the broker's retained messages
 # are its register map. Its release names the Dannan minor it is built on, and
 # one Dannan runs in a process, so the two pins move together.
 set(LIR_DAGDA_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../dagda" CACHE STRING "Dagda's repository, a path or a URL")
-set(LIR_DAGDA_TAG "0.5.0")
+# Until Dagda tags 0.5.1, its pushed feature/audit-bugs (0.5.0's fixes on
+# Dannan 0.13.0); this branch merges onto develop only on the tag.
+set(LIR_DAGDA_TAG "ddd5d0e3cd819994e5fef5fb6a66347f349066d4")
 # Lugh, for the plugin, at its tag, as Dannan is. Fetched with neither its
 # node nor its tests, so it takes Lir's own lir::mqtt and dannan::dannan.
 set(LIR_LUGH_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../lugh" CACHE STRING "Lugh's repository, a path or a URL")
