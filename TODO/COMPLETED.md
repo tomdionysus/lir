@@ -40,6 +40,11 @@ later one may supersede it. The first Lir's record (2026-11-03 to
     only at the next `write`. So **Lir's SSE handler must end its own
     streams at shutdown**: its keepalive keeps idle from firing, and stop
     would never finish.
+  - Dagda's correction, later the same day: the storm bound is per round
+    trip, not two in all. Fresh calls within one round trip to a peer
+    cost at most two asks of it; a storm over k round trips at most
+    k + 1 (Dagda `feature/caught-up` `0b0bdc2`, its test holding the
+    peer's answer). One ask per peer per round trip is what Lir asked.
 - `docs/principles-and-laws.md` restated in Lir's own terms (`da6c650`), on
   Ilmarinen's shape, the stack's numbering kept.
 
