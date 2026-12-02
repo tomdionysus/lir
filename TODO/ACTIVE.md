@@ -127,11 +127,10 @@ through the coordinator.
 - Lugh, for the dashboard's web UI when it is built: react-router 7.18.7,
   Vitest 4.1.12 with `@vitest/browser-playwright` (noted, nothing to answer).
 
-**Owed first.**
-- `docs/principles-and-laws.md` restated in Lir's own terms (the maintainer,
-  2026-11-29): the four laws and five disciplines, the stack's numbering,
-  nothing of Macha's or media's, with the principle behind them
-  (user-centric; elite engineering). Ilmarinen's is the example.
+- `docs/principles-and-laws.md` restated in Lir's own terms (2026-12-02),
+  on Ilmarinen's shape: the stack's numbering kept, the classes in MQTT's
+  terms (a slow subscriber fills only its own queue, law 2), "built on
+  Dannan" as a principle and the noun question as a review gate.
 
 **Next, in this order.**
 1. Dagda 0.5.0, Dannan 0.12.4 and Lugh 0.7.0 (the plugin; one Dannan a
