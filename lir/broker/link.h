@@ -22,6 +22,7 @@
 #include "lir/broker/delivery.h"
 #include "lir/contract/authenticator.h"
 #include "lir/contract/connection.h"
+#include "lir/contract/retained.h"
 #include "lir/mqtt/packet.h"
 #include "lir/system/views.h"
 
@@ -30,9 +31,9 @@
 // of its own. What a cluster needs it takes from below: delivery is Dannan's
 // channel (Delivery), time is the node's (dannan::Time). Until a noun ships,
 // it says so in MQTT's own terms (the design, "What may be acknowledged"):
-// Maximum QoS 0, Retain Available 0, no shared subscriptions or
-// subscription identifiers, no wills, and a session that ends with its
-// connection.
+// Maximum QoS 0, no shared subscriptions or subscription identifiers, no
+// wills, and a session that ends with its connection. Retained messages are
+// Dagda's register map, through contract::Retained.
 namespace lir::broker {
 
 // The nearest 3.1 and 3.1.1 CONNACK return code for a 5.0 refusal.
@@ -51,14 +52,14 @@ class Link : public std::enable_shared_from_this<Link> {
   };
 
   // Everything runs on `strand`: every call here is made on it, and every
-  // completion Link waits for is posted to it. `delivery`, `authenticator`,
-  // `time` and `views` outlive the link. With `views`, a subscription to
+  // completion Link waits for is posted to it. `delivery`, `retained`,
+  // `authenticator`, `time` and `views` outlive the link. With `views`, a subscription to
   // `$lir/` or `$dannan/` is answered from them, and the link publishes its
   // client's connection and disconnection (TODO/2026-11-22-system-topics.md);
   // without, neither.
-  static std::shared_ptr<Link> create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Authenticator& authenticator, dannan::Time& time,
-                                      std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger, Limits limits,
-                                      system::Views* views = nullptr);
+  static std::shared_ptr<Link> create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained,
+                                      contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
+                                      dannan::status::ScopedLogger logger, Limits limits, system::Views* views = nullptr);
   Link(const Link&) = delete;
   Link& operator=(const Link&) = delete;
 
@@ -86,14 +87,22 @@ class Link : public std::enable_shared_from_this<Link> {
     bool held = false;
     std::vector<std::pair<uint64_t, size_t>> waiting;
   };
+  // A filter whose retained messages are sent once its SUBACK has granted
+  // it, as Retain Handling says.
+  struct RetainedAfter {
+    size_t index = 0;
+    std::string filter;
+    uint64_t token = 0;
+  };
   // A SUBACK not yet sent: one reason per filter, and how many still wait.
   struct PendingSuback {
     uint16_t packet_id = 0;
     std::vector<uint8_t> reasons;
     size_t outstanding = 0;
+    std::vector<RetainedAfter> retained;
   };
 
-  Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Authenticator& authenticator, dannan::Time& time,
+  Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::Authenticator& authenticator, dannan::Time& time,
        std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger, Limits limits, system::Views* views);
 
   void handle(const mqtt::Packet& packet);
@@ -109,6 +118,8 @@ class Link : public std::enable_shared_from_this<Link> {
   void on_publish(const mqtt::Publish& publish);
   void on_disconnect(const mqtt::Disconnect& disconnect);
   void deliver(uint64_t token, const std::string& filter, const mqtt::Publish& publish, const std::string& publisher);
+  // Retained messages read for a filter, sent with RETAIN 1.
+  void deliver_retained(uint64_t token, const std::string& filter, std::vector<mqtt::Publish> found);
   // A view's state or change, or a roster event, for a system filter.
   void deliver_view(uint64_t token, const std::string& filter, const mqtt::Publish& publish);
   // The views' current state under `filter`, as Retain Handling allows.
@@ -131,6 +142,7 @@ class Link : public std::enable_shared_from_this<Link> {
 
   boost::asio::any_io_executor _strand;
   Delivery& _delivery;
+  contract::Retained& _retained;
   contract::Authenticator& _authenticator;
   dannan::Time& _time;
   std::shared_ptr<contract::Connection> _connection;

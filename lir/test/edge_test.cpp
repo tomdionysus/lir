@@ -55,7 +55,7 @@ struct Cluster : test::Cluster {
   explicit Cluster(size_t size) : test::Cluster(size), time(world) {
     for (size_t i = 0; i < size; ++i) {
       auto& context = nodes.node(i).context();
-      edges.push_back(std::make_unique<Edge>(*deliveries.at(i), authenticator, context.time(), context.logger("lir.link")));
+      edges.push_back(std::make_unique<Edge>(*deliveries.at(i), retained, authenticator, context.time(), context.logger("lir.link")));
       listen::ListenerConfig config;
       config.name = "mqtt";
       config.host = "127.0.0.1";

@@ -27,7 +27,8 @@
 # Builds go under build-ci/ (LIR_CI_OUT to move it), one job per CPU
 # (LIR_CI_JOBS to set it: 2 on the shared build nodes). Dannan is fetched at the
 # pinned tag from the sibling checkout when there is one, else from its public
-# repository (LIR_DANNAN_REPOSITORY to name another). Needs g++ cmake
+# repository (LIR_DANNAN_REPOSITORY to name another), and Dagda the same way
+# (LIR_DAGDA_REPOSITORY). Needs g++ cmake
 # ninja-build libboost-dev libssl-dev libyaml-cpp-dev libgtest-dev openssl
 # mosquitto-clients, and for its step clang, clang-format or lcov.
 
@@ -39,12 +40,20 @@ jobs=${LIR_CI_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo
 step=${1:-}
 # The pins, read where they are set.
 dannan_tag=$(sed -n 's/^set(LIR_DANNAN_TAG "\([0-9.]*\)")/\1/p' "$top/CMakeLists.txt")
+dagda_tag=$(sed -n 's/^set(LIR_DAGDA_TAG "\([0-9.]*\)")/\1/p' "$top/CMakeLists.txt")
 lir_version=$(sed -n 's/^project(lir VERSION \([0-9.]*\).*/\1/p' "$top/CMakeLists.txt")
 if [ -z "${LIR_DANNAN_REPOSITORY:-}" ]; then
   if [ -d "$top/../dannan/.git" ]; then
     LIR_DANNAN_REPOSITORY=$top/../dannan
   else
     LIR_DANNAN_REPOSITORY=https://github.com/tomdionysus/dannan.git
+  fi
+fi
+if [ -z "${LIR_DAGDA_REPOSITORY:-}" ]; then
+  if [ -d "$top/../dagda/.git" ]; then
+    LIR_DAGDA_REPOSITORY=$top/../dagda
+  else
+    LIR_DAGDA_REPOSITORY=https://github.com/tomdionysus/dagda.git
   fi
 fi
 
@@ -54,7 +63,8 @@ fi
 configure() {
   dir="$1"
   shift
-  cmake -S "$top" -B "$out/$dir" -G Ninja -DLIR_BUILD_TESTING=ON -DLIR_WARNINGS_AS_ERRORS=ON -DLIR_DANNAN_REPOSITORY="$LIR_DANNAN_REPOSITORY" "$@"
+  cmake -S "$top" -B "$out/$dir" -G Ninja -DLIR_BUILD_TESTING=ON -DLIR_WARNINGS_AS_ERRORS=ON -DLIR_DANNAN_REPOSITORY="$LIR_DANNAN_REPOSITORY" \
+    -DLIR_DAGDA_REPOSITORY="$LIR_DAGDA_REPOSITORY" "$@"
   cmake --build "$out/$dir" -j "$jobs"
 }
 
@@ -156,7 +166,7 @@ case "$step" in
     binary=$(command -v clang-tidy || command -v clang-tidy-19)
     # shellcheck disable=SC2086
     CXX=clang++ cmake -S "$top" -B "$out/tidy" -G Ninja -DLIR_BUILD_TESTING=ON -DLIR_BUILD_FUZZING=ON \
-      -DLIR_DANNAN_REPOSITORY="$LIR_DANNAN_REPOSITORY" ${LIR_TIDY_CMAKE:-}
+      -DLIR_DANNAN_REPOSITORY="$LIR_DANNAN_REPOSITORY" -DLIR_DAGDA_REPOSITORY="$LIR_DAGDA_REPOSITORY" ${LIR_TIDY_CMAKE:-}
     "$tidy" -quiet -clang-tidy-binary "$binary" -p "$out/tidy" -j "$jobs" -checks='-*,bugprone-use-after-move' \
       -warnings-as-errors='*' "^$top/(lir|test)/"
     ;;
@@ -168,6 +178,11 @@ case "$step" in
       -DCMAKE_INSTALL_PREFIX="$prefix"
     cmake --build "$out/package/dannan" -j "$jobs"
     cmake --install "$out/package/dannan"
+    git clone --quiet --depth 1 --branch "$dagda_tag" "$LIR_DAGDA_REPOSITORY" "$out/package/dagda-src"
+    cmake -S "$out/package/dagda-src" -B "$out/package/dagda" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$prefix" \
+      -DCMAKE_INSTALL_PREFIX="$prefix"
+    cmake --build "$out/package/dagda" -j "$jobs"
+    cmake --install "$out/package/dagda"
     cmake -S "$top" -B "$out/package/lir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIR_WARNINGS_AS_ERRORS=ON -DLIR_SYSTEM_DANNAN=ON \
       -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$prefix"
     cmake --build "$out/package/lir" -j "$jobs"

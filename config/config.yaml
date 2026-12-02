@@ -42,6 +42,17 @@ anonymous:
   # retain: []
   # subscribe: []
 
+# The node's Dagda store, which keeps the retained messages: its state is
+# under cluster.state, and its key is derived from cluster.key. It needs the
+# node's key custody (Dannan's cluster.custody.*, made by --init-custody).
+# A retained payload larger than a register's 64 KiB is kept in the DATA
+# directory, when one is given:
+# storage:
+#   data:
+#     path: /var/lib/lir/data
+#     limit: 1073741824
+#     reserve_free: 268435456
+
 log:
   level: info
   format: text

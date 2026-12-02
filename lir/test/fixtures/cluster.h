@@ -8,6 +8,7 @@
 #pragma once
 
 #include <algorithm>
+#include <boost/asio/post.hpp>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -15,6 +16,7 @@
 
 #include "dannan/test/fixtures/sim/nodes.h"
 #include "lir/broker/delivery.h"
+#include "lir/contract/retained.h"
 
 // A cluster of Dannan's simulated nodes in one world, each with its Delivery,
 // joined: what every test of Lir past the codec runs on. One node is a cluster
@@ -38,6 +40,17 @@ inline mqtt::Publish publish_of(std::string topic, std::string payload) {
   publish.payload = mqtt::Bytes(payload.begin(), payload.end());
   return publish;
 }
+
+// Keeps nothing and finds nothing: the retained messages of a cluster run
+// with no store, for the tests that are not about them. Those that are run
+// Dagda's on every node (store_cluster.h).
+class NothingRetained final : public contract::Retained {
+ public:
+  void retain(const mqtt::Publish&, std::string_view) override {}
+  void matching(std::string, boost::asio::any_io_executor executor, Found found) override {
+    boost::asio::post(executor, [found = std::move(found)] { found({}); });
+  }
+};
 
 // Delay but no loss, and links that delay without overtaking, as one
 // Dannan session does (Dannan 0.11.1): Lir's channel is at most once and in
@@ -68,6 +81,7 @@ struct Cluster {
   dannan::test::sim::World world;
   dannan::test::sim::SimNodes nodes;
   std::vector<std::unique_ptr<broker::Delivery>> deliveries;
+  NothingRetained retained;
   bool joined = false;
 };
 

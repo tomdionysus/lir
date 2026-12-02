@@ -173,6 +173,7 @@ jobs:
           ln -sfn "$ssl/include/openssl" build/ssl3-include/openssl
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIR_BUILD_TESTING=ON -DLIR_WARNINGS_AS_ERRORS=ON \
             -DLIR_DANNAN_REPOSITORY=https://github.com/tomdionysus/dannan.git \
+            -DLIR_DAGDA_REPOSITORY=https://github.com/tomdionysus/dagda.git \
             -DCMAKE_PREFIX_PATH="$(brew --prefix)" -DOPENSSL_ROOT_DIR="$ssl" \
             -DCMAKE_CXX_FLAGS="-I$PWD/build/ssl3-include --system-header-prefix=openssl/"
           cmake --build build -j "$(sysctl -n hw.ncpu)"

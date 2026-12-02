@@ -72,6 +72,7 @@ add_library(lir STATIC
   auth/anonymous.cpp
   broker/delivery.cpp
   broker/link.cpp
+  broker/retained.cpp
   edge/edge.cpp
   edge/server.cpp
   edge/settings.cpp
@@ -86,7 +87,7 @@ target_include_directories(lir
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
 )
 target_link_libraries(lir
-  PUBLIC lir_mqtt dannan::dannan Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads
+  PUBLIC lir_mqtt dagda::dagda dannan::dannan Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads
   PRIVATE lir_warnings
 )
 

@@ -51,6 +51,11 @@ set(LIR_DANNAN_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../dannan" CACHE STRING "
 # Not a cache variable: a moved pin must take effect in a build tree that
 # already exists.
 set(LIR_DANNAN_TAG "0.12.4")
+# Dagda, the store, at its tag, as Dannan is: the broker's retained messages
+# are its register map. Its release names the Dannan minor it is built on, and
+# one Dannan runs in a process, so the two pins move together.
+set(LIR_DAGDA_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../dagda" CACHE STRING "Dagda's repository, a path or a URL")
+set(LIR_DAGDA_TAG "0.5.0")
 # Lugh, for the plugin, at its tag, as Dannan is. Fetched with neither its
 # node nor its tests, so it takes Lir's own lir::mqtt and dannan::dannan.
 set(LIR_LUGH_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../lugh" CACHE STRING "Lugh's repository, a path or a URL")
@@ -63,9 +68,24 @@ include(GNUInstallDirs)
 if(LIR_SYSTEM_DANNAN)
   find_package(dannan ${LIR_DANNAN_TAG} CONFIG REQUIRED)
 elseif(NOT TARGET dannan::dannan)
-  FetchContent_Declare(dannan GIT_REPOSITORY "${LIR_DANNAN_REPOSITORY}" GIT_TAG "${LIR_DANNAN_TAG}")
+  # OVERRIDE_FIND_PACKAGE: Dagda's find_package(dannan) takes this one, not an
+  # installed one.
+  FetchContent_Declare(dannan GIT_REPOSITORY "${LIR_DANNAN_REPOSITORY}" GIT_TAG "${LIR_DANNAN_TAG}" OVERRIDE_FIND_PACKAGE)
   set(DANNAN_BUILD_TESTING OFF CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(dannan)
+endif()
+
+# Only the broker links Dagda; lir::mqtt and lir::client never do. Each Dagda
+# release is its own ABI, so an installed one is found by its exact version.
+# Fetched, its tools are left unbuilt: Lir links the library alone.
+if(LIR_BUILD_SERVER AND NOT TARGET dagda::dagda)
+  if(LIR_SYSTEM_DANNAN)
+    find_package(dagda ${LIR_DAGDA_TAG} EXACT CONFIG REQUIRED)
+  else()
+    FetchContent_Declare(dagda GIT_REPOSITORY "${LIR_DAGDA_REPOSITORY}" GIT_TAG "${LIR_DAGDA_TAG}" EXCLUDE_FROM_ALL)
+    set(DAGDA_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(dagda)
+  endif()
 endif()
 
 # Every TSan run passes the stack's one list of suppressions, which Dannan

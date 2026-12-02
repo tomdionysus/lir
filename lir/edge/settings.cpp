@@ -8,6 +8,9 @@
 #include "lir/edge/settings.h"
 
 #include <cctype>
+#include <cstdint>
+#include <limits>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -65,6 +68,9 @@ void add_settings(config::Reader& reader) {
            setting("lugh.issuers", Kind::list, "the Lugh issuers whose tokens are taken"),
            setting("lugh.audience", Kind::value, "the audience a token must name"),
            setting("lugh.ca", Kind::value, "the roots the issuers' HTTPS chains to, PEM"),
+           setting("storage.data.path", Kind::value, "the store's DATA directory, for retained payloads past a register's 64 KiB"),
+           setting("storage.data.limit", Kind::value, "the most bytes the DATA directory holds"),
+           setting("storage.data.reserve_free", Kind::value, "free bytes the DATA directory's filesystem keeps"),
        })
     reader.settings.push_back(std::move(s));
 }
@@ -132,6 +138,27 @@ LirSettings lir_settings(const config::Settings& settings) {
   if (!out.lugh_issuers.empty()) throw settings.refuse("lugh.issuers", "set only in a lir-node built with the Lugh plugin");
 #endif
   if (!out.lugh_issuers.empty() && out.lugh_audience.empty()) throw config::ConfigError("lugh.audience is required with lugh.issuers");
+  return out;
+}
+
+dagda::NodeOptions store_options(const config::Settings& settings, const dannan::NodeConfig& node) {
+  if (!settings.find("cluster.key")) throw config::ConfigError("cluster.key is required: the store's key is derived from it");
+  dagda::NodeOptions out;
+  out.state = node.state_path / "dagda";
+  out.key = std::make_shared<const dagda::domain::StorageKey>(dagda::domain::StorageKey::derive_v1(node.key));
+  out.heads = true;
+  constexpr int64_t most = std::numeric_limits<int64_t>::max();
+  const auto path = settings.path_of("storage.data.path");
+  const auto limit = settings.number("storage.data.limit", 1, most);
+  const auto reserve = settings.number("storage.data.reserve_free", 0, most);
+  if (path) {
+    if (!limit) throw config::ConfigError("storage.data.limit is required with storage.data.path");
+    out.pool.backends.push_back({*path, static_cast<uint64_t>(*limit), static_cast<uint64_t>(reserve.value_or(0))});
+  } else if (limit) {
+    throw settings.refuse("storage.data.limit", "given without storage.data.path");
+  } else if (reserve) {
+    throw settings.refuse("storage.data.reserve_free", "given without storage.data.path");
+  }
   return out;
 }
 

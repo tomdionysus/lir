@@ -18,6 +18,7 @@
 
 #include "lir/broker/link.h"
 #include "lir/test/fixtures/cluster.h"
+#include "lir/test/fixtures/link_client.h"
 
 // One client's protocol (the rewrite's step 2), each test named by the
 // statement it proves: clients on Dannan's simulated nodes, connected through
@@ -31,20 +32,6 @@ using mqtt::Version;
 using test::max_steps;
 using test::publish_of;
 namespace reason = mqtt::reason;
-
-class FakeConnection final : public contract::Connection {
- public:
-  void send(mqtt::Bytes bytes) override {
-    if (!closed) sent.push_back(std::move(bytes));
-  }
-  void close() override { closed = true; }
-  std::string peer() const override { return "198.51.100.7:50000"; }
-  std::optional<contract::ClientCertificate> certificate() const override { return presented; }
-
-  std::vector<mqtt::Bytes> sent;
-  bool closed = false;
-  std::optional<contract::ClientCertificate> presented;
-};
 
 // Everything, except what is under "secret/"; it ends `lifetime` after it
 // was given, when that is set.
@@ -88,79 +75,18 @@ struct Cluster : test::Cluster {
   TestAuthenticator authenticator;
 };
 
-// One client on node `node`: what it sends goes to its link on the link's
-// strand; what the link sent back is read in order.
-class Client {
+// One client on node `node`, its world moved freely: no store runs here.
+class Client : public test::LinkClient {
  public:
   Client(Cluster& cluster, size_t node, Version version = Version::v5, Link::Limits limits = {},
          std::optional<contract::ClientCertificate> certificate = std::nullopt)
-      : _cluster(cluster), _version(version), _strand(boost::asio::make_strand(cluster.world.io)), connection(std::make_shared<FakeConnection>()) {
-    connection->presented = std::move(certificate);
-    auto& context = cluster.nodes.node(node).context();
-    link = Link::create(_strand, *cluster.deliveries.at(node), cluster.authenticator, context.time(), connection, context.logger("lir.link"), limits);
-  }
-
-  void raw(mqtt::Bytes bytes) {
-    boost::asio::post(_strand, [link = link, bytes = std::move(bytes)] { link->receive(bytes); });
-  }
-  void send(const mqtt::Packet& packet) { raw(mqtt::encode(packet, _version)); }
-
-  // The next packet the link sent, running the world until there is one.
-  std::optional<mqtt::Packet> next() {
-    if (!_cluster.world.run_until([&] { return connection->sent.size() > _read; }, max_steps)) return std::nullopt;
-    return mqtt::decode(connection->sent[_read++], _version);
-  }
-  template <class T>
-  T expect() {
-    auto packet = next();
-    EXPECT_TRUE(packet.has_value());
-    if (!packet) return T{};
-    const auto* out = std::get_if<T>(&*packet);
-    EXPECT_NE(out, nullptr) << "packet type " << static_cast<int>(mqtt::type_of(*packet));
-    return out ? *out : T{};
-  }
-  bool closes() {
-    return _cluster.world.run_until([&] { return connection->closed; }, max_steps);
-  }
-  // Nothing more was sent once the world settles.
-  bool quiet() {
-    _cluster.settle();
-    return connection->sent.size() == _read;
-  }
-
-  mqtt::Connack connect(mqtt::Connect connect = {}) {
-    connect.version = _version;
-    if (connect.client_id.empty() && _version == Version::v3_1) connect.client_id = "c";
-    send(connect);
-    return expect<mqtt::Connack>();
-  }
-  mqtt::Suback subscribe(std::vector<std::string> filters, uint16_t packet_id = 1) {
-    mqtt::Subscribe subscribe;
-    subscribe.packet_id = packet_id;
-    for (auto& filter : filters) subscribe.subscriptions.push_back({std::move(filter)});
-    send(subscribe);
-    return expect<mqtt::Suback>();
-  }
-  // Each PUBLISH that arrives while the world settles.
-  std::vector<mqtt::Publish> publishes() {
-    _cluster.settle();
-    std::vector<mqtt::Publish> out;
-    while (connection->sent.size() > _read) {
-      auto packet = mqtt::decode(connection->sent[_read++], _version);
-      if (auto* publish = std::get_if<mqtt::Publish>(&packet)) out.push_back(*publish);
-    }
-    return out;
-  }
+      : test::LinkClient(cluster.world.io, stepper(cluster), *cluster.deliveries.at(node), cluster.retained, cluster.authenticator,
+                         cluster.nodes.node(node).context(), version, limits, std::move(certificate)) {}
 
  private:
-  Cluster& _cluster;
-  Version _version;
-  boost::asio::strand<boost::asio::io_context::executor_type> _strand;
-  size_t _read = 0;
-
- public:
-  std::shared_ptr<FakeConnection> connection;
-  std::shared_ptr<Link> link;
+  static test::Stepper stepper(Cluster& cluster) {
+    return {[&cluster](std::function<bool()> done) { return cluster.world.run_until(std::move(done), max_steps); }, [&cluster] { cluster.settle(); }};
+  }
 };
 
 mqtt::Connect with_will(std::string topic, mqtt::QoS qos = mqtt::QoS::at_most_once, bool retain = false) {
@@ -246,7 +172,8 @@ TEST(Link, MQTT_3_2_2_9) {
   EXPECT_EQ(connack.reason, reason::success);
   EXPECT_FALSE(connack.session_present);
   EXPECT_EQ(connack.properties.maximum_qos, 0);
-  EXPECT_EQ(connack.properties.retain_available, 0);
+  // Retain Available 1, by its absence: Dagda's register map holds them.
+  EXPECT_FALSE(connack.properties.retain_available.has_value());
   EXPECT_EQ(connack.properties.shared_subscription_available, 0);
   EXPECT_EQ(connack.properties.subscription_identifier_available, 0);
   EXPECT_EQ(connack.properties.session_expiry_interval, 0u);
@@ -691,19 +618,26 @@ TEST(Link, A311TopicPastTheChannelsBoundEndsOnlyThatConnection) {
   EXPECT_EQ(client.connection->sent.size(), 1u);  // the CONNACK only
 }
 
+// Retain Available is 1, so [MQTT-3.2.2-14]'s refusal never applies: a
+// retained PUBLISH is taken and delivered live; what is kept of it is
+// broker_retained_test.cpp's.
 TEST(Link, MQTT_3_2_2_14) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
   Client client(cluster, 0);
   client.connect();
+  ASSERT_EQ(client.subscribe({"t"}).reasons, std::vector<uint8_t>{reason::granted_qos_0});
   auto publish = publish_of("t", "x");
   publish.retain = true;
   client.send(publish);
-  EXPECT_EQ(client.expect<mqtt::Disconnect>().reason, reason::retain_not_supported);
-  EXPECT_TRUE(client.closes());
+  const auto got = client.publishes();
+  ASSERT_EQ(got.size(), 1u);
+  EXPECT_EQ(got[0].payload, publish.payload);
+  EXPECT_FALSE(got[0].retain);  // Retain As Published 0 [MQTT-3.3.1-12]
+  EXPECT_FALSE(client.connection->closed);
 }
 
-TEST(Link, A311RetainedPublishCloses) {
+TEST(Link, A311RetainedPublishIsTaken) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
   Client client(cluster, 0, Version::v3_1_1);
@@ -711,7 +645,8 @@ TEST(Link, A311RetainedPublishCloses) {
   auto publish = publish_of("t", "x");
   publish.retain = true;
   client.send(publish);
-  EXPECT_TRUE(client.closes());
+  EXPECT_TRUE(client.quiet());
+  EXPECT_FALSE(client.connection->closed);
 }
 
 // A node configured for no aliases says none in CONNACK, and refuses one.

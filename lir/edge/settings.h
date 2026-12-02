@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "dagda/node.h"
 #include "dannan/config/config.h"
 #include "dannan/node.h"
 #include "lir/auth/anonymous.h"
@@ -31,6 +32,10 @@
 //     mqtt.maximum_packet_size, mqtt.topic_alias_maximum
 //   anonymous.allow, anonymous.publish, anonymous.retain, anonymous.subscribe
 //   lugh.issuers, lugh.audience, lugh.ca (with the Lugh plugin)
+//   storage.data.path, storage.data.limit, storage.data.reserve_free: the
+//     node's Dagda store's one DATA backend, where a retained payload too
+//     large for a register is kept; without a path the store keeps heads
+//     and registers only.
 namespace lir::edge {
 
 inline constexpr std::string_view settings_prefix = "LIR";
@@ -57,5 +62,13 @@ void require_node(const dannan::config::Settings& settings, const dannan::NodeCo
 // plaintext listener, anonymous filters given while anonymous clients are
 // not allowed, or Lugh settings without the plugin or without an audience.
 LirSettings lir_settings(const dannan::config::Settings& settings);
+
+// The node's Dagda store (TODO/2026-11-23-retained.md, "Settled since"): its
+// state in "dagda" under the node's state directory, its storage key derived
+// from the cluster key (StorageKey::derive_v1), heads on, and the DATA
+// backend storage.data.* names; everything else Dagda's defaults. Throws
+// dannan::config::ConfigError without a cluster key, for a DATA path without
+// its limit, or a limit or reserve without a path.
+dagda::NodeOptions store_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node);
 
 }  // namespace lir::edge

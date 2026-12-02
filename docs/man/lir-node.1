@@ -90,6 +90,20 @@ and
 With the Lugh plugin: the issuers whose access tokens sign clients in, and
 the audience a token must name.
 .TP
+.B storage.data.*
+The node's Dagda store, which keeps the retained messages, with its state
+under
+.B cluster.state
+and its key derived from
+.BR cluster.key :
+.BR storage.data.path ,
+the directory a retained payload larger than 64 KiB is kept in,
+.B storage.data.limit
+(required with a path) and
+.BR storage.data.reserve_free .
+Without a path the store keeps registers only. The store needs the node's
+key custody.
+.TP
 .BR log.* ", " node.*
 Dannan's, as every node program's: the log's level and format, the io
 threads, the drain's bound
@@ -104,7 +118,8 @@ The configuration.
 Settings that should not sit in the configuration.
 .TP
 .I /var/lib/lir
-The node's state: its identity and Dannan's.
+The node's state: its identity, Dannan's, and the store's under
+.IR dagda/ .
 .SH EXIT STATUS
 0 once drained and stopped by a signal, 1 when the node could not run or a
 second signal stopped it at once, 2 for a setting that cannot be used.

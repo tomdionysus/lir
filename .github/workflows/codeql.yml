@@ -52,7 +52,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIR_DANNAN_REPOSITORY=https://github.com/tomdionysus/dannan.git
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIR_DANNAN_REPOSITORY=https://github.com/tomdionysus/dannan.git -DLIR_DAGDA_REPOSITORY=https://github.com/tomdionysus/dagda.git
           cmake --build build -j "$(nproc)"
 
       - uses: github/codeql-action/analyze@v4

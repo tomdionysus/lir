@@ -29,7 +29,7 @@ struct Servers {
       edge::ServerConfig config;
       config.mqtt = edge::Endpoint{"127.0.0.1", 0, std::nullopt};
       if (configure) configure(config);
-      servers[i] = std::make_unique<edge::Server>(world.io, node.context(), authenticator, config, &time);
+      servers[i] = std::make_unique<edge::Server>(world.io, node.context(), retained, authenticator, config, &time);
       servers[i]->start();
     };
     nodes.stopping.push_back([this](size_t i) { stop_server(i); });
@@ -54,6 +54,7 @@ struct Servers {
   dannan::test::sim::World world;
   dannan::test::sim::Time time;
   dannan::test::sim::SimNodes nodes;
+  NothingRetained retained;
   contract::AllowAll authenticator;
   std::vector<std::unique_ptr<edge::Server>> servers;
   bool joined = false;
