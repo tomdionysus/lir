@@ -34,20 +34,19 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**Handoff (2026-12-02, early, before a /clear; the maintainer's token
-rule: a handoff and a /clear before about 200k tokens of context).** On
-`develop`, clean, pushed. No branch open, no job running, no cores held.
-Done this session (`COMPLETED.md`, 2026-12-02): the three owed answers
-sent and every reply taken (nothing is owed to anyone); the principles
-and laws restated in Lir's terms; Dannan 0.12.4 and Lugh 0.7.0 pinned,
-281 and 289 passing. Start with "Next" 1, retained messages: branch
-`feature/retained` from `develop`, link Dagda 0.5.0 (Dannan fetched with
-`OVERRIDE_FIND_PACKAGE`; tests on `dagda::test_fixtures`, SimStore and
-`run_paced`; Dagda's guide `docs/guide/registers.md` and
-`examples/registers.cpp` at its 0.5.0 tag are the API), tests first from
-`2026-11-23-retained.md`'s list. Dagda tells this session when 0.6.0 has
-a date. Node-a's missing memory controller is with the maintainer,
-through the coordinator.
+**Handoff (2026-12-02, later, before a /clear).** `develop` is clean and
+pushed at `15e820c` (a node crash fixed, 283 of 283). No job running, no
+cores held. Retained messages are built on `feature/retained` (`7a1e27b`,
+local only) and wait on Dagda 0.5.1: its 0.5.0 `list()` stops at once under
+the simulated world (`COMPLETED.md`, 2026-12-02 later). Start with "Next"
+1: rebase `feature/retained` onto `develop`; move the branch to Dannan
+0.13.0 (read its "Adopting 0.13.0" against Lir's code first, as a repin
+does) and to Dagda's pushed `feature/audit-bugs` (`ddd5d0e`, 0.5.1's
+fixes); rewrite `ATopicPastTheStoresKeyBoundIsDeliveredButNotKept` (Dannan's
+4096-byte channel bound comes before Dagda's 8 KiB key bound); then the
+release build and suite. It merges onto `develop` only once Dagda tags
+0.5.1 (the maintainer's tag; Dagda tells this session). Node-a's missing
+memory controller is with the maintainer, through the coordinator.
 
 **Dannan 0.13.0 is tagged** (relayed 2026-12-02; Dannan `main`
 `cfb3995`, `libdannan0.13`, ABI changes: move from 0.12.x in one step,
@@ -109,7 +108,9 @@ the board's SSE handler ends its own streams at shutdown (Dannan's
 
 **Next, in this order.**
 1. Retained messages on Dagda's register map, by
-   [`2026-11-23-retained.md`](2026-11-23-retained.md): Lir links Dagda for
+   [`2026-11-23-retained.md`](2026-11-23-retained.md), built on
+   `feature/retained` and waiting on Dagda 0.5.1 with Dannan 0.13.0 (see
+   "Resume here"): Lir links Dagda for
    the first time; each lir-node runs a `dagda::Node` (settings
    `storage.data` path, limit, reserve_free); tests on `SimStore`, waiting
    on conditions with `run_paced`. Retain Available 1, a 3.x retained

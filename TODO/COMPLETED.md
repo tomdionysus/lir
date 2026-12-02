@@ -11,6 +11,49 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-02 (later): a node crash fixed; retained messages built and waiting on Dagda 0.5.1
+
+- **A client could stop a node** (found by a retained test, fixed on
+  `develop`, `15e820c`, the maintainer's word to fix it first). A topic
+  name MQTT allows (to 65535 bytes) but Dannan's channel refuses (past
+  4096) threw `std::invalid_argument` out of `Link::on_publish`, through
+  the io thread, ending lir-node. Link now ends only that connection: 5.0
+  DISCONNECT 0x90 (Topic Name invalid), 3.x closed. Tests
+  `Link.ATopicPastTheChannelsBoundEndsOnlyThatConnection` and its 3.1.1
+  twin. Release build and suite on a build node, `-j2`: 283 of 283, 6
+  disabled.
+- **Retained messages, built on `feature/retained` (`7a1e27b`, local, not
+  pushed), not merged.** Dagda 0.5.0 linked (Dannan fetched with
+  `OVERRIDE_FIND_PACKAGE`, Dagda with `EXCLUDE_FROM_ALL`; installed found
+  by exact version); `contract::Retained`, which Link takes as it takes its
+  authenticator; `broker::RetainedSpace` on the register space
+  `lir/retained` (a put per payload, a remove per empty one, expiry as the
+  register's, payloads past 64 KiB as an object the register names, one
+  topic's writes committed in order, a local head read before each list);
+  Link with Retain Available 1, retained 3.x publishes taken, retained
+  messages sent after the SUBACK by Retain Handling; lir-node building a
+  `dagda::Node` in the helper's `prepare` and opening the space before
+  serving, `storage.data.path`, `.limit`, `.reserve_free`; the README, man
+  page, example config, `debian/control` and `tools/ci.sh`'s package step.
+  Tests: `test::StoreCluster` (Dagda's SimStore on every node, stepped by
+  `run_paced`), the Link fixture moved to `fixtures/link_client.h`, a
+  `NothingRetained` stand-in for the clusters with no store, 19 retained
+  tests and 3 settings tests. Conformance from the test names: 5.0 139 of
+  252 (from 128), 3.1.1 55 of 141 (from 53).
+  - The run (release, `-j2`): 288 passed, the retained tests failed.
+    Cause, proven with Dagda's own call sequence and no Lir code between
+    (`Retained.DagdasOwnSequenceOnTheSimulatedStore`): Dagda 0.5.0's
+    `registers().list()` checks its walk's deadline on the steady clock
+    while the Context sets it on the node's, so under the simulated world
+    it stops at once with nothing (`Stop::deadline`). Dagda confirmed:
+    fixed in 0.5.1 (`7e6bf4b` on its pushed `feature/audit-bugs`), found
+    by Ilmarinen on 2026-11-30. No workaround is taken.
+  - Still to do on the branch: the test
+    `ATopicPastTheStoresKeyBoundIsDeliveredButNotKept` is wrong as written
+    (no topic past Dagda's 8 KiB key bound reaches the store: Dannan's
+    channel stops at 4096 first), so it is to be rewritten for what is
+    true, and the branch rebased onto `15e820c`.
+
 ## 2026-12-02: Dannan 0.12.4; the owed answers; the principles restated
 
 - **Dannan 0.12.1 to 0.12.4** (squashed from `feature/dannan-0.12.4`).
