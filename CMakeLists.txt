@@ -54,7 +54,7 @@ set(LIR_DANNAN_TAG "0.12.4")
 # Lugh, for the plugin, at its tag, as Dannan is. Fetched with neither its
 # node nor its tests, so it takes Lir's own lir::mqtt and dannan::dannan.
 set(LIR_LUGH_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../lugh" CACHE STRING "Lugh's repository, a path or a URL")
-set(LIR_LUGH_TAG "0.6.0")
+set(LIR_LUGH_TAG "0.7.0")
 include(FetchContent)
 include(GNUInstallDirs)
 # A project that fetches Lir has its own Dannan already: one Dannan a process.
