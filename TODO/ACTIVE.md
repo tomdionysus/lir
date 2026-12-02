@@ -99,6 +99,19 @@ same Dannan.
   HTTP core. Every restart of that cluster needs the maintainer's word
   (`deploy/test-cluster/README.md`).
 
+**Waiting on Dagda (asked 2026-12-02 night, coordinator copied), for
+"Next" 2:** (1) whether a node's head watch fires for a peer's commit,
+and after a heal, with nothing on that node reading, and within what bound
+(local reads stayed stale under SimNodes until a converged read;
+recommended: a paced background head exchange per open space); (2) whether
+a commit can be conditional (remove only if the register is still this
+node's), or a per-key expiry bounds the space. No code for client ids
+until answered. The design: a space `lir/clients`, key the client id,
+value the owner (node, connection token), put at CONNECT; every node
+watches the space and, by `registers().changed()`, ends a local
+connection whose key's owner is now another (0x8E, Session taken over;
+3.x closed).
+
 **Owed: nothing.** Slow peers, caught-up and the HTTP core were answered
 and their replies taken on 2026-12-02 (`COMPLETED.md`). Carried into the
 work: the SUBACK on 0.13.0 grants when `missed` is empty and logs `slow`;
