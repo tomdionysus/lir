@@ -49,6 +49,14 @@ and laws restated in Lir's terms; Dannan 0.12.4 and Lugh 0.7.0 pinned,
 a date. Node-a's missing memory controller is with the maintainer,
 through the coordinator.
 
+**Dannan 0.13.0 is tagged** (relayed 2026-12-02; Dannan `main`
+`cfb3995`, `libdannan0.13`, ABI changes: move from 0.12.x in one step,
+reading its "Adopting 0.13.0" first). Dagda 0.5.0 is on Dannan 0.12, and
+one Dannan runs in a process, so Lir moves to 0.13.0 only together with a
+Dagda released on it: retained is built on Dagda 0.5.0 and Dannan 0.12.4.
+Ask Dagda when its release on 0.13.0 comes. The slow peers (`PeerBound`)
+and the HTTP core are taken at that move.
+
 **Where it stands (2026-12-02).**
 - `develop` (hosted CI green to `df20edf`; Dannan `0.12.4`, Lugh `0.7.0`,
   no Dagda yet): the broker, step 2 of the design. One client's protocol
@@ -193,7 +201,7 @@ the board's SSE handler ends its own streams at shutdown (Dannan's
 
 ## What waits, and on whom
 
-- **Dannan 0.13.0** (target 2026-12-05): the HTTP core (the dashboard,
+- **Dannan 0.13.0** (tagged 2026-12-02; taken with a Dagda on it): the HTTP core (the dashboard,
   HTTP publish, the board's endpoints; the static site is enough, and SSE
   is a streamed answer whose handler ends it at shutdown); the DNS client
   (lir::client's `host` mode dials through the connector, which moves onto
