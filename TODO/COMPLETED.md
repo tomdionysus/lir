@@ -20,6 +20,9 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   0.12.4 keeps a stream channel's order, which ordered QoS 0 relies on.
   Release build and suite on a build node, `-j2`: 281 of 281 passed, 6
   disabled (AthenaSIP's scenario, as before).
+- **Lugh 0.6.0 to 0.7.0** for the plugin (squashed, `016b935`): nothing in
+  `lugh/client` or `lugh/scopes` changed. Release build with the plugin
+  and suite: 289 of 289 passed (281 and the plugin's 8), 6 disabled.
 - **Answered:** Dannan's slow peers (yes to both), Dagda's caught-up (no
   objection), Dannan's HTTP core (the static site is enough; no WebSocket
   or SSE support needed). The replies:

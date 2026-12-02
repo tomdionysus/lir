@@ -51,7 +51,7 @@ through the coordinator.
 
 **Where it stands (2026-12-01).**
 - `develop` (`df20edf` and after, hosted CI green; Dannan `0.12.4`, Lugh
-  `0.6.0`, no Dagda yet): the broker, step 2 of
+  `0.7.0`, no Dagda yet): the broker, step 2 of
   the design. One client's protocol (`lir::broker::Link`) over Dannan's
   streams (`lir::edge`), every node alike (`lir::edge::Server`); QoS 0
   across nodes on Dannan's ordered delivery; wildcards, subscription
@@ -119,19 +119,17 @@ the board's SSE handler ends its own streams at shutdown (Dannan's
 7.18.7 and Vitest 4.1.12 with `@vitest/browser-playwright`.
 
 **Next, in this order.**
-1. Lugh 0.7.0 for the plugin (Dannan 0.12.4 landed 2026-12-02). Its
-   changelog is Lugh's server side (sign-in, passkeys, refresh tokens,
-   RSA refused); the plugin verifies ES256 and EdDSA tokens only, so the
-   pin moves with a `-DLIR_LUGH=ON` build and suite. Dagda 0.5.0 is linked
-   for the first time in step 2.
-2. Retained messages on Dagda's register map, by
+1. Retained messages on Dagda's register map, by
    [`2026-11-23-retained.md`](2026-11-23-retained.md): Lir links Dagda for
    the first time; each lir-node runs a `dagda::Node` (settings
    `storage.data` path, limit, reserve_free); tests on `SimStore`, waiting
    on conditions with `run_paced`. Retain Available 1, a 3.x retained
    publish taken, Retain Handling and Retain As Published, Message Expiry,
-   payloads over 64 KiB as Dagda objects named by the register.
-3. One connection per client id, on D6 now: the client id's owner (node,
+   payloads over 64 KiB as Dagda objects named by the register. The build
+   fetches Dannan with `OVERRIDE_FIND_PACKAGE` (Dagda calls
+   `find_package(dannan)`, as Lugh does it) and the tests link
+   `dagda::test_fixtures`.
+2. One connection per client id, on D6 now: the client id's owner (node,
    connection) is a register, written by the node a CONNECT reaches,
    on either side of a split, merged at the heal by (stamp, node id); a
    node that sees its connection's register taken by a later write ends
@@ -145,15 +143,15 @@ the board's SSE handler ends its own streams at shutdown (Dannan's
    holder at Dannan's `dead_after` plus the window Lir passes to
    `acquire`. Open: whether `dead_after` is short enough for a will's
    timing; if not, it is a Dannan option to ask for.
-4. AthenaSIP's liveness scenario passes (`lir/test/scenario_liveness_test.cpp`,
-   disabled until 2 and 3), then release `0.3.0` on the maintainer's word,
+3. AthenaSIP's liveness scenario passes (`lir/test/scenario_liveness_test.cpp`,
+   disabled until 1 and 2), then release `0.3.0` on the maintainer's word,
    and word to Louhi and AthenaSIP. Because of wills, 0.3.0 waits on
    Dagda 0.6.0's leases; Louhi and AthenaSIP are told so once Dagda says
    when.
-5. `lir-node`'s retire command on the current code, asked of Dannan
+4. `lir-node`'s retire command on the current code, asked of Dannan
    (2026-11-25): whether the node-program helper should offer one for
    every program, since a command word runs before the node starts.
-6. The status and admin dashboard on `@lugh/admin-ui` (Lugh 0.6.0 or later)
+5. The status and admin dashboard on `@lugh/admin-ui` (Lugh 0.6.0 or later)
    and Dannan 0.13.0's HTTP; then the later pieces (shared subscriptions on
    Dannan's placement, Server Reference, MQTT-SN, the rules engine,
    history), and sessions, QoS 1 and 2 as Dagda ships caught-up (D1, D2)
