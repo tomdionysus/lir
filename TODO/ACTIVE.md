@@ -110,8 +110,8 @@ peers' commits and after a heal) and, by `registers().changed()`, ends a
 local connection whose key's owner is now another (0x8E, Session taken
 over; 3.x closed); a live connection whose key reads absent puts it again
 with `RegisterExpect::absent()`. No remove at DISCONNECT: the key
-expires. Open, Lir's to decide in the design: the refresh period and
-expiry, and what CONNACK says if the put cannot be made.
+expires. The refresh, expiry and refusal are decided (Decisions,
+2026-12-02).
 
 **Owed: nothing.** Slow peers, caught-up and the HTTP core were answered
 and their replies taken on 2026-12-02 (`COMPLETED.md`). Carried into the
@@ -254,6 +254,13 @@ is on v4 and v5.
 ## Decisions
 
 Not reopened without asking the maintainer.
+
+- (2026-12-02, the maintainer) Client ids: each owner register expires
+  3 hours after its last refresh, and a node refreshes its live
+  connections' registers hourly in one commit, both configurable. A
+  CONNECT whose register cannot be written is refused as Server
+  unavailable (5.0 0x88, 3.1.1 return code 3). The status dashboard waits
+  until client ids are done.
 
 - (2026-12-01, the maintainer, relayed by the coordinator with Dagda's
   answer) A client id's owner is a D6 register, written on both sides
