@@ -440,7 +440,14 @@ void Link::on_publish(const mqtt::Publish& publish) {
   out.properties.topic_alias.reset();
   out.dup = false;
   out.packet_id = 0;
-  (void)_delivery.publish(out, _client_id);
+  try {
+    (void)_delivery.publish(out, _client_id);
+  } catch (const std::invalid_argument& error) {
+    // A name MQTT allows but Dannan's channel does not carry (past its
+    // topic bound): well formed and not accepted, which is what Topic Name
+    // invalid (0x90) says. Only this connection ends.
+    return fail(reason::topic_name_invalid, std::string("topic not carried: ") + error.what());
+  }
   if (_views) _views->published();
 }
 

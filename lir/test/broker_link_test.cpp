@@ -657,6 +657,40 @@ TEST(Link, A311PublishAboveQoS0Closes) {
   EXPECT_TRUE(client.quiet());
 }
 
+// A topic name MQTT allows (up to 65535 bytes) but Dannan's channel does not
+// carry (past 4096) is refused as Topic Name invalid, which is for a name
+// that is well formed but not accepted: that connection ends, and the node
+// and its other clients go on.
+TEST(Link, ATopicPastTheChannelsBoundEndsOnlyThatConnection) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Client other(cluster, 0);
+  other.connect();
+  ASSERT_EQ(other.subscribe({"t"}).reasons, std::vector<uint8_t>{reason::granted_qos_0});
+  Client client(cluster, 0);
+  client.connect();
+  client.send(publish_of(std::string(4097, 'k'), "x"));
+  EXPECT_EQ(client.expect<mqtt::Disconnect>().reason, reason::topic_name_invalid);
+  EXPECT_TRUE(client.closes());
+  Client again(cluster, 0);
+  again.connect();
+  again.send(publish_of("t", "still here"));
+  const auto got = other.publishes();
+  ASSERT_EQ(got.size(), 1u);
+  EXPECT_EQ(got[0].payload, (mqtt::Bytes{'s', 't', 'i', 'l', 'l', ' ', 'h', 'e', 'r', 'e'}));
+}
+
+// The same refusal for a 3.1.1 client, which cannot be told why: closed.
+TEST(Link, A311TopicPastTheChannelsBoundEndsOnlyThatConnection) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Client client(cluster, 0, Version::v3_1_1);
+  client.connect();
+  client.send(publish_of(std::string(4097, 'k'), "x"));
+  EXPECT_TRUE(client.closes());
+  EXPECT_EQ(client.connection->sent.size(), 1u);  // the CONNACK only
+}
+
 TEST(Link, MQTT_3_2_2_14) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
