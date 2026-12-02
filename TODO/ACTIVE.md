@@ -1,6 +1,6 @@
 # Lir - Active Work
 
-Last updated: 2026-12-01. `COMPLETED.md` is the record of what landed;
+Last updated: 2026-12-02. `COMPLETED.md` is the record of what landed;
 what this file said before is in its history.
 
 ## The goal
@@ -34,132 +34,95 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**Handoff (2026-12-02, day).** `develop` is pushed. No job running, no
-cores held. Retained messages are done on `feature/retained` (`c6f0e1d`,
-local only), rebased onto `develop`, on Dannan 0.13.0 and Dagda
-`ddd5d0e` (pushed `feature/audit-bugs`, 0.5.1's fixes): release build and
-suite 306 of 306 (`COMPLETED.md`, 2026-12-02 day). The retained read is
-local, and the tests' stores run their maintenance as a real node does.
-Rebase the branch onto `develop` before the merge. It merges onto `develop` as one
-squash commit once Dagda tags 0.5.1: then pin `LIR_DAGDA_TAG` to
-`0.5.1` (`tools/ci.sh` reads only an `x.y.z` pin), build and run the
-suite once more, and run the Lugh plugin build only with a Lugh release
-on Dannan 0.13.0 (Lugh 0.7.0 is on 0.12.4, and its decoders would run
-lenient). Dagda's `main` and `develop` were at `9f72886` on 2026-12-02,
-not yet tagged. Then "Next" 2. Node-a's missing memory controller is with
-the maintainer, through the coordinator.
+**Handoff (2026-12-02, afternoon, before a /clear).** `develop` is clean
+and pushed. Two feature branches, local only, stacked:
 
-**Dannan 0.13.0 is tagged** (relayed 2026-12-02; Dannan `main`
-`cfb3995`, `libdannan0.13`, ABI changes: move from 0.12.x in one step,
-reading its "Adopting 0.13.0" first). Dagda 0.5.0 is on Dannan 0.12, and
-one Dannan runs in a process, so Lir moves to 0.13.0 only together with a
-Dagda released on it: retained is built on Dagda 0.5.0 and Dannan 0.12.4.
-Dagda's first release on 0.13.0 is 0.5.1 (date not yet known; Dagda
-says when it is tagged): 0.5.0 plus the audit's fixes and contract 4,
-and code built on 0.5.0 builds on it unchanged. So retained, built on
-0.5.0, moves to Dagda 0.5.1 and Dannan 0.13.0 together, and takes slow
-peers (`PeerBound`) and the HTTP core at that move. 0.6.0 follows on the
-same Dannan.
+- `feature/retained` (`c6f0e1d`, on `develop` at `7b3d9a2`): retained
+  messages on Dagda's register map, done. Dannan 0.13.0 and Dagda
+  `ddd5d0e` (its pushed `feature/audit-bugs`, 0.5.1's fixes); release
+  build and suite 306 of 306. Waits only on Dagda tagging 0.5.1.
+- `feature/client-ids` (`525f7f2`, on `feature/retained`): one
+  connection per client id, by
+  [`2026-12-02-client-ids.md`](2026-12-02-client-ids.md), written and
+  in its first test run. `contract::ClientIds`, `broker::ClientIdSpace`
+  (space `lir/clients`, a watch and `changed()`, the hourly batched
+  refresh, a re-claim when absent), Link's `claiming` state (bytes held
+  until the CONNACK, 0x8E on a takeover, 0x88 when no register is
+  written), the settings `client_ids.refresh` and `.expiry`, and 11
+  tests plus 2 settings tests. Still to do on the branch: whatever the
+  run finds; then the README, man page and example config for the two
+  settings; then `docs/conformance.md` (5.0 [MQTT-3.1.4-3], 3.1.1
+  [MQTT-3.1.4-2]).
+
+When Dagda tags 0.5.1 (Dagda tells this session; its `main` and
+`develop` were at `9f72886` on 2026-12-02, untagged): rebase
+`feature/retained` onto `develop`, pin `LIR_DAGDA_TAG` to `0.5.1`
+(`tools/ci.sh` reads only an `x.y.z` pin), build and run the suite once,
+squash-merge it; then the same for `feature/client-ids`. The Lugh plugin
+moves to Dannan 0.13.0 only with a Lugh release on it (Lugh 0.7.0 is on
+0.12.4, and its decoders would run lenient under 0.13.0); until then
+neither branch's plugin build is run.
+
+Node-a's missing memory controller is with the maintainer, through the
+coordinator.
 
 **Where it stands (2026-12-02).**
-- `develop` (hosted CI green to `df20edf`; Dannan `0.12.4`, Lugh `0.7.0`,
-  no Dagda yet): the broker, step 2 of the design. One client's protocol
-  (`lir::broker::Link`) over Dannan's streams (`lir::edge`), every node
-  alike (`lir::edge::Server`); QoS 0 across nodes on Dannan's ordered
-  delivery; wildcards, subscription options, topic aliases, keep-alive,
-  enhanced authentication; MQTT over TCP, TLS and WebSocket; anonymous
-  clients by filter; the optional Lugh plugin; the system topics;
-  `lir-node` on Dannan's node-program helper, its listeners named as the
-  stack's (`mqtt`, `mqtts`, `ws`, `wss`), packaged as `lir`. Its limits,
-  said in MQTT's own terms until Dagda's nouns are in: Maximum QoS 0,
-  Retain Available 0, every will refused, session expiry answered as 0.
-  - Last suite (2026-12-02, Dannan 0.12.4): release 281 of 281, with the
-    Lugh plugin 289 of 289 (6 disabled: AthenaSIP's scenario, waiting on
-    Dagda). Last full matrix (Dannan 0.12.0, 2026-11-24): ASan and UBSan,
-    TSan 281 of 281 each; coverage 98.0% of lines (2026-11-23).
-    Conformance: 128 of 5.0's 252 statements proven.
+- `develop` (Dannan `0.12.4`, Lugh `0.7.0`, no Dagda): the broker, step 2
+  of the design. One client's protocol (`lir::broker::Link`) over Dannan's
+  streams (`lir::edge`), every node alike (`lir::edge::Server`); QoS 0
+  across nodes on Dannan's ordered delivery; wildcards, subscription
+  options, topic aliases, keep-alive, enhanced authentication; MQTT over
+  TCP, TLS and WebSocket; anonymous clients by filter; the optional Lugh
+  plugin; the system topics; `lir-node` on Dannan's node-program helper,
+  its listeners named as the stack's (`mqtt`, `mqtts`, `ws`, `wss`),
+  packaged as `lir`. Its limits, in MQTT's own terms until Dagda's nouns
+  are in: Maximum QoS 0, Retain Available 0, every will refused, session
+  expiry answered as 0.
+  - Last suite on `develop` (2026-12-02, Dannan 0.12.4): release 283 of
+    283, 6 disabled (AthenaSIP's scenario); with the Lugh plugin 289 of
+    289 before the channel-bound fix. Last full matrix (Dannan 0.12.0,
+    2026-11-24): ASan and UBSan, TSan 281 of 281 each; coverage 98.0% of
+    lines (2026-11-23). Conformance: 128 of 5.0's 252 statements proven
+    (139 with retained).
 - `main` and tag `0.2.0`: `lir::mqtt` and `lir::client`. Its packages and
   `0.1.0`'s are staged in `../tomcully-apt/incoming/lir/` for the
   maintainer to publish.
-- Dagda 0.5.0 (on Dannan 0.12.2 or later), not yet linked: the register
-  map (D6) through `Context::registers()`, with expiry per key and `refs`;
-  reads at a named head (`get_at`, `list_at`); majority commits; the
-  SimNodes fixture (`dagda::test_fixtures`, `run_paced`). It unblocks
-  retained messages and the client-id register. Its leases (D5) offer
-  `acquire`, `read` and `standing` only, which do not carry wills; wills
-  wait on 0.6.0's `release` and `take_over` (Decisions, 2026-12-01).
-- Next from the stack: Dagda 0.5.1 (bug fixes, taken only for a fix Lir
-  needs), Dagda 0.6.0 (caught-up, leases' release and take-over; no
-  date), Dannan 0.13.0 (target 2026-12-05), Dannan 0.14.0 (mid-December).
 - The standing cluster that carries the claim board runs the old code
-  (`4762186`, Dannan 0.9.2) on four build nodes, majority 3 of 4: the
-  first node-d was retired on 2026-12-01 with the old code's
-  `lir-node --retire`, and a new node-d joined that evening.
-  Moving the board onto current code needs retained messages and its HTTP
-  endpoints (`docs/contract.md`, section 7), which wait on Dannan 0.13.0's
-  HTTP core. Every restart of that cluster needs the maintainer's word
+  (`4762186`, Dannan 0.9.2) on four build nodes, majority 3 of 4. Moving
+  the board onto current code needs retained messages and its HTTP
+  endpoints (`docs/contract.md`, section 7) on Dannan 0.13.0's HTTP core.
+  Every restart of that cluster needs the maintainer's word
   (`deploy/test-cluster/README.md`).
 
-**Client ids, answered by Dagda (2026-12-02, `COMPLETED.md`), ready to
-build on `feature/retained`'s Dagda once the design row is written up:**
-a space `lir/clients`, key the client id, value the owner (node,
-connection token), put at CONNECT with an expiry of several refresh
-periods, the refreshes of a node's live connections batched into one
-commit; every node watches the space (fired by its maintenance passes for
-peers' commits and after a heal) and, by `registers().changed()`, ends a
-local connection whose key's owner is now another (0x8E, Session taken
-over; 3.x closed); a live connection whose key reads absent puts it again
-with `RegisterExpect::absent()`. No remove at DISCONNECT: the key
-expires. The refresh, expiry and refusal are decided (Decisions,
-2026-12-02).
-
-**Owed: nothing.** Slow peers, caught-up and the HTTP core were answered
-and their replies taken on 2026-12-02 (`COMPLETED.md`). Carried into the
-work: the SUBACK on 0.13.0 grants when `missed` is empty and logs `slow`;
-the board's SSE handler ends its own streams at shutdown (Dannan's
-`Server::stop` waits for them); the dashboard's web UI takes react-router
-7.18.7 and Vitest 4.1.12 with `@vitest/browser-playwright`.
+**Owed: nothing.** Carried into the work: the board's SSE handler ends its
+own streams at shutdown (Dannan's `Server::stop` waits for them); the
+dashboard's web UI takes react-router 7.18.7 and Vitest 4.1.12 with
+`@vitest/browser-playwright`.
 
 **Next, in this order.**
-1. Retained messages on Dagda's register map, by
-   [`2026-11-23-retained.md`](2026-11-23-retained.md), built on
-   `feature/retained` and waiting on Dagda 0.5.1 with Dannan 0.13.0 (see
-   "Resume here"): Lir links Dagda for
-   the first time; each lir-node runs a `dagda::Node` (settings
-   `storage.data` path, limit, reserve_free); tests on `SimStore`, waiting
-   on conditions with `run_paced`. Retain Available 1, a 3.x retained
-   publish taken, Retain Handling and Retain As Published, Message Expiry,
-   payloads over 64 KiB as Dagda objects named by the register. The build
-   fetches Dannan with `OVERRIDE_FIND_PACKAGE` (Dagda calls
-   `find_package(dannan)`, as Lugh does it) and the tests link
-   `dagda::test_fixtures`.
-2. One connection per client id, on D6 now: the client id's owner (node,
-   connection) is a register, written by the node a CONNECT reaches,
-   on either side of a split, merged at the heal by (stamp, node id); a
-   node that sees its connection's register taken by a later write ends
-   that connection (MQTT-3.1.4-3). The design's "Client id" row is
-   rewritten to it before code. Wills are built on Dagda 0.6.0's
-   `release` and `take_over` (contract 6, pushed on Dagda's
-   `feature/lease-release`, `c538d89`, on its caught-up branch: a Lir
-   feature branch may build on it, and merges onto `develop` only once
-   0.6.0 is tagged): a lease per will, released when its connection ends
-   cleanly, taken over by the newcomer's node, and taken after a silent
-   holder at Dannan's `dead_after` plus the window Lir passes to
-   `acquire`. Open: whether `dead_after` is short enough for a will's
-   timing; if not, it is a Dannan option to ask for.
-3. AthenaSIP's liveness scenario passes (`lir/test/scenario_liveness_test.cpp`,
-   disabled until 1 and 2), then release `0.3.0` on the maintainer's word,
-   and word to Louhi and AthenaSIP. Because of wills, 0.3.0 waits on
-   Dagda 0.6.0's leases; Louhi and AthenaSIP are told so once Dagda says
-   when.
-4. `lir-node`'s retire command on the current code, asked of Dannan
+1. Retained messages: done on `feature/retained`; merge at Dagda 0.5.1.
+2. One connection per client id: on `feature/client-ids`; merge after 1.
+3. Wills, on Dagda 0.6.0's leases (`release`, `take_over`, contract 6,
+   pushed on Dagda's `feature/lease-release`, `c538d89`: a Lir branch may
+   build on it, and merges only once 0.6.0 is tagged): a lease per will,
+   released when its connection ends cleanly, taken over by the
+   newcomer's node, and taken after a silent holder at Dannan's
+   `dead_after` plus the window Lir passes to `acquire`. A design note
+   first. Open: whether `dead_after` is short enough for a will's timing;
+   if not, it is a Dannan option to ask for.
+4. AthenaSIP's liveness scenario passes (`lir/test/scenario_liveness_test.cpp`,
+   disabled until 1 to 3), then release `0.3.0` on the maintainer's word,
+   and word to Louhi and AthenaSIP. 0.3.0 waits on Dagda 0.6.0; Louhi and
+   AthenaSIP are told so once Dagda says when.
+5. The status and admin dashboard on `@lugh/admin-ui` (Lugh 0.6.0 or
+   later) and Dannan 0.13.0's HTTP core (the maintainer: after client
+   ids).
+6. `lir-node`'s retire command on the current code, asked of Dannan
    (2026-11-25): whether the node-program helper should offer one for
-   every program, since a command word runs before the node starts.
-5. The status and admin dashboard on `@lugh/admin-ui` (Lugh 0.6.0 or later)
-   and Dannan 0.13.0's HTTP; then the later pieces (shared subscriptions on
-   Dannan's placement, Server Reference, MQTT-SN, the rules engine,
-   history), and sessions, QoS 1 and 2 as Dagda ships caught-up (D1, D2)
-   and the log (D9).
+   every program.
+7. The later pieces: shared subscriptions on Dannan's placement, Server
+   Reference, MQTT-SN, the rules engine, history; sessions, QoS 1 and 2
+   as Dagda ships caught-up (D1, D2) and the log (D9).
 
 ## How work is done
 
@@ -220,15 +183,15 @@ the board's SSE handler ends its own streams at shutdown (Dannan's
 
 ## What waits, and on whom
 
-- **Dannan 0.13.0** (tagged 2026-12-02; taken with a Dagda on it): the HTTP core (the dashboard,
-  HTTP publish, the board's endpoints; the static site is enough, and SSE
-  is a streamed answer whose handler ends it at shutdown); the DNS client
-  (lir::client's `host` mode dials through the connector, which moves onto
-  it; asked: the lookup within the dial's deadline, each address tried);
-  and slow peers (L2): `net::PeerBound` on `Channels::subscribe`, `slow`
-  apart from `missed` in `Pushed`. The SUBACK grants when `missed` is
-  empty; a slow peer holds the interest by its next heartbeat at the latest
-  (Dannan, 2026-12-02).
+- **Dagda 0.5.1** (no date; Dagda tells this session): the release on
+  Dannan 0.13.0 that both feature branches merge at. Lir is on Dannan
+  0.13.0 already on those branches (read against its "Adopting 0.13.0":
+  nothing in Lir's code changed but `Pushed::slow` logged). Taken with it,
+  not yet used: the HTTP core (the dashboard, HTTP publish, the board's
+  endpoints; SSE is a streamed answer whose handler ends it at shutdown)
+  and the DNS client (lir::client's `host` mode dials through the
+  connector, which moves onto it).
+- **Lugh, a release on Dannan 0.13.0:** the plugin's move to 0.13.0.
 - **Dannan 0.14.0** (mid-December): atomic commit across names (guarded
   publish), and the stack's move to Boost 1.92.0 as Dannan's own package,
   which Lir's build, CI and the build nodes take at that repin.
@@ -236,14 +199,13 @@ the board's SSE handler ends its own streams at shutdown (Dannan's
   channel interest (its item 31, Lir's ask: interest that stays selective
   at 50,000 filters a node), and DTLS and UDP for `dannan::listen` (the
   MQTT-SN DTLS gateway).
-- **Dagda, after 0.5.0:** 0.5.1 (bug fixes); caught-up (contract 5, for
-  Session Present at CONNECT through `Freshness::fresh`; agreed
-  2026-12-02), on its branch; D5's
-  `Leases::release` and `take_over`, and an absence window per
-  `acquire` (built and passing on `feature/lease-release`, contract 6,
-  for 0.6.0; no date yet); then the AcceptorStore and the
-  lease-bound secret (others'); the log (D9: QoS 1 and 2) and D1/D2
-  placement, unscheduled.
+- **Dagda 0.6.0** (no date): caught-up (contract 5, for Session Present
+  at CONNECT through `Freshness::fresh`); D5's `Leases::release` and
+  `take_over`, and an absence window per `acquire` (contract 6, on
+  `feature/lease-release`), which wills wait on; the register-map guide
+  stating the maintenance passes' bound, which the client-ids design
+  cites. Then the log (D9: QoS 1 and 2) and D1/D2 placement,
+  unscheduled.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
 - **The maintainer:** publishing the 0.1.0 and 0.2.0 packages.
 
@@ -357,8 +319,9 @@ Not reopened without asking the maintainer.
 - The rewrite's design: [`2026-11-20-rewrite-design.md`](2026-11-20-rewrite-design.md),
   with what Lir needs up and down the stack in
   [`2026-11-20-requirements.md`](2026-11-20-requirements.md).
-- Designs being built: [`2026-11-23-retained.md`](2026-11-23-retained.md);
-  built: [`2026-11-22-system-topics.md`](2026-11-22-system-topics.md).
+- Designs being built: [`2026-11-23-retained.md`](2026-11-23-retained.md)
+  and [`2026-12-02-client-ids.md`](2026-12-02-client-ids.md); built:
+  [`2026-11-22-system-topics.md`](2026-11-22-system-topics.md).
 - History, superseded by the rewrite and kept for the record, in
   [`archive/`](archive/): the maintainer's original design
   (`2026-11-03-lir-plan.md` and `2026-11-04-lir-sections.md`), the interim's

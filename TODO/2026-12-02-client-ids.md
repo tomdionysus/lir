@@ -12,7 +12,7 @@ Dagda answered the two questions it rests on on 2026-12-02 (`COMPLETED.md`).
 
 | Part | Built on | Lir's own |
 |---|---|---|
-| Who holds a client id | One Dagda register space, `lir/clients`, opened by every Lir node (`Context::registers().open`, HLC stamps, the default); key the client id, value the owner | The owner's encoding: the node's id and a connection token |
+| Who holds a client id | One Dagda register space, `lir/clients`, opened by every Lir node (`Context::registers().open`, HLC stamps, the default); key the client id, value the owner | The owner: a random token made for the connection; the register's version already names the node that wrote it |
 | The order of two CONNECTs with one client id, on any nodes, across a split | D6's (hlc stamp, node id), the greater winning per key | Nothing |
 | A node learning that another took a client id | `heads().watch()` on the space, fired by this node's commits and by its maintenance passes for peers' commits and after a heal (Dagda, 2026-12-02), and `registers().changed(before, after)` for the keys that moved | Ending its own connection whose key now names another owner |
 | A stale owner after a node or connection is gone | The register's expiry (`expires_ns`) | The hourly refresh of live connections, one commit per node |
@@ -76,8 +76,8 @@ refresh and expiry made seconds through `Limits` so a test can watch them:
 
 - `ClientIds.MQTT_3_1_4_3`: a second CONNECT on the same node ends the
   first with 0x8E; the second goes on publishing and receiving.
-- `ClientIds.ASecondConnectOnAnotherNodeEndsTheFirst`, and its 3.1.1
-  twin, which is closed.
+- `ClientIds.ASecondConnectOnAnotherNodeEndsTheFirst`, and its
+  3.1.1 twin, `ClientIds.MQTT311_3_1_4_2`, which is closed.
 - `ClientIds.AfterAHealTheOlderConnectionEnds`: one client id connected
   on each side of a split, both served; after the heal, the earlier one
   ends and the later one is served.
@@ -90,4 +90,4 @@ refresh and expiry made seconds through `Limits` so a test can watch them:
 - `ClientIds.ARegisterNotWrittenRefusesTheConnect`, 5.0 0x88 and 3.1.1
   return code 3.
 - `ClientIds.AnAssignedClientIdIsClaimed`.
-- `ClientIds.AnOwnerRoundTrips`.
+- `ClientIds.APacketSentBeforeTheConnackWaitsForTheClaim` [MQTT-3.1.4-6].
