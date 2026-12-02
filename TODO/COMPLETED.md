@@ -11,6 +11,30 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-02 (evening): one connection per client id, built and failing four tests
+
+- **One connection per client id on Dagda's register map, on
+  `feature/client-ids` (`525f7f2`, local, not pushed, on top of
+  `feature/retained`), not merged.** `contract::ClientIds`,
+  `broker::ClientIdSpace` (`lir/broker/client_ids.cpp`), Link claiming
+  the id before its CONNACK, edge and lir-node wiring, settings, and
+  `lir/test/broker_client_ids_test.cpp`.
+- The run (release, `-j2`, on a build node): 319 tests, 315 passed, 4
+  failed, 6 disabled. The failures, all in `ClientIds`:
+  - `ADisconnectWritesNothingAndTheKeyExpires` (line 171)
+  - `ALiveConnectionIsRefreshed` (line 185)
+  - `AKeyReadAbsentIsClaimedAgain` (line 199)
+  - `AnAssignedClientIdIsClaimed` (line 240)
+
+  In all four, a CONNECT has succeeded but the test's `held()` read of
+  the register on the same node finds nothing. In
+  `ALiveConnectionIsRefreshed` that is still the case after four
+  refreshes. Not yet known: whether the claim never reaches the store or
+  `held()` reads it wrongly (a different space, or before a local head).
+  That is the next session's first step, proven before any code changes.
+  The other `ClientIds` tests passed, including the takeover across
+  nodes and the refusal with no register written.
+
 ## 2026-12-02 (later): a node crash fixed; retained messages built and waiting on Dagda 0.5.1
 
 - **A client could stop a node** (found by a retained test, fixed on
