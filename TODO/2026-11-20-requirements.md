@@ -81,7 +81,12 @@ tested through its clients.
 **8, the per-peer answer bound.** This settles the SUBACK hold (L2).
 
 - Lir writes against `Channels::subscribe(channel, prefix, executor,
-  handler, deadline, per_peer, done_executor, done)`.
+  handler, deadline, net::PeerBound bound, done_executor, done)`, the
+  signature Dannan 0.13.0 ships (agreed 2026-12-02): a peer's bound is the
+  larger of `per_peer` and `latency_multiple` round trips (0: `per_peer`
+  alone), never past the deadline; a slow peer's push is one send, and
+  the heartbeat's roster pull carries the interest to it by its next
+  heartbeat.
 - `Pushed` says which peers hold the interest, which were slow past
   `per_peer`, and which missed.
 - SUBACK goes once every peer that is not slow holds it.
