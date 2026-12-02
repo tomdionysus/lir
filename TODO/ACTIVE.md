@@ -34,19 +34,19 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**Handoff (2026-12-01, late evening, before a /clear; the maintainer's
-token rule: a fresh session, and a handoff and a /clear before about
-200k tokens of context).** On `develop`, clean apart from this handoff,
-pushed to `8d11339`. No branch open, no job running, no cores held. Done
-this session: the plan read against Dagda 0.5.0 and Dannan 0.12.4
-(below); Dagda's D5 answer taken (client ids on a D6 register now; wills
-on Dagda 0.6.0's `release` and `take_over`, pushed on Dagda's
-`feature/lease-release` `c538d89`); a fourth node joined the standing
-cluster, 4 of 4 (`COMPLETED.md`); the test-repeat rule (never more than
-10 runs; a flake made deterministic, not brute-forced). Start with
-"Owed first", the slow-peers answer to Dannan, then "Next" in order.
-Nothing is owed to the coordinator. Dagda tells this session when 0.6.0
-has a date. Node-a's missing memory controller is with the maintainer,
+**Handoff (2026-12-02, early, before a /clear; the maintainer's token
+rule: a handoff and a /clear before about 200k tokens of context).** On
+`develop`, clean, pushed. No branch open, no job running, no cores held.
+Done this session (`COMPLETED.md`, 2026-12-02): the three owed answers
+sent and every reply taken (nothing is owed to anyone); the principles
+and laws restated in Lir's terms; Dannan 0.12.4 and Lugh 0.7.0 pinned,
+281 and 289 passing. Start with "Next" 1, retained messages: branch
+`feature/retained` from `develop`, link Dagda 0.5.0 (Dannan fetched with
+`OVERRIDE_FIND_PACKAGE`; tests on `dagda::test_fixtures`, SimStore and
+`run_paced`; Dagda's guide `docs/guide/registers.md` and
+`examples/registers.cpp` at its 0.5.0 tag are the API), tests first from
+`2026-11-23-retained.md`'s list. Dagda tells this session when 0.6.0 has
+a date. Node-a's missing memory controller is with the maintainer,
 through the coordinator.
 
 **Where it stands (2026-12-01).**
