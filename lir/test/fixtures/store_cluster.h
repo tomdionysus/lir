@@ -30,6 +30,10 @@ namespace lir::test {
 struct StoreCluster {
   explicit StoreCluster(size_t size, dagda::test::SimStoreOptions options = {}, uint64_t seed = 1, dannan::test::sim::NetworkFaults network = Cluster::faults())
       : world(seed), nodes(world, size, network, 0, 0, false) {
+    // Each store runs its maintenance passes, as a real node does
+    // (MaintenanceOptions::automatic): they take peers' commits, and the
+    // other side's after a heal, with nothing on the node reading.
+    options.maintenance = true;
     deliveries.resize(size);
     retained.resize(size);
     opened.assign(size, false);
