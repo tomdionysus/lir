@@ -80,7 +80,7 @@ class Client : public test::LinkClient {
  public:
   Client(Cluster& cluster, size_t node, Version version = Version::v5, Link::Limits limits = {},
          std::optional<contract::ClientCertificate> certificate = std::nullopt)
-      : test::LinkClient(cluster.world.io, stepper(cluster), *cluster.deliveries.at(node), cluster.retained, cluster.authenticator,
+      : test::LinkClient(cluster.world.io, stepper(cluster), *cluster.deliveries.at(node), cluster.retained, cluster.client_ids, cluster.authenticator,
                          cluster.nodes.node(node).context(), version, limits, std::move(certificate)) {}
 
  private:

@@ -15,6 +15,7 @@
 
 #include "dagda/test/fixtures/sim_nodes.h"
 #include "dannan/test/fixtures/sim/nodes.h"
+#include "lir/broker/client_ids.h"
 #include "lir/broker/delivery.h"
 #include "lir/broker/retained.h"
 #include "lir/test/fixtures/cluster.h"
@@ -28,7 +29,8 @@
 namespace lir::test {
 
 struct StoreCluster {
-  explicit StoreCluster(size_t size, dagda::test::SimStoreOptions options = {}, uint64_t seed = 1, dannan::test::sim::NetworkFaults network = Cluster::faults())
+  explicit StoreCluster(size_t size, dagda::test::SimStoreOptions options = {}, uint64_t seed = 1, dannan::test::sim::NetworkFaults network = Cluster::faults(),
+                        broker::ClientIdSpace::Limits client_id_limits = {})
       : world(seed), nodes(world, size, network, 0, 0, false) {
     // Each store runs its maintenance passes, as a real node does
     // (MaintenanceOptions::automatic): they take peers' commits, and the
@@ -36,16 +38,23 @@ struct StoreCluster {
     options.maintenance = true;
     deliveries.resize(size);
     retained.resize(size);
+    client_ids.resize(size);
     opened.assign(size, false);
+    claiming.assign(size, false);
     // Set before the stores hook in, so a store is open before Lir's host
     // runs on it, and Lir's part is gone before the store closes.
-    nodes.host = [this](size_t i, dannan::Node& node, bool) {
+    nodes.host = [this, client_id_limits](size_t i, dannan::Node& node, bool) {
       deliveries[i] = std::make_unique<broker::Delivery>(node.context().channels());
       retained[i] = std::make_unique<broker::RetainedSpace>(stores->api(i), world.io.get_executor(), node.context().logger("lir.retained"));
       retained[i]->open([this, i](dagda::SpaceOpened space) { opened[i] = space.opened; });
+      client_ids[i] = std::make_unique<broker::ClientIdSpace>(stores->api(i), node.context().time(), world.io.get_executor(),
+                                                              node.context().logger("lir.clients"), client_id_limits);
+      client_ids[i]->open([this, i](dagda::SpaceOpened space) { claiming[i] = space.opened; });
     };
     nodes.stopping.push_back([this](size_t i) {
       opened[i] = false;
+      claiming[i] = false;
+      client_ids[i].reset();
       retained[i].reset();
       deliveries[i].reset();
     });
@@ -53,7 +62,7 @@ struct StoreCluster {
     nodes.start_all();
     joined = run([&] { return everyone_knows_everyone(nodes); }) && run([&] {
                for (size_t i = 0; i < opened.size(); ++i)
-                 if (!opened[i]) return false;
+                 if (!opened[i] || !claiming[i]) return false;
                return true;
              });
   }
@@ -61,6 +70,7 @@ struct StoreCluster {
   // close, and the nodes after them reach back for nothing.
   ~StoreCluster() {
     settle();
+    client_ids.clear();
     retained.clear();
     deliveries.clear();
     stores.reset();
@@ -84,7 +94,10 @@ struct StoreCluster {
   dannan::test::sim::SimNodes nodes;
   std::vector<std::unique_ptr<broker::Delivery>> deliveries;
   std::vector<std::unique_ptr<broker::RetainedSpace>> retained;
+  std::vector<std::unique_ptr<broker::ClientIdSpace>> client_ids;
   std::vector<bool> opened;
+  // Each node's client ids' space is open.
+  std::vector<bool> claiming;
   std::unique_ptr<dagda::test::SimStore> stores;
   bool joined = false;
 };

@@ -23,6 +23,7 @@
 #include "dagda/node.h"
 #include "dannan/supervise/node_program.h"
 #include "lir/auth/anonymous.h"
+#include "lir/broker/client_ids.h"
 #include "lir/broker/retained.h"
 #include "lir/edge/server.h"
 #include "lir/edge/settings.h"
@@ -60,16 +61,18 @@ int main(int argc, char** argv) {
   std::unique_ptr<lugh::client::RelyingParty> relying_party;
 #endif
   std::unique_ptr<lir::broker::RetainedSpace> retained;
+  std::unique_ptr<lir::broker::ClientIdSpace> client_ids;
   std::unique_ptr<lir::edge::Server> server;
 
   return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("lir.node");
     // In this order before the node stops: the server, whose links hold the
-    // retained messages and whose views unwatch the node's roster, then the
-    // retained messages, then the store under them.
+    // retained messages and the client ids and whose views unwatch the
+    // node's roster, then those two, then the store under them.
     program.on_stop([&] {
       server.reset();
+      client_ids.reset();
       retained.reset();
       if (store) store->stop();
       store.reset();
@@ -81,6 +84,12 @@ int main(int argc, char** argv) {
     std::promise<dagda::SpaceOpened> opening;
     retained->open([&opening](dagda::SpaceOpened opened) { opening.set_value(std::move(opened)); });
     if (const auto opened = opening.get_future().get(); !opened.opened) throw std::runtime_error("the retained messages' space did not open: " + opened.why);
+    // And the client ids' space, so every CONNECT it takes can be claimed.
+    client_ids = std::make_unique<lir::broker::ClientIdSpace>(store->context(), context.time(), program.io().get_executor(), program.logger("lir.clients"),
+                                                              settings.client_ids);
+    std::promise<dagda::SpaceOpened> claiming;
+    client_ids->open([&claiming](dagda::SpaceOpened opened) { claiming.set_value(std::move(opened)); });
+    if (const auto opened = claiming.get_future().get(); !opened.opened) throw std::runtime_error("the client ids' space did not open: " + opened.why);
 #ifdef LIR_WITH_LUGH
     if (!settings.lugh_issuers.empty()) {
       lugh::client::RelyingParty::Settings lugh;
@@ -98,7 +107,7 @@ int main(int argc, char** argv) {
     if (!authenticator) authenticator = std::make_unique<lir::auth::Anonymous>(settings.anonymous);
     if (!settings.anonymous) log.info("anonymous clients are refused");
 
-    server = std::make_unique<lir::edge::Server>(program.io(), context, *retained, *authenticator, settings.server, &context.time().source());
+    server = std::make_unique<lir::edge::Server>(program.io(), context, *retained, *client_ids, *authenticator, settings.server, &context.time().source());
     server->start();
     context.readiness().set("lir.serving", dannan::status::Health::ready);
     log.info("serving MQTT on port " + std::to_string(server->port()) +

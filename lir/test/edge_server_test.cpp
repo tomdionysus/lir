@@ -85,7 +85,7 @@ TEST(EdgeServer, WssWithoutTlsIsRefusedAndAnUnservedTransportHasNoListener) {
   ASSERT_TRUE(cluster.joined);
   ServerConfig wss_alone;
   wss_alone.wss = Endpoint{"127.0.0.1", 0, std::nullopt};
-  EXPECT_THROW(Server(cluster.world.io, cluster.nodes.node(0).context(), cluster.retained, cluster.authenticator, wss_alone, &cluster.time),
+  EXPECT_THROW(Server(cluster.world.io, cluster.nodes.node(0).context(), cluster.retained, cluster.client_ids, cluster.authenticator, wss_alone, &cluster.time),
                std::invalid_argument);
   EXPECT_EQ(cluster.servers[0]->listener_of("ws"), nullptr);
   EXPECT_EQ(cluster.servers[0]->port_of("wss"), 0);

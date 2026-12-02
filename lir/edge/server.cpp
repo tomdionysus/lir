@@ -53,14 +53,14 @@ std::string host_port(const std::string& host, uint16_t port) {
 
 }  // namespace
 
-Server::Server(boost::asio::io_context& io, dannan::Context& context, contract::Retained& retained, contract::Authenticator& authenticator, ServerConfig config,
-               const dannan::contract::TimeSource* time)
+Server::Server(boost::asio::io_context& io, dannan::Context& context, contract::Retained& retained, contract::ClientIds& client_ids,
+               contract::Authenticator& authenticator, ServerConfig config, const dannan::contract::TimeSource* time)
     : _io(io),
       _context(context),
       _config(checked(std::move(config))),
       _delivery(context.channels()),
       _views(context, _config.figures_every),
-      _edge(_delivery, retained, authenticator, context.time(), context.logger("lir.link"), _config.limits, &_views),
+      _edge(_delivery, retained, client_ids, authenticator, context.time(), context.logger("lir.link"), _config.limits, &_views),
       _ticker(std::make_shared<Ticker>()) {
   _ticker->server = this;
   const auto add = [&](std::string transport, std::string name, const Endpoint& endpoint) {

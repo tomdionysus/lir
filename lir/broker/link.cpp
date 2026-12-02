@@ -53,17 +53,20 @@ uint8_t connack_code_3x(uint8_t code) noexcept {
   }
 }
 
-std::shared_ptr<Link> Link::create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained,
+std::shared_ptr<Link> Link::create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
                                    contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
                                    dannan::status::ScopedLogger logger, Limits limits, system::Views* views) {
-  return std::shared_ptr<Link>(new Link(std::move(strand), delivery, retained, authenticator, time, std::move(connection), std::move(logger), limits, views));
+  return std::shared_ptr<Link>(
+      new Link(std::move(strand), delivery, retained, client_ids, authenticator, time, std::move(connection), std::move(logger), limits, views));
 }
 
-Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::Authenticator& authenticator, dannan::Time& time,
-           std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger, Limits limits, system::Views* views)
+Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
+           contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger,
+           Limits limits, system::Views* views)
     : _strand(std::move(strand)),
       _delivery(delivery),
       _retained(retained),
+      _client_ids(client_ids),
       _authenticator(authenticator),
       _time(time),
       _connection(std::move(connection)),
@@ -81,7 +84,7 @@ void Link::receive(std::span<const uint8_t> bytes) {
   if (_state == State::closed) return;
   _input.insert(_input.end(), bytes.begin(), bytes.end());
   size_t used = 0;
-  while (_state != State::closed) {
+  while (_state != State::closed && _state != State::claiming) {
     const std::span<const uint8_t> rest(_input.data() + used, _input.size() - used);
     std::optional<mqtt::Frame> frame;
     try {
@@ -229,6 +232,30 @@ void Link::accept(std::shared_ptr<const contract::Grant> grant, std::optional<mq
     if (connect.will->retain) return refuse_connect(reason::retain_not_supported);
     return refuse_connect(reason::implementation_specific_error);
   }
+  // The client id is this connection's, cluster-wide, before the CONNACK
+  // says so; a later connection with it ends this one [MQTT-3.1.4-3].
+  _state = State::claiming;
+  std::weak_ptr<Link> weak = weak_from_this();
+  _claim = _client_ids.claim(
+      _client_id, _strand,
+      [weak, grant = std::move(grant), data = std::move(data)](contract::ClientIds::Claim claim) mutable {
+        if (auto self = weak.lock()) self->claimed(std::move(claim), std::move(grant), std::move(data));
+      },
+      [weak] {
+        auto self = weak.lock();
+        if (self && self->_state == State::connected) self->fail(reason::session_taken_over, "a later connection took the client id");
+      });
+}
+
+void Link::claimed(contract::ClientIds::Claim claim, std::shared_ptr<const contract::Grant> grant, std::optional<mqtt::Bytes> data) {
+  if (_state != State::claiming) return;  // closed meanwhile, the claim released
+  if (!claim.claimed) {
+    // Serving it would acknowledge one connection per client id without it
+    // (the maintainer, 2026-12-02): Server unavailable, return code 3.
+    _logger.warn(_peer.address + ": client id " + _client_id + " not claimed: " + claim.why);
+    return refuse_connect(reason::server_unavailable);
+  }
+  const auto& connect = *_connect;
   _grant = std::move(grant);
   ++_grant_generation;
   _state = State::connected;
@@ -255,6 +282,8 @@ void Link::accept(std::shared_ptr<const contract::Grant> grant, std::optional<mq
   _keep_alive = std::chrono::seconds(connect.keep_alive);
   arm_keep_alive();
   arm_expiry();
+  // What the client sent while the claim was made [MQTT-3.1.4-6].
+  receive({});
 }
 
 void Link::refuse_connect(uint8_t code) {
@@ -588,7 +617,7 @@ void Link::fail(uint8_t code, const std::string& why) {
   if (_state == State::awaiting_connect) return close();
   // [MQTT-3.14.0-1]: no DISCONNECT before a successful CONNACK; the refusal
   // is the CONNACK.
-  if (_state == State::authenticating) return refuse_connect(code);
+  if (_state == State::authenticating || _state == State::claiming) return refuse_connect(code);
   if (is5(_version)) send(mqtt::Disconnect{code, {}});
   close();
 }
@@ -602,6 +631,8 @@ void Link::close() {
   }
   _filters.clear();
   _subacks.clear();
+  // Nothing is written: the client id's register expires.
+  if (_claim != 0) _client_ids.release(_claim);
   _connection->close();
   if (_announced) announce("disconnected", _end_reason, _end_why.empty() ? "the server closed it" : _end_why);
 }

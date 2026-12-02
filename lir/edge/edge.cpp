@@ -74,9 +74,16 @@ std::optional<contract::ClientCertificate> StreamConnection::certificate() const
 
 std::string StreamConnection::transport() const { return _stream->transport(); }
 
-Edge::Edge(broker::Delivery& delivery, contract::Retained& retained, contract::Authenticator& authenticator, dannan::Time& time,
-           dannan::status::ScopedLogger logger, broker::Link::Limits limits, system::Views* views)
-    : _delivery(delivery), _retained(retained), _authenticator(authenticator), _time(time), _logger(std::move(logger)), _limits(limits), _views(views) {}
+Edge::Edge(broker::Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, contract::Authenticator& authenticator,
+           dannan::Time& time, dannan::status::ScopedLogger logger, broker::Link::Limits limits, system::Views* views)
+    : _delivery(delivery),
+      _retained(retained),
+      _client_ids(client_ids),
+      _authenticator(authenticator),
+      _time(time),
+      _logger(std::move(logger)),
+      _limits(limits),
+      _views(views) {}
 
 dannan::listen::StreamListener::Accepted Edge::accepted() {
   return [this](std::shared_ptr<dannan::listen::Stream> stream) { serve(std::move(stream)); };
@@ -86,14 +93,14 @@ dannan::listen::StreamListener::Accepted Edge::accepted_websocket() {
   return [this](std::shared_ptr<dannan::listen::Stream> stream) {
     auto strand = stream->get_executor();
     serve_websocket(std::move(stream), [this, strand](std::shared_ptr<contract::Connection> connection) {
-      return broker::Link::create(strand, _delivery, _retained, _authenticator, _time, std::move(connection), _logger, _limits, _views);
+      return broker::Link::create(strand, _delivery, _retained, _client_ids, _authenticator, _time, std::move(connection), _logger, _limits, _views);
     });
   };
 }
 
 void Edge::serve(std::shared_ptr<dannan::listen::Stream> stream) {
   auto connection = std::make_shared<StreamConnection>(stream);
-  auto link = broker::Link::create(stream->get_executor(), _delivery, _retained, _authenticator, _time, connection, _logger, _limits, _views);
+  auto link = broker::Link::create(stream->get_executor(), _delivery, _retained, _client_ids, _authenticator, _time, connection, _logger, _limits, _views);
   std::make_shared<Reader>(std::move(stream), std::move(connection), std::move(link))->read();
 }
 

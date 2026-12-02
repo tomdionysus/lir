@@ -36,8 +36,8 @@ struct Cluster : test::StoreCluster {
 class Client : public test::LinkClient {
  public:
   Client(Cluster& cluster, size_t node, Version version = Version::v5)
-      : test::LinkClient(cluster.world.io, cluster.stepper(), *cluster.deliveries.at(node), *cluster.retained.at(node), cluster.authenticator,
-                         cluster.nodes.node(node).context(), version) {}
+      : test::LinkClient(cluster.world.io, cluster.stepper(), *cluster.deliveries.at(node), *cluster.retained.at(node), *cluster.client_ids.at(node),
+                         cluster.authenticator, cluster.nodes.node(node).context(), version) {}
   ~Client() { link->closed(); }
 
   mqtt::Suback subscribe_with(const std::string& filter, uint8_t retain_handling, bool retain_as_published = false, uint16_t packet_id = 1) {

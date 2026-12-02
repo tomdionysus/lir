@@ -72,14 +72,15 @@ struct ServerConfig {
 
 class Server {
  public:
-  // `io`, `context`, `retained` (the node's retained messages) and
-  // `authenticator` outlive the server; so does `time`,
+  // `io`, `context`, `retained` (the node's retained messages), `client_ids`
+  // (which connection holds each client id) and `authenticator` outlive the
+  // server; so does `time`,
   // the listeners' clock (the world's in a simulation). Opens Lir's channel
   // on the node: throws std::invalid_argument if it is already open, for an
   // mqtts or wss endpoint without its pair or a plaintext one with one, and
   // std::runtime_error for TLS material it cannot load.
-  Server(boost::asio::io_context& io, dannan::Context& context, contract::Retained& retained, contract::Authenticator& authenticator, ServerConfig config,
-         const dannan::contract::TimeSource* time = &dannan::contract::steady_time_source());
+  Server(boost::asio::io_context& io, dannan::Context& context, contract::Retained& retained, contract::ClientIds& client_ids,
+         contract::Authenticator& authenticator, ServerConfig config, const dannan::contract::TimeSource* time = &dannan::contract::steady_time_source());
   // Stops the listeners. Every client's link refers to the server's
   // Delivery: call stop() and wait for its done before destroying it.
   ~Server();

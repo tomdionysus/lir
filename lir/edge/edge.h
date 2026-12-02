@@ -54,10 +54,10 @@ std::string endpoint_string(const boost::asio::ip::tcp::endpoint& endpoint);
 
 class Edge {
  public:
-  // `delivery`, `retained`, `authenticator` and `time` outlive every stream
-  // served. `logger` is each link's.
+  // `delivery`, `retained`, `client_ids`, `authenticator` and `time` outlive
+  // every stream served. `logger` is each link's.
   // `views`, when given, outlives every stream too (broker::Link::create).
-  Edge(broker::Delivery& delivery, contract::Retained& retained, contract::Authenticator& authenticator, dannan::Time& time,
+  Edge(broker::Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, contract::Authenticator& authenticator, dannan::Time& time,
        dannan::status::ScopedLogger logger, broker::Link::Limits limits = {}, system::Views* views = nullptr);
   Edge(const Edge&) = delete;
   Edge& operator=(const Edge&) = delete;
@@ -73,6 +73,7 @@ class Edge {
  private:
   broker::Delivery& _delivery;
   contract::Retained& _retained;
+  contract::ClientIds& _client_ids;
   contract::Authenticator& _authenticator;
   dannan::Time& _time;
   dannan::status::ScopedLogger _logger;

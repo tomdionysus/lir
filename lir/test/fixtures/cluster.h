@@ -8,14 +8,17 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <boost/asio/post.hpp>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "dannan/test/fixtures/sim/nodes.h"
 #include "lir/broker/delivery.h"
+#include "lir/contract/client_ids.h"
 #include "lir/contract/retained.h"
 
 // A cluster of Dannan's simulated nodes in one world, each with its Delivery,
@@ -52,6 +55,21 @@ class NothingRetained final : public contract::Retained {
   }
 };
 
+// Claims every client id and never ends a connection for a later one: the
+// client ids of a cluster run with no store, for the tests that are not
+// about them. Those that are run Dagda's on every node (store_cluster.h).
+class AnyClientId final : public contract::ClientIds {
+ public:
+  uint64_t claim(std::string, boost::asio::any_io_executor executor, std::function<void(Claim)> done, std::function<void()>) override {
+    boost::asio::post(executor, [done = std::move(done)] { done({true, {}}); });
+    return ++_next;
+  }
+  void release(uint64_t) override {}
+
+ private:
+  std::atomic<uint64_t> _next{0};
+};
+
 // Delay but no loss, and links that delay without overtaking, as one
 // Dannan session does (Dannan 0.11.1): Lir's channel is at most once and in
 // order per origin, and the tests on it are about where a publish goes, not
@@ -82,6 +100,7 @@ struct Cluster {
   dannan::test::sim::SimNodes nodes;
   std::vector<std::unique_ptr<broker::Delivery>> deliveries;
   NothingRetained retained;
+  AnyClientId client_ids;
   bool joined = false;
 };
 

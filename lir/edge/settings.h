@@ -15,6 +15,7 @@
 #include "dannan/config/config.h"
 #include "dannan/node.h"
 #include "lir/auth/anonymous.h"
+#include "lir/broker/client_ids.h"
 #include "lir/edge/server.h"
 
 // lir-node's own settings. Its main is Dannan's node-program helper, which
@@ -36,6 +37,9 @@
 //     node's Dagda store's one DATA backend, where a retained payload too
 //     large for a register is kept; without a path the store keeps heads
 //     and registers only.
+//   client_ids.refresh, client_ids.expiry: seconds; how often a node puts
+//     its live connections' client ids again (3600) and how long one lasts
+//     past its last put (10800), the expiry longer than the refresh.
 namespace lir::edge {
 
 inline constexpr std::string_view settings_prefix = "LIR";
@@ -48,6 +52,7 @@ struct LirSettings {
   std::vector<std::string> lugh_issuers;
   std::string lugh_audience;
   std::string lugh_ca;
+  broker::ClientIdSpace::Limits client_ids;
 };
 
 // Adds Lir's own settings to the helper's reader.

@@ -1,0 +1,78 @@
+//
+// Lir - The Message Broker
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+#pragma once
+
+#include <boost/asio/any_io_executor.hpp>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string_view>
+
+#include "dagda/context.h"
+#include "dannan/context.h"
+#include "dannan/status/log.h"
+#include "lir/contract/client_ids.h"
+
+// One connection per client id on Dagda's register map
+// (TODO/2026-12-02-client-ids.md): one register space, `client_id_space`,
+// opened by every node, a client id's register naming the connection that
+// holds it. Two claims are ordered by D6's (hlc stamp, node id), on any nodes
+// and across a split; a node learns that another took a client id from its
+// watch on the space, which its store's maintenance passes move for peers'
+// commits and after a heal. Nothing here is stored, replicated or merged by
+// Lir.
+namespace lir::broker {
+
+inline constexpr std::string_view client_id_space = "lir/clients";
+
+class ClientIdSpace final : public contract::ClientIds {
+ public:
+  struct Limits {
+    // Each call into the store.
+    std::chrono::milliseconds deadline{10000};
+    // How often a node puts its live connections' registers again, in one
+    // commit, and how long a register lasts past its last put (the
+    // maintainer, 2026-12-02: hourly, 3 hours).
+    std::chrono::milliseconds refresh{std::chrono::hours(1)};
+    std::chrono::milliseconds expiry{std::chrono::hours(3)};
+    // Keys one changed() call visits, a page at a time.
+    size_t page = 256;
+  };
+
+  // `store` and `time` outlive it, and `executor`'s context, where every
+  // completion runs, outlives the store's work. Opens nothing: open() does.
+  ClientIdSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger, Limits limits);
+  ClientIdSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger)
+      : ClientIdSpace(store, time, std::move(executor), std::move(logger), Limits{}) {}
+  // Withdraws the watch and stops the refresh.
+  ~ClientIdSpace() override;
+  ClientIdSpace(const ClientIdSpace&) = delete;
+  ClientIdSpace& operator=(const ClientIdSpace&) = delete;
+
+  // Opens or joins the space on this node, with Dagda's defaults, watches
+  // it, starts the refresh, and posts what it came to to the executor. Until
+  // it has opened, every claim fails, saying so.
+  void open(std::function<void(dagda::SpaceOpened)> done);
+
+  uint64_t claim(std::string client_id, boost::asio::any_io_executor executor, std::function<void(Claim)> done, std::function<void()> taken) override;
+  void release(uint64_t token) override;
+
+  // Claims committed, connections ended for a later claim, and refreshes
+  // committed, since it was made. Waits on nothing.
+  uint64_t claimed() const noexcept;
+  uint64_t taken() const noexcept;
+  uint64_t refreshed() const noexcept;
+
+ private:
+  struct Inner;
+  std::shared_ptr<Inner> _inner;
+};
+
+}  // namespace lir::broker

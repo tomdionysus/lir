@@ -21,6 +21,7 @@
 #include "dannan/status/log.h"
 #include "lir/broker/delivery.h"
 #include "lir/contract/authenticator.h"
+#include "lir/contract/client_ids.h"
 #include "lir/contract/connection.h"
 #include "lir/contract/retained.h"
 #include "lir/mqtt/packet.h"
@@ -32,8 +33,9 @@
 // channel (Delivery), time is the node's (dannan::Time). Until a noun ships,
 // it says so in MQTT's own terms (the design, "What may be acknowledged"):
 // Maximum QoS 0, no shared subscriptions or subscription identifiers, no
-// wills, and a session that ends with its connection. Retained messages are
-// Dagda's register map, through contract::Retained.
+// wills, and a session that ends with its connection. Retained messages and
+// which connection holds a client id are Dagda's register map, through
+// contract::Retained and contract::ClientIds.
 namespace lir::broker {
 
 // The nearest 3.1 and 3.1.1 CONNACK return code for a 5.0 refusal.
@@ -53,11 +55,11 @@ class Link : public std::enable_shared_from_this<Link> {
 
   // Everything runs on `strand`: every call here is made on it, and every
   // completion Link waits for is posted to it. `delivery`, `retained`,
-  // `authenticator`, `time` and `views` outlive the link. With `views`, a subscription to
-  // `$lir/` or `$dannan/` is answered from them, and the link publishes its
-  // client's connection and disconnection (TODO/2026-11-22-system-topics.md);
-  // without, neither.
-  static std::shared_ptr<Link> create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained,
+  // `client_ids`, `authenticator`, `time` and `views` outlive the link. With
+  // `views`, a subscription to `$lir/` or `$dannan/` is answered from them,
+  // and the link publishes its client's connection and disconnection
+  // (TODO/2026-11-22-system-topics.md); without, neither.
+  static std::shared_ptr<Link> create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
                                       contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
                                       dannan::status::ScopedLogger logger, Limits limits, system::Views* views = nullptr);
   Link(const Link&) = delete;
@@ -72,7 +74,9 @@ class Link : public std::enable_shared_from_this<Link> {
   const std::string& client_id() const noexcept { return _client_id; }
 
  private:
-  enum class State { awaiting_connect, authenticating, connected, closed };
+  // `claiming`: accepted, its client id being claimed before the CONNACK;
+  // what the client sends meanwhile waits in the input, unread.
+  enum class State { awaiting_connect, authenticating, claiming, connected, closed };
 
   // One filter this connection holds. `delivery` is Delivery's id, `token`
   // this link's, so a late answer for a filter since dropped is told apart;
@@ -102,14 +106,17 @@ class Link : public std::enable_shared_from_this<Link> {
     std::vector<RetainedAfter> retained;
   };
 
-  Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::Authenticator& authenticator, dannan::Time& time,
-       std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger, Limits limits, system::Views* views);
+  Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
+       contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger,
+       Limits limits, system::Views* views);
 
   void handle(const mqtt::Packet& packet);
   void on_connect(const mqtt::Connect& connect);
   void on_auth(const mqtt::Auth& auth);
   void decided(const contract::AuthDecision& decision);
   void accept(std::shared_ptr<const contract::Grant> grant, std::optional<mqtt::Bytes> data);
+  // The client id's claim came to `claim`: the CONNACK, then what waited.
+  void claimed(contract::ClientIds::Claim claim, std::shared_ptr<const contract::Grant> grant, std::optional<mqtt::Bytes> data);
   void refuse_connect(uint8_t reason);
   void on_subscribe(const mqtt::Subscribe& subscribe);
   void on_held(uint64_t token, const std::string& filter, bool missed, size_t slow);
@@ -143,6 +150,7 @@ class Link : public std::enable_shared_from_this<Link> {
   boost::asio::any_io_executor _strand;
   Delivery& _delivery;
   contract::Retained& _retained;
+  contract::ClientIds& _client_ids;
   contract::Authenticator& _authenticator;
   dannan::Time& _time;
   std::shared_ptr<contract::Connection> _connection;
@@ -155,6 +163,8 @@ class Link : public std::enable_shared_from_this<Link> {
   mqtt::Bytes _input;
   mqtt::Version _version = mqtt::Version::v5;
   std::string _client_id;
+  // The client id's claim, released when the connection ends; zero for none.
+  uint64_t _claim = 0;
   contract::Peer _peer;
   std::optional<mqtt::Connect> _connect;
   std::shared_ptr<const contract::Grant> _grant;

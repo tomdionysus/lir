@@ -1,0 +1,324 @@
+//
+// Lir - The Message Broker
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+#include "lir/broker/client_ids.h"
+
+#include <atomic>
+#include <boost/asio/post.hpp>
+#include <boost/asio/strand.hpp>
+#include <deque>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "dannan/identity/random_id.h"
+
+namespace lir::broker {
+
+namespace {
+
+struct ConnectionTokenTag {};
+
+constexpr int64_t nanoseconds_per_millisecond = 1'000'000;
+
+// A register's value: a token of the connection that holds the client id,
+// made for it alone. The register's version names the node that wrote it.
+std::vector<uint8_t> owner_token() {
+  const auto text = dannan::identity::to_string(dannan::identity::RandomId<ConnectionTokenTag>::random());
+  return std::vector<uint8_t>(text.begin(), text.end());
+}
+
+}  // namespace
+
+// Everything below on `strand`, but for the watch's fields, which the
+// destructor also reads, behind `mutex`.
+struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner> {
+  // One connection on this node holding, or claiming, a client id.
+  struct Live {
+    std::string client_id;
+    std::vector<uint8_t> owner;
+    // The version its last put answered; none while its claim is in flight.
+    std::optional<dagda::heads::RegisterVersion> version;
+    boost::asio::any_io_executor executor;
+    std::function<void()> taken;
+  };
+
+  Inner(dagda::Context& context, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
+      : store(context), time(clock), strand(boost::asio::make_strand(std::move(executor))), logger(std::move(scoped)), limits(given) {}
+
+  int64_t expires() const { return store.registers().now() + limits.expiry.count() * nanoseconds_per_millisecond; }
+
+  void claim(uint64_t token, Live live, std::function<void(Claim)> done) {
+    if (!space) {
+      return boost::asio::post(live.executor, [done = std::move(done)] { done({false, "the client ids' space is not open on this node"}); });
+    }
+    const auto client_id = live.client_id;
+    auto ops = std::vector<dagda::heads::RegisterOp>{dagda::heads::RegisterOp::put(client_id, live.owner, {}, expires())};
+    live_by_id[client_id].insert(token);
+    connections.emplace(token, std::move(live));
+    auto self = shared_from_this();
+    store.registers().commit(*space, std::move(ops), limits.deadline, strand,
+                             [self, token, client_id, done = std::move(done)](dagda::RegisterEvidence evidence) {
+                               auto it = self->connections.find(token);
+                               if (!evidence.mutation.finished) {
+                                 self->logger.warn("client id " + client_id + " was not claimed: " + evidence.mutation.why);
+                                 if (it == self->connections.end()) return;
+                                 auto executor = it->second.executor;
+                                 self->forget(token);
+                                 return boost::asio::post(executor, [done, why = evidence.mutation.why] { done({false, why}); });
+                               }
+                               ++self->claimed;
+                               if (it == self->connections.end()) return;  // released meanwhile
+                               if (const auto written = evidence.written.find(client_id); written != evidence.written.end())
+                                 it->second.version = written->second;
+                               boost::asio::post(it->second.executor, [done] { done({true, {}}); });
+                               // A later claim may already be in a notice read while this one was in
+                               // flight: what the view holds now decides.
+                               self->check(token);
+                             });
+  }
+
+  // Reads the token's client id at the current view and applies it.
+  void check(uint64_t token) {
+    auto it = connections.find(token);
+    if (it == connections.end()) return;
+    auto self = shared_from_this();
+    store.registers().get_register(*space, it->second.client_id, limits.deadline, strand, [self, token](dagda::RegisterRead read) {
+      if (!read.finished) return self->logger.debug("a client id was not read back: " + read.why);
+      self->apply(token, read.value);
+    });
+  }
+
+  // What the space holds for a live connection's client id, as a notice or
+  // a read found it.
+  void apply(uint64_t token, const std::optional<dagda::heads::Register>& found) {
+    auto it = connections.find(token);
+    if (it == connections.end() || !it->second.version) return;
+    auto& live = it->second;
+    const bool held = found && !found->tombstone && (!found->expires_ns || *found->expires_ns > store.registers().now());
+    if (!held) return reclaim(token);
+    if (found->value == live.owner) {
+      if (found->version() > *live.version) live.version = found->version();
+      return;
+    }
+    // Another owner: a later claim ends this connection [MQTT-3.1.4-3]; an
+    // earlier one is a notice older than this claim.
+    if (found->version() < *live.version) return;
+    ++taken;
+    auto executor = live.executor;
+    auto ended = std::move(live.taken);
+    logger.debug("client id " + live.client_id + " was taken by a later connection");
+    forget(token);
+    boost::asio::post(executor, std::move(ended));
+  }
+
+  // A live connection's client id reads absent (a removal won, or it
+  // expired): it is put again only if still absent, so a later claim made
+  // meanwhile is not taken back.
+  void reclaim(uint64_t token) {
+    auto& live = connections.at(token);
+    const auto client_id = live.client_id;
+    auto ops =
+        std::vector<dagda::heads::RegisterOp>{dagda::heads::RegisterOp::put(client_id, live.owner, {}, expires(), dagda::heads::RegisterExpect::absent())};
+    auto self = shared_from_this();
+    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id](dagda::RegisterEvidence evidence) {
+      if (evidence.conflict) return self->apply(token, evidence.found);
+      if (!evidence.mutation.finished) return self->logger.warn("client id " + client_id + " was not claimed again: " + evidence.mutation.why);
+      auto it = self->connections.find(token);
+      if (it == self->connections.end()) return;
+      if (const auto written = evidence.written.find(client_id); written != evidence.written.end()) it->second.version = written->second;
+    });
+  }
+
+  void forget(uint64_t token) {
+    auto it = connections.find(token);
+    if (it == connections.end()) return;
+    auto ids = live_by_id.find(it->second.client_id);
+    if (ids != live_by_id.end()) {
+      ids->second.erase(token);
+      if (ids->second.empty()) live_by_id.erase(ids);
+    }
+    connections.erase(it);
+  }
+
+  // The watch's notices, read one at a time, in order.
+  void moved(dagda::heads::HeadMoved notice) {
+    notices.push_back(notice);
+    if (notices.size() == 1) read_changes({});
+  }
+
+  void read_changes(dannan::sched::Cursor<std::string> from) {
+    const auto notice = notices.front();
+    auto self = shared_from_this();
+    store.registers().changed(*space, notice.before, notice.after, "", std::move(from), limits.page, limits.deadline, strand,
+                              [self](dagda::RegisterChanges changes) {
+                                if (!changes.finished) {
+                                  self->logger.warn("the client ids' changes were not read: " + changes.why);
+                                } else {
+                                  for (const auto& change : changes.page.items) {
+                                    const auto ids = self->live_by_id.find(change.key);
+                                    if (ids == self->live_by_id.end()) continue;
+                                    for (const auto token : std::set<uint64_t>(ids->second)) self->apply(token, change.after);
+                                  }
+                                  if (!changes.page.complete()) return self->read_changes(changes.page.next);
+                                }
+                                self->notices.pop_front();
+                                if (!self->notices.empty()) self->read_changes({});
+                              });
+  }
+
+  void arm_refresh() {
+    std::weak_ptr<Inner> weak = shared_from_this();
+    time.after(limits.refresh, [weak] {
+      if (auto self = weak.lock()) boost::asio::post(self->strand, [self] { self->refresh(); });
+    });
+  }
+
+  // Every live connection's register put again with a new expiry, in one
+  // commit, each only if it still holds this node's version. Of two live
+  // connections with one client id, only the later is refreshed: the
+  // other is about to be told it was taken.
+  void refresh() {
+    if (stopping()) return;
+    std::map<std::string, uint64_t> newest;
+    for (const auto& [token, live] : connections) {
+      if (!live.version) continue;
+      auto [it, added] = newest.emplace(live.client_id, token);
+      if (!added && *connections.at(it->second).version < *live.version) it->second = token;
+    }
+    if (newest.empty()) return arm_refresh();
+    commit_refresh(std::move(newest));
+  }
+
+  void commit_refresh(std::map<std::string, uint64_t> batch) {
+    std::vector<dagda::heads::RegisterOp> ops;
+    const auto until = expires();
+    for (const auto& [client_id, token] : batch) {
+      const auto& live = connections.at(token);
+      ops.push_back(dagda::heads::RegisterOp::put(client_id, live.owner, {}, until, dagda::heads::RegisterExpect::at(*live.version)));
+    }
+    auto self = shared_from_this();
+    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) mutable {
+      if (evidence.conflict) {
+        // All or nothing: the key whose condition failed is applied as found,
+        // and the rest, still live, are committed again.
+        const auto it = batch.find(*evidence.conflict);
+        if (it == batch.end()) {
+          self->logger.warn("the client ids' refresh conflicted on a key it did not write: " + *evidence.conflict);
+          return self->arm_refresh();
+        }
+        const auto token = it->second;
+        batch.erase(it);
+        self->apply(token, evidence.found);
+        std::erase_if(batch, [&](const auto& entry) {
+          const auto live = self->connections.find(entry.second);
+          return live == self->connections.end() || !live->second.version;
+        });
+        if (batch.empty()) return self->arm_refresh();
+        return self->commit_refresh(std::move(batch));
+      }
+      if (!evidence.mutation.finished) {
+        self->logger.warn("the client ids were not refreshed: " + evidence.mutation.why);
+        return self->arm_refresh();
+      }
+      ++self->refreshed;
+      for (const auto& [client_id, version] : evidence.written) {
+        const auto it = batch.find(client_id);
+        if (it == batch.end()) continue;
+        if (auto live = self->connections.find(it->second); live != self->connections.end()) live->second.version = version;
+      }
+      self->arm_refresh();
+    });
+  }
+
+  bool stopping() {
+    std::lock_guard lock(mutex);
+    return stopped;
+  }
+
+  dagda::Context& store;
+  dannan::Time& time;
+  boost::asio::strand<boost::asio::any_io_executor> strand;
+  dannan::status::ScopedLogger logger;
+  const Limits limits;
+  std::optional<dagda::heads::SpaceId> space;
+  std::map<uint64_t, Live> connections;
+  std::map<std::string, std::set<uint64_t>> live_by_id;
+  std::deque<dagda::heads::HeadMoved> notices;
+  std::atomic<uint64_t> next_token{1};
+  std::atomic<uint64_t> claimed{0};
+  std::atomic<uint64_t> taken{0};
+  std::atomic<uint64_t> refreshed{0};
+
+  // The watch, which the destructor withdraws.
+  std::mutex mutex;
+  bool stopped = false;
+  std::optional<dagda::heads::SpaceId> watched;
+  uint64_t watch = 0;
+};
+
+ClientIdSpace::ClientIdSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger,
+                             Limits limits)
+    : _inner(std::make_shared<Inner>(store, time, std::move(executor), std::move(logger), limits)) {}
+
+ClientIdSpace::~ClientIdSpace() {
+  std::lock_guard lock(_inner->mutex);
+  _inner->stopped = true;
+  if (_inner->watched) _inner->store.heads().unwatch(*_inner->watched, _inner->watch);
+}
+
+void ClientIdSpace::open(std::function<void(dagda::SpaceOpened)> done) {
+  auto inner = _inner;
+  inner->store.registers().open(std::string(client_id_space), dagda::Context::Registers::defaults(), inner->limits.deadline, inner->strand,
+                                [inner, done = std::move(done)](dagda::SpaceOpened opened) {
+                                  if (!opened.opened) {
+                                    inner->logger.error("the client ids' space did not open: " + opened.why);
+                                    return done(std::move(opened));
+                                  }
+                                  inner->space = opened.space;
+                                  {
+                                    std::lock_guard lock(inner->mutex);
+                                    if (!inner->stopped) {
+                                      std::weak_ptr<Inner> weak = inner;
+                                      const auto watch = inner->store.heads().watch(opened.space, inner->strand, [weak](dagda::heads::HeadMoved notice) {
+                                        if (auto self = weak.lock()) self->moved(notice);
+                                      });
+                                      if (watch.watching) {
+                                        inner->watched = opened.space;
+                                        inner->watch = watch.token;
+                                      } else {
+                                        inner->logger.error("the client ids' space is not watched: " + watch.why);
+                                      }
+                                    }
+                                  }
+                                  inner->arm_refresh();
+                                  done(std::move(opened));
+                                });
+}
+
+uint64_t ClientIdSpace::claim(std::string client_id, boost::asio::any_io_executor executor, std::function<void(Claim)> done, std::function<void()> taken) {
+  const auto token = _inner->next_token++;
+  Inner::Live live{std::move(client_id), owner_token(), std::nullopt, std::move(executor), std::move(taken)};
+  boost::asio::post(_inner->strand, [inner = _inner, token, live = std::move(live), done = std::move(done)]() mutable {
+    inner->claim(token, std::move(live), std::move(done));
+  });
+  return token;
+}
+
+void ClientIdSpace::release(uint64_t token) {
+  boost::asio::post(_inner->strand, [inner = _inner, token] { inner->forget(token); });
+}
+
+uint64_t ClientIdSpace::claimed() const noexcept { return _inner->claimed.load(); }
+uint64_t ClientIdSpace::taken() const noexcept { return _inner->taken.load(); }
+uint64_t ClientIdSpace::refreshed() const noexcept { return _inner->refreshed.load(); }
+
+}  // namespace lir::broker

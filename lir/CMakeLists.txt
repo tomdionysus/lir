@@ -70,6 +70,7 @@ endif()
 # program links it (the public libraries are lir::mqtt and lir::client).
 add_library(lir STATIC
   auth/anonymous.cpp
+  broker/client_ids.cpp
   broker/delivery.cpp
   broker/link.cpp
   broker/retained.cpp
