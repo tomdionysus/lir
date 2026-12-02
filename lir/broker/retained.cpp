@@ -248,13 +248,17 @@ void RetainedSpace::matching(std::string filter, boost::asio::any_io_executor ex
       inner->logger.warn("retained messages under " + read->filter + " were not read: the space is not open on this node");
       return inner->deliver(read, true);
     }
-    // The current view is the newest head this node has decoded; a local
-    // read decodes every commit it has made or accepted, asking no peer, so
-    // the list reads this node's view as it stands now.
-    inner->store.heads().read(*inner->space, dagda::HeadRead::local, inner->limits.deadline, inner->strand, [inner, read](dagda::HeadReadEvidence local) {
-      if (!local.finished) inner->logger.debug("retained messages under " + read->filter + " read at the last decoded head: " + local.why);
-      inner->list(read);
-    });
+    // A register read answers this node's current view, which holds another
+    // node's commit only once a converged read has asked the peers holding
+    // the space for their heads (Dagda's "Reading another node's write").
+    // Across a split it reaches the peers it can, and the list reads what
+    // this side has.
+    inner->store.heads().read(*inner->space, dagda::HeadRead::converged, inner->limits.deadline, inner->strand,
+                              [inner, read](dagda::HeadReadEvidence converged) {
+                                if (!converged.finished)
+                                  inner->logger.debug("retained messages under " + read->filter + " read at the last decoded head: " + converged.why);
+                                inner->list(read);
+                              });
   });
 }
 

@@ -99,12 +99,30 @@ class LinkClient {
     subscribe.packet_id = packet_id;
     for (auto& filter : filters) subscribe.subscriptions.push_back({std::move(filter)});
     send(subscribe);
-    return expect<mqtt::Suback>();
+    return expect_suback();
+  }
+  // The SUBACK, after any PUBLISH the subscription matched first, which the
+  // server may send before it (MQTT 5.0, 3.8.4); those are kept for
+  // publishes().
+  mqtt::Suback expect_suback() {
+    for (;;) {
+      auto packet = next();
+      EXPECT_TRUE(packet.has_value());
+      if (!packet) return {};
+      if (auto* publish = std::get_if<mqtt::Publish>(&*packet)) {
+        _early.push_back(std::move(*publish));
+        continue;
+      }
+      const auto* out = std::get_if<mqtt::Suback>(&*packet);
+      EXPECT_NE(out, nullptr) << "packet type " << static_cast<int>(mqtt::type_of(*packet));
+      return out ? *out : mqtt::Suback{};
+    }
   }
   // Each PUBLISH that arrives while the world settles.
   std::vector<mqtt::Publish> publishes() {
     _stepper.settle();
-    std::vector<mqtt::Publish> out;
+    std::vector<mqtt::Publish> out = std::move(_early);
+    _early.clear();
     while (connection->sent.size() > _read) {
       auto packet = mqtt::decode(connection->sent[_read++], _version);
       if (auto* publish = std::get_if<mqtt::Publish>(&packet)) out.push_back(*publish);
@@ -117,6 +135,7 @@ class LinkClient {
   mqtt::Version _version;
   boost::asio::strand<boost::asio::io_context::executor_type> _strand;
   size_t _read = 0;
+  std::vector<mqtt::Publish> _early;
 
  public:
   std::shared_ptr<FakeConnection> connection;

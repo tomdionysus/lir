@@ -48,7 +48,7 @@ class Client : public test::LinkClient {
     subscription.retain_as_published = retain_as_published;
     subscribe.subscriptions.push_back(subscription);
     send(subscribe);
-    return expect<mqtt::Suback>();
+    return expect_suback();
   }
 };
 
@@ -63,31 +63,41 @@ mqtt::Publish retained_of(std::string topic, std::string payload) {
 using Seen = std::map<std::string, std::string>;
 
 // What a new client on `node` is sent at SUBSCRIBE to `filter`, by topic;
-// each must carry RETAIN 1, once [MQTT-3.3.1-9].
-Seen retained_at(Cluster& cluster, size_t node, const std::string& filter, Version version = Version::v5) {
+// each carries RETAIN 1, once [MQTT-3.3.1-9]. A live publish that reaches the
+// new subscription carries RETAIN 0 [MQTT-3.3.1-12] and is not one of them.
+// With `refused` given, a SUBACK that does not grant (a peer missed the
+// interest in time, as around a heal) sets it instead of failing the test.
+Seen retained_at(Cluster& cluster, size_t node, const std::string& filter, Version version = Version::v5, bool* refused = nullptr) {
   Client client(cluster, node, version);
   EXPECT_EQ(client.connect().reason, reason::success);
   const auto suback = client.subscribe({filter});
-  EXPECT_EQ(suback.reasons, std::vector<uint8_t>{reason::granted_qos_0});
+  if (refused) {
+    *refused = suback.reasons != std::vector<uint8_t>{reason::granted_qos_0};
+    if (*refused) return {};
+  } else {
+    EXPECT_EQ(suback.reasons, std::vector<uint8_t>{reason::granted_qos_0});
+  }
   Seen out;
   for (const auto& publish : client.publishes()) {
-    EXPECT_TRUE(publish.retain) << publish.topic;
+    if (!publish.retain) continue;
     EXPECT_EQ(out.count(publish.topic), 0u) << publish.topic << " sent twice";
     out[publish.topic] = text(publish.payload);
   }
   return out;
 }
 
-// Asks again until `node` sends exactly `want`, or about twenty seconds
-// pass; what it last sent is in `last`.
+// Asks again until `node` grants and sends exactly `want`, 40 tries at
+// most; what it last sent is in `last`.
 bool eventually(Cluster& cluster, size_t node, const std::string& filter, const Seen& want, Seen* last = nullptr) {
   Seen seen;
-  for (int attempt = 0; attempt < 40; ++attempt) {
-    seen = retained_at(cluster, node, filter);
-    if (seen == want) break;
+  bool met = false;
+  for (int attempt = 0; attempt < 40 && !met; ++attempt) {
+    bool refused = false;
+    seen = retained_at(cluster, node, filter, Version::v5, &refused);
+    met = !refused && seen == want;
   }
   if (last) *last = seen;
-  return seen == want;
+  return met;
 }
 
 // Dagda's own sequence (its examples/registers.cpp), on a space of its own on
