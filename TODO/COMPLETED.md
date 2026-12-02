@@ -11,6 +11,28 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-02 (day): the retained read is local again; Dagda's answers for client ids
+
+- **Supersedes the night's cause.** Dagda answered: a real node's
+  maintenance passes (`MaintenanceOptions::automatic`, every 1 s) take
+  peers' commits, and the other side's after a heal, with nothing on the
+  node reading; Dagda's SimNodes fixture turns them off unless asked
+  (`SimStoreOptions::maintenance`). The local read was right and the
+  fixture unlike a real node. On `feature/retained` (`c6f0e1d`):
+  `test::StoreCluster` runs the stores' maintenance, and the retained read
+  is `HeadRead::local` again; the design's "What it acknowledges" states
+  the lag and Dagda's bound (about a pass after a peer's advert or a heal,
+  a failed pass retried within 10 s; Dagda documents it with 0.6.0).
+  Release build and suite on a build node, `-j2`: **306 of 306**, 6
+  disabled.
+- **Dagda's answers for one connection per client id:** a node's head
+  watch fires for peers' commits and after a heal by those same passes; a
+  remove can be conditional (`RegisterExpect::at(version)`), checked
+  against this node's view only, so a remove and a takeover can both pass
+  and the merge orders them; a put takes `expires_ns`, and each refresh is
+  a commit on every holder, so refreshes are rare and batched; a tombstone
+  is kept for the space's window (30 days).
+
 ## 2026-12-02 (night): retained messages green on Dannan 0.13.0 and Dagda's 0.5.1 fixes
 
 - **`feature/retained` rebased onto `develop`** (`d21024b`; the two

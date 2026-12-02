@@ -34,12 +34,13 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**Handoff (2026-12-02, night).** `develop` is pushed. No job running, no
-cores held. Retained messages are done on `feature/retained` (`d48b417`,
+**Handoff (2026-12-02, day).** `develop` is pushed. No job running, no
+cores held. Retained messages are done on `feature/retained` (`c6f0e1d`,
 local only), rebased onto `develop`, on Dannan 0.13.0 and Dagda
 `ddd5d0e` (pushed `feature/audit-bugs`, 0.5.1's fixes): release build and
-suite 306 of 306 (`COMPLETED.md`, 2026-12-02 night). The retained read is
-now a converged head read before the list. It merges onto `develop` as one
+suite 306 of 306 (`COMPLETED.md`, 2026-12-02 day). The retained read is
+local, and the tests' stores run their maintenance as a real node does.
+Rebase the branch onto `develop` before the merge. It merges onto `develop` as one
 squash commit once Dagda tags 0.5.1: then pin `LIR_DAGDA_TAG` to
 `0.5.1` (`tools/ci.sh` reads only an `x.y.z` pin), build and run the
 suite once more, and run the Lugh plugin build only with a Lugh release
@@ -99,18 +100,18 @@ same Dannan.
   HTTP core. Every restart of that cluster needs the maintainer's word
   (`deploy/test-cluster/README.md`).
 
-**Waiting on Dagda (asked 2026-12-02 night, coordinator copied), for
-"Next" 2:** (1) whether a node's head watch fires for a peer's commit,
-and after a heal, with nothing on that node reading, and within what bound
-(local reads stayed stale under SimNodes until a converged read;
-recommended: a paced background head exchange per open space); (2) whether
-a commit can be conditional (remove only if the register is still this
-node's), or a per-key expiry bounds the space. No code for client ids
-until answered. The design: a space `lir/clients`, key the client id,
-value the owner (node, connection token), put at CONNECT; every node
-watches the space and, by `registers().changed()`, ends a local
-connection whose key's owner is now another (0x8E, Session taken over;
-3.x closed).
+**Client ids, answered by Dagda (2026-12-02, `COMPLETED.md`), ready to
+build on `feature/retained`'s Dagda once the design row is written up:**
+a space `lir/clients`, key the client id, value the owner (node,
+connection token), put at CONNECT with an expiry of several refresh
+periods, the refreshes of a node's live connections batched into one
+commit; every node watches the space (fired by its maintenance passes for
+peers' commits and after a heal) and, by `registers().changed()`, ends a
+local connection whose key's owner is now another (0x8E, Session taken
+over; 3.x closed); a live connection whose key reads absent puts it again
+with `RegisterExpect::absent()`. No remove at DISCONNECT: the key
+expires. Open, Lir's to decide in the design: the refresh period and
+expiry, and what CONNACK says if the put cannot be made.
 
 **Owed: nothing.** Slow peers, caught-up and the HTTP core were answered
 and their replies taken on 2026-12-02 (`COMPLETED.md`). Carried into the
