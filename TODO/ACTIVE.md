@@ -252,8 +252,9 @@ What Lir needs from others:
   of registers under a prefix, absent names included, and a write to one
   register. `transact` guards only a fixed, named list (Dannan,
   2026-12-07), so the maintainer ruled that Dannan adds a prefix guard,
-  phantoms and clears included, after `transact`. Guarded publish stays
-  unscheduled until it ships; Lir builds nothing meanwhile.
+  phantoms and clears included, after `transact`. Dannan places it in
+  0.16.0, with a design note Lir reviews before the code. Guarded publish
+  stays unscheduled until it ships; Lir builds nothing meanwhile.
 - **Node retirement (Dannan, 2026-12-07):** the helper's
   `<name> retire NODE_ID` arrives in Dannan 0.16.0. It retires membership
   only, over a stopped node's state. Dagda's retirement (its Next 4)
