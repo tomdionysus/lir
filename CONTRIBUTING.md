@@ -69,22 +69,20 @@ cmake --build build -j8
 ./build/lir_tests
 ```
 
-Dannan is fetched into the build tree at the tag pinned in `CMakeLists.txt`
-(`LIR_DANNAN_TAG`), from the checkout at `../dannan` or from the repository
-`-DLIR_DANNAN_REPOSITORY` names, a path or a URL. Building Lir never touches
-`../dannan`. `-DLIR_BUILD_SERVER=OFF` builds only the codec (`lir::mqtt`),
-as a project that fetches Lir builds it.
+Dannan is linked, never copied in: `find_package(dannan <pin> CONFIG)`,
+the release `CMakeLists.txt` pins (`LIR_DANNAN_VERSION`), from the installed
+`libdannan-dev` or a prefix on `CMAKE_PREFIX_PATH`. Building Lir never
+touches `../dannan`. `-DLIR_BUILD_SERVER=OFF` builds only `lir::mqtt` and
+`lir::client`.
 
 Run the test binary rather than `ctest`. `tools/ci.sh <step>` is one CI step
 on Debian 13, as the nodes have it: `check` (the header block and the
 format), `release`, `client` (the codec alone), `clang`, `asan`, `tsan`
 (both with Dannan instrumented through `DANNAN_SANITIZE`), `coverage`,
-`fuzz`, `tidy`, `package` (install and link a consumer) and `deb`. Hosted CI
-(`.github/workflows/ci.yml`) runs each on a push to `main` or `develop` and on
-a pull request, never for a change to markdown alone, with release and ASan
-on x86-64 and on arm64, and a build and test on macOS; a newer push cancels
-the run it supersedes. A feature branch is gated on the build nodes. CodeQL
-analyses each push to `main` and once a week.
+`fuzz`, `tidy`, `package` (install and link a consumer) and `deb`. The
+sanitizer and fuzz steps build Dannan from its tag, instrumented, into a
+prefix under `build-ci/`. There is no hosted CI: every step runs on the
+build nodes, on arm64, the only architecture the stack ships.
 
 The project's own sessions build and test on the shared build servers
 only, never on the workstation (the maintainer, 2026-11-14): claim cores on the board
@@ -106,9 +104,10 @@ test is never deleted.
 
 ## Dependencies
 
-Dannan, Dagda (as its nouns ship), Boost (Asio, and Beast and JSON, which
-are part of it) and OpenSSL 3, plus GoogleTest for the test build. yaml-cpp
-comes with Dannan, whose settings reader `lir-node` will use. The optional
+Dannan, and Dagda as its nouns ship, both linked as installed packages,
+never copied in; Boost (Asio, and Beast and JSON, which are part of it),
+OpenSSL 3 and yaml-cpp come with Dannan, at the versions it was built with.
+GoogleTest for the test build. The optional
 Lugh plugin will add Lugh's `lugh_client`. The tests require `mosquitto_pub`
 and `mosquitto_sub`, a real MQTT client. Prefer writing something by hand
 over adding a library, and say so if a dependency really is the right call.

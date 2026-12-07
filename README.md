@@ -1,9 +1,6 @@
 # Lir - The Message Broker
 
 [![Release](https://img.shields.io/github/v/release/tomdionysus/lir?sort=semver)](https://github.com/tomdionysus/lir/releases)
-[![CI](https://github.com/tomdionysus/lir/actions/workflows/ci.yml/badge.svg)](https://github.com/tomdionysus/lir/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/tomdionysus/lir/graph/badge.svg)](https://codecov.io/gh/tomdionysus/lir)
-[![CodeQL](https://github.com/tomdionysus/lir/actions/workflows/codeql.yml/badge.svg)](https://github.com/tomdionysus/lir/actions/workflows/codeql.yml)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 [![MQTT](https://img.shields.io/badge/MQTT-5.0%20%7C%203.1.1%20%7C%203.1-660066.svg)](docs/conformance.md)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
@@ -38,14 +35,14 @@ and the contract other systems build against is
 
 ## Installing
 
-Lir is packaged for Debian 13 (trixie), on x86-64 and arm64, in the
+Lir is packaged for Debian 13 (trixie), on arm64, in the
 tomcully.com apt repository:
 
 - `liblir-mqtt0.2`: the shared library `lir::mqtt`;
 - `liblir-client0.2`: the shared library `lir::client`;
 - `liblir-dev`: their headers and CMake package.
 
-They depend on Dannan's packages of the matching minor (`libdannan0.10`,
+They depend on Dannan's packages of the matching minor (`libdannan0.14`,
 `libdannan-dev`), from the same repository, which apt installs with them:
 
 ```sh
@@ -107,8 +104,9 @@ broker kept no session. The contract is `lir/client/client.h`.
 
 ## Building from source
 
-On Linux (Debian trixie), with g++ or clang++, CMake, Ninja, Boost, OpenSSL,
-yaml-cpp and GoogleTest:
+On Linux (Debian trixie), with g++ or clang++, CMake, Ninja, Dannan's
+`libdannan-dev` (which brings the stack's Boost, OpenSSL and yaml-cpp) and
+GoogleTest:
 
 ```sh
 cmake -S . -B build -G Ninja -DLIR_BUILD_TESTING=ON
@@ -116,10 +114,10 @@ cmake --build build
 ./build/lir_tests
 ```
 
-Dannan is fetched at its pinned tag (`-DLIR_DANNAN_REPOSITORY` names where
-from); `-DLIR_SYSTEM_DANNAN=ON` uses the installed `libdannan-dev` instead
-and adds the install rules. The tests need the mosquitto command-line
-clients. `tools/ci.sh <step>` runs each CI step, sanitizers and fuzzing
+Dannan is linked, never copied in: `find_package(dannan <pin> CONFIG)`
+finds the installed `libdannan-dev`, or a prefix on `CMAKE_PREFIX_PATH`.
+The tests need the mosquitto command-line clients and the `openssl`
+command. `tools/ci.sh <step>` runs each CI step, sanitizers and fuzzing
 included.
 
 ## Contributing
