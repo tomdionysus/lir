@@ -304,6 +304,13 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-07, the maintainer, through the coordinator) Every project
+  gets up to date on Dannan and Dagda first, and development unrelated to
+  that is paused. For Lir only Next 1 goes ahead (the Dagda 0.8.1 repin,
+  on unpacked debs until apt has it), with the one logged `ClientIds` run
+  that proves the `held()` lead, and a fix by cause. Next 2, the
+  `steady_time_source` removal and the 0.3.0 broker are paused.
+
 - (2026-12-07, the maintainer) Guarded publish's prefix guard ("nothing
   under this filter written or cleared since R", names created after R
   included) is Dannan's to add, after `transact`, which guards only a
