@@ -78,8 +78,8 @@ on the forge.
     up to 0.8.0 touches a read on the writing node.
   - Details: `COMPLETED.md`, 2026-12-02 (evening).
 - `main` and tag `0.2.1` (`e08008f`): `lir::mqtt` and `lir::client` on
-  the installed Dannan 0.14.1. The 0.1.0, 0.2.0 and 0.2.1 packages are
-  staged in `../tomcully-apt/incoming/lir/`, waiting for the maintainer.
+  the installed Dannan 0.14.1, on apt (arm64), as 0.2.0 is (arm64 and
+  amd64). 0.1.0 is superseded and was never published.
 - The standing cluster that carries the claim board runs the old code
   (`4762186`, Dannan 0.9.2) on four build nodes, majority 3 of 4.
   - Every restart of it needs the maintainer's word
