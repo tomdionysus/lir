@@ -7,7 +7,7 @@
 
 cmake_minimum_required(VERSION 3.24)
 
-project(lir VERSION 0.2.0 LANGUAGES CXX)
+project(lir VERSION 0.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,49 +21,31 @@ endif()
 
 option(LIR_BUILD_TESTING "Build lir_tests (GoogleTest)" OFF)
 option(LIR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
-# Off: only lir::mqtt and lir::client, for a project that fetches Lir to talk
+# Off: only lir::mqtt and lir::client, for a project that builds Lir to talk
 # to it (docs/contract.md, section 3).
 option(LIR_BUILD_SERVER "Build the broker and the tests; off builds only lir::mqtt and lir::client" ON)
 option(LIR_BUILD_FUZZING "Build the libFuzzer targets (lir/fuzz/), with clang" OFF)
-# On: Dannan is the installed package (find_package), never a copy, and Lir's
-# install rules are defined, as the Debian build has it (docs/packaging.md).
-option(LIR_SYSTEM_DANNAN "Build against the installed Dannan and define the install rules" OFF)
 
-find_package(Boost 1.83 CONFIG REQUIRED COMPONENTS headers)
-find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto SSL)
-find_package(Threads REQUIRED)
+# Dannan is linked, never copied in: the installed package, or an install
+# prefix on CMAKE_PREFIX_PATH (a sanitized Dannan built from its tag by
+# tools/ci.sh). Found by minor, at least this patch (Dannan's
+# SameMinorVersion). Its configuration brings the Boost it was built with,
+# exactly, and Threads. A project that already has Dannan keeps its own: one
+# Dannan a process.
+set(LIR_DANNAN_VERSION "0.14.1" CACHE STRING "The Dannan release Lir is built against")
+if(NOT TARGET dannan::dannan)
+  find_package(dannan ${LIR_DANNAN_VERSION} CONFIG REQUIRED)
+endif()
+include(GNUInstallDirs)
 
 # A fuzz build runs under AddressSanitizer and UndefinedBehaviorSanitizer,
-# Dannan included: instrumented and plain code sharing containers give ASan
-# false reports.
+# against a Dannan built the same way: instrumented and plain code sharing
+# containers give ASan false reports. Only Lir's own code is instrumented for
+# libFuzzer's coverage, so the fuzzer explores Lir's parsers and not Dannan's
+# internals.
 if(LIR_BUILD_FUZZING)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
-endif()
-
-# Dannan, at its tag, cloned from the sibling checkout into the build tree,
-# so building Lir never touches ../dannan. A path or a URL: STRING, as a PATH
-# entry would make a URL given with -D into a path under the source tree.
-set(LIR_DANNAN_REPOSITORY "${CMAKE_CURRENT_SOURCE_DIR}/../dannan" CACHE STRING "Dannan's repository, a path or a URL")
-# Not a cache variable: a moved pin must take effect in a build tree that
-# already exists.
-set(LIR_DANNAN_TAG "0.10.2")
-include(FetchContent)
-include(GNUInstallDirs)
-# A project that fetches Lir has its own Dannan already: one Dannan a process.
-# The installed one is found by minor, at least the pinned patch (Dannan's
-# SameMinorVersion).
-if(LIR_SYSTEM_DANNAN)
-  find_package(dannan ${LIR_DANNAN_TAG} CONFIG REQUIRED)
-elseif(NOT TARGET dannan::dannan)
-  FetchContent_Declare(dannan GIT_REPOSITORY "${LIR_DANNAN_REPOSITORY}" GIT_TAG "${LIR_DANNAN_TAG}")
-  set(DANNAN_BUILD_TESTING OFF CACHE BOOL "" FORCE)
-  FetchContent_MakeAvailable(dannan)
-endif()
-
-# Only Lir's own code is instrumented for libFuzzer's coverage, so the fuzzer
-# explores Lir's parsers and not Dannan's internals.
-if(LIR_BUILD_FUZZING)
   add_compile_options(-fsanitize=fuzzer-no-link)
 endif()
 

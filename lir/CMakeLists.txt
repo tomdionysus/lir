@@ -47,9 +47,10 @@ target_link_libraries(lir_client
 )
 set_target_properties(lir_client PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR} EXPORT_NAME client)
 
-# Installed only against an installed Dannan: a project that fetches Lir
-# brings its own Dannan target, which no export of Lir's can name.
-if(LIR_SYSTEM_DANNAN)
+# Installed whenever Dannan is an installed package: a project that builds
+# Dannan beside Lir has a Dannan target no export of Lir's can name.
+get_target_property(lir_dannan_imported dannan::dannan IMPORTED)
+if(lir_dannan_imported)
   include(CMakePackageConfigHelpers)
   install(TARGETS lir_mqtt lir_client EXPORT lirTargets LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
   install(DIRECTORY mqtt/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/lir/mqtt FILES_MATCHING PATTERN "*.h")
@@ -76,7 +77,7 @@ target_include_directories(lir
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
 )
 target_link_libraries(lir
-  PUBLIC lir_mqtt dannan::dannan Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads
+  PUBLIC lir_mqtt dannan::dannan Boost::headers Threads::Threads
   PRIVATE lir_warnings
 )
 set_target_properties(lir PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR})
