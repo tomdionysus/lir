@@ -89,10 +89,11 @@ on the forge.
 
 **Next, in this order.**
 1. Move `feature/retained` and `feature/client-ids` to Dannan 0.14.1 and
-   Dagda 0.8.1 (the collector release the stack moves to together) by
-   `find_package`. 0.8.1 is not out yet. The build nodes keep Dagda 0.7.1
+   Dagda 0.8.2 (the collector release the stack moves to together) by
+   `find_package` (package `libdagda0.8.2`; 0.8.1's tag does not compile
+   its own suite and was never packaged). 0.8.2's debs are not staged yet. The build nodes keep Dagda 0.7.1
    until the coordinator's one install on every node; Lir never installs
-   Dagda there. Until then, Lir builds against 0.8.1's debs unpacked with
+   Dagda there. Until then, Lir builds against 0.8.2's debs unpacked with
    `dpkg-deb -x` into a prefix in its build tree, on `CMAKE_PREFIX_PATH`.
    Read each changelog
    against Lir's code first, including the review of Dannan 0.13.0's slow
@@ -141,7 +142,7 @@ on the forge.
      remove the default at `lir/edge/server.h:80`, take the time source by
      reference from the root (`lir_node.cpp` passes a pointer), and fix
      `test/package/consumer.cpp` and the README's example.
-   - The store key: up to Dagda 0.8.1 it is `StorageKey::derive_v1(node.key)`
+   - The store key: up to Dagda 0.8.2 it is `StorageKey::derive_v1(node.key)`
      (`lir/edge/settings.cpp`, on the branches). Dagda 0.9.0 (the v19
      prepare, on Dannan 0.15.0) removes `derive_v1`: the root builds the
      same key from the cluster key loaded with the v1 labels,
@@ -278,7 +279,7 @@ What Lir needs from others:
     at 50,000 filters a node);
   - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway); tell
     the coordinator if MQTT-SN needs them sooner.
-- **Dagda 0.8.1 (the collector):** the stack's next common Dagda; the
+- **Dagda 0.8.2 (the collector):** the stack's next common Dagda; the
   coordinator installs it on every node at once when it is on apt. Not
   0.8.0: three projects are mid-work on 0.7.1.
 - **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
@@ -306,7 +307,7 @@ Not reopened without asking the maintainer.
 
 - (2026-12-07, the maintainer, through the coordinator) Every project
   gets up to date on Dannan and Dagda first, and development unrelated to
-  that is paused. For Lir only Next 1 goes ahead (the Dagda 0.8.1 repin,
+  that is paused. For Lir only Next 1 goes ahead (the Dagda 0.8.2 repin,
   on unpacked debs until apt has it), with the one logged `ClientIds` run
   that proves the `held()` lead, and a fix by cause. Then Dannan 0.15.0
   and Dagda's post-quantum releases as each lands (Next 5, the
@@ -321,7 +322,7 @@ Not reopened without asking the maintainer.
   fixed list of names. Reason: agreement is Dannan's; Lir fakes no prefix
   with an index register of its own, and the board keeps its format.
 
-- (2026-12-07, the coordinator) The stack moves to Dagda 0.8.1 together;
+- (2026-12-07, the coordinator) The stack moves to Dagda 0.8.2 together;
   the coordinator installs it on every build node at once. No project
   installs Dagda on the nodes; an earlier build uses debs unpacked into a
   prefix in its own build tree. Reason: Tir ML, Aonbharr and Lugh are
