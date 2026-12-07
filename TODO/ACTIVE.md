@@ -99,7 +99,15 @@ on the forge.
    peers. Carry 0.2.1's build changes to `develop`: no FetchContent, no
    workflows, sanitizer steps building Dannan and Dagda from their tags
    into a prefix until sanitized packages ship. Fix `lir_node.cpp`'s
-   deadline-less `promise.get()` with it.
+   deadline-less `promise.get()` with it. From Manannan's audit
+   (2026-12-07), check while reading: Dagda's register `put` and `remove`
+   gained a defaulted `RegisterExpect`, and a register value is capped at
+   64 KiB. A retained message larger than that cannot be a register value
+   as it stands: find what Lir does today and take it to Dagda before
+   deciding anything (MQTT 5 lets the server state a Maximum Packet Size;
+   3.1.1 has no such field). Dagda's package version is
+   `SameMinorVersion`, so `debian/control` takes a range, not an exact
+   version.
 2. Work the four `ClientIds` failures, on the versions Next 1 keeps:
    one run of `ClientIds.*` with `held()` logging `opened->why`,
    `read->finished`, `read->why` and `read->at` on the failing path. A
@@ -124,7 +132,9 @@ on the forge.
 5. Adopt the stack's post-quantum move (P0):
    - On Dannan 0.15.0: build `crypto::openssl::StandardSuite` once in the
      root and pass it to `run_node_program` (`tools/lir_node.cpp`); run
-     `dannan-custody upgrade` on each node with the node stopped (a
+     `dannan-custody upgrade` on each node with the node stopped (it refuses
+     a custody already at v2, and DNNREV01 revocations are moved aside
+     first, as Manannan found; a
      restart-together release; the standing cluster's move needs the
      maintainer's word).
    - Dannan drops the overloads that fall back to `steady_time_source()`:
@@ -138,7 +148,8 @@ on the forge.
      `std::make_shared<const dagda::domain::StorageKey>(v1.derive(dagda::domain::storage_key_label_v1, 32))`,
      and hands it to the node by `shared_ptr` (null is refused);
      `derive_node_local` takes the Suite's `kdf_v1`. After the v20 cut
-     (contract 9, `dagda-migrate --to-v20`) the root derives
+     (Dagda 0.10.0, contract 9, `dagda-migrate --to-v20`; Dannan 0.16.0,
+     which drops `derive_local_v1`, is taken only after it) the root derives
      `v2.derive("dagda/storage/2", 32)` and loads no v1 key (Dagda,
      2026-12-07; Manannan's Decision 46 is the same).
    - Also drop Lir's direct OpenSSL link (`lir/CMakeLists.txt`); no Lir
