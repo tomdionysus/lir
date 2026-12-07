@@ -308,8 +308,12 @@ Not reopened without asking the maintainer.
   gets up to date on Dannan and Dagda first, and development unrelated to
   that is paused. For Lir only Next 1 goes ahead (the Dagda 0.8.1 repin,
   on unpacked debs until apt has it), with the one logged `ClientIds` run
-  that proves the `held()` lead, and a fix by cause. Next 2, the
-  `steady_time_source` removal and the 0.3.0 broker are paused.
+  that proves the `held()` lead, and a fix by cause. Then Dannan 0.15.0
+  and Dagda's post-quantum releases as each lands (Next 5, the
+  `steady_time_source` removal included, since 0.15.0 forces it). The
+  rest (Next 3, 4, 6 onward, the 0.3.0 broker) is paused. Restated by
+  the maintainer the same day: the crypto update is every project's
+  single focus.
 
 - (2026-12-07, the maintainer) Guarded publish's prefix guard ("nothing
   under this filter written or cleared since R", names created after R
