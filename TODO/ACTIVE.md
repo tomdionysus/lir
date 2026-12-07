@@ -250,8 +250,10 @@ What Lir needs from others:
   named too. Lir sent the board's requirement (2026-12-07): a guard of
   "nothing under this filter written or cleared since R" over an open set
   of registers under a prefix, absent names included, and a write to one
-  register. If `transact` guards only a fixed list, that goes to the
-  maintainer before guarded publish is redrawn.
+  register. `transact` guards only a fixed, named list (Dannan,
+  2026-12-07), so the maintainer ruled that Dannan adds a prefix guard,
+  phantoms and clears included, after `transact`. Guarded publish stays
+  unscheduled until it ships; Lir builds nothing meanwhile.
 - **Node retirement (Dannan, 2026-12-07):** the helper's
   `<name> retire NODE_ID` arrives in Dannan 0.16.0. It retires membership
   only, over a stopped node's state. Dagda's retirement (its Next 4)
@@ -289,6 +291,12 @@ What Lir owes others:
 ## Decisions
 
 Not reopened without asking the maintainer.
+
+- (2026-12-07, the maintainer) Guarded publish's prefix guard ("nothing
+  under this filter written or cleared since R", names created after R
+  included) is Dannan's to add, after `transact`, which guards only a
+  fixed list of names. Reason: agreement is Dannan's; Lir fakes no prefix
+  with an index register of its own, and the board keeps its format.
 
 - (2026-12-07, the coordinator) The stack moves to Dagda 0.8.1 together;
   the coordinator installs it on every build node at once. No project
