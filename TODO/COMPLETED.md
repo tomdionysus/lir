@@ -36,6 +36,9 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   told.
 - Signed and uploaded to apt by the maintainer the same evening; Lugh
   installs `liblir-dev` on the build nodes and links it.
+- 0.2.0 is on apt too (arm64 and amd64). 0.1.0 never went to the pool and
+  is superseded by 0.2.x; its staged copy stays in incoming. Nothing of
+  Lir's waits to be published (the coordinator, 2026-12-07).
 
 ## 2026-12-07: the stack's standing orders, four audits, the forge mirror
 
