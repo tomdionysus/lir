@@ -278,7 +278,8 @@ What Lir needs from others:
   `lugh-dev` only (Lugh, 2026-12-07), ships as its own package and copies
   no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
-- **The maintainer:** publishing the 0.1.0, 0.2.0 and 0.2.1 packages.
+- **The maintainer:** publishing the 0.1.0 and 0.2.0 packages (0.2.1 is
+  on apt).
 
 What Lir owes others:
 

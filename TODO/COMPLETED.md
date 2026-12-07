@@ -34,6 +34,8 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   `libdannan-dev (>= 0.14.1, << 0.15~)`. `liblir-client0.2` also depends
   on `libssl3t64`, from Dannan's TLS headers. Lugh and the coordinator
   told.
+- Signed and uploaded to apt by the maintainer the same evening; Lugh
+  installs `liblir-dev` on the build nodes and links it.
 
 ## 2026-12-07: the stack's standing orders, four audits, the forge mirror
 
