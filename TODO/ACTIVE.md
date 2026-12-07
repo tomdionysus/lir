@@ -39,12 +39,11 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-07).** `release/0.2.1` (`566ac76`, from `main`) is
-written and pushed to the forge; its gate waits in the claim queue for 2
-cores (Lir is fifth in the stack's priority). Every branch is mirrored on
-the forge.
+**State (2026-12-07).** No job running, no cores held. 0.2.1 is tagged
+on `main` and its debs staged (`COMPLETED.md`). Every branch is mirrored
+on the forge.
 
-- `develop` (`e86f2bb`; code at `15e820c`, release 283 of 283, 6
+- `develop` (code at `15e820c`, release 283 of 283, 6
   disabled; Dannan 0.12.4, Lugh 0.7.0, no Dagda). It is the broker, step 2
   of the design:
   - one client's protocol (`lir::broker::Link`) over Dannan's streams
@@ -62,20 +61,25 @@ the forge.
   matrix was on Dannan 0.12.0 (2026-11-24). Conformance: 128 of 5.0's 252
   statements are proven.
 - `feature/retained` (`c6f0e1d`, on `develop`) holds retained messages on
-  Dagda's register map. It is done on Dannan 0.13.0 and Dagda `ddd5d0e`,
-  release 306 of 306.
+  Dagda's register map. It is done on Dannan 0.13.0 and Dagda `ddd5d0e`
+  (on Dagda's untagged `feature/audit-bugs`; its code is 0.5.1's), release
+  306 of 306.
 - `feature/client-ids` (`4752c13`, on `feature/retained`) holds one
   connection per client id, by
   [`2026-12-02-client-ids.md`](2026-12-02-client-ids.md).
   - Release run: 315 of 319, 6 disabled.
   - Four `ClientIds` tests fail the same way: after a successful CONNECT,
-    `held()` finds no register on the same node. Which side is wrong (the
-    claim never reaches the store, or `held()` reads the wrong place) is
-    not yet proven.
+    the test helper `held()` finds no register on the same node. Those four,
+    and only those, read through `held()`
+    (`lir/test/broker_client_ids_test.cpp:61-73`). The tests that read
+    through the code's own path (`get_register`, the watch) pass, so the
+    claim lands. Lead, not proven: `held()` reopens the space each call and
+    turns any unfinished open or read into "absent". Nothing Dagda changed
+    up to 0.8.0 touches a read on the writing node.
   - Details: `COMPLETED.md`, 2026-12-02 (evening).
-- `main` and tag `0.2.0`: `lir::mqtt` and `lir::client`. The 0.1.0 and
-  0.2.0 packages are staged in `../tomcully-apt/incoming/lir/`, waiting
-  for the maintainer.
+- `main` and tag `0.2.1` (`e08008f`): `lir::mqtt` and `lir::client` on
+  the installed Dannan 0.14.1. The 0.1.0, 0.2.0 and 0.2.1 packages are
+  staged in `../tomcully-apt/incoming/lir/`, waiting for the maintainer.
 - The standing cluster that carries the claim board runs the old code
   (`4762186`, Dannan 0.9.2) on four build nodes, majority 3 of 4.
   - Every restart of it needs the maintainer's word
@@ -84,52 +88,54 @@ the forge.
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. Release 0.2.1 from `main`, so Lugh can link `liblir-dev`. Written on
-   `release/0.2.1` (`566ac76`):
-   - `lir::mqtt` and `lir::client` only, no Lugh dependency.
-   - `find_package(dannan ${LIR_DANNAN_VERSION})` (0.14.1) against
-     `libdannan-dev`; FetchContent, `LIR_SYSTEM_DANNAN` and Lir's own
-     OpenSSL and Boost are gone. The sanitizer and fuzz steps build an
-     instrumented Dannan from its tag into a prefix.
-   - The GitHub workflows, Dependabot and Codecov are deleted.
-   - Dannan 0.10.2 to 0.14.1's changelogs read against the two libraries:
-     no code change needed.
-   - Gate: `tools/ci.sh release` and `tools/ci.sh deb` (arm64) on a build
-     node, cold. On a pass, without asking: merge to `main`, tag `0.2.1`,
-     push `main` and the tag to origin and the forge, stage the debs in
-     `../tomcully-apt/incoming/lir/0.2.1/`, and tell the coordinator,
-     Lugh and the maintainer.
-2. Move `feature/retained` and `feature/client-ids` to Dannan 0.14.1 and
-   Dagda 0.8.0 by `find_package` against the packages. Read each changelog
+1. Move `feature/retained` and `feature/client-ids` to Dannan 0.14.1 and
+   Dagda 0.8.0 by `find_package` against the packages. Dagda 0.8.0's debs
+   are staged but not installed on the build nodes (they have 0.7.1): get
+   them installed first (Dagda, through the coordinator, or one core and a
+   board note), then pin. Read each changelog
    against Lir's code first, including the review of Dannan 0.13.0's slow
    peers. Carry 0.2.1's build changes to `develop`: no FetchContent, no
    workflows, sanitizer steps building Dannan and Dagda from their tags
    into a prefix until sanitized packages ship. Fix `lir_node.cpp`'s
    deadline-less `promise.get()` with it.
-3. Work the four `ClientIds` failures: prove the mechanism, then fix it.
+2. Work the four `ClientIds` failures, on the versions Next 1 keeps:
+   one run of `ClientIds.*` with `held()` logging `opened->why`,
+   `read->finished`, `read->why` and `read->at` on the failing path. A
+   non-empty `why` puts the fault in `held()`; a finished, empty read puts
+   it on the claim side (then read `get_register` at the same `at`). Fix
+   the side it names; nothing is masked.
    Then the README, the man page and the example config for
    `client_ids.refresh` and `.expiry`, and `docs/conformance.md` (5.0
    [MQTT-3.1.4-3], 3.1.1 [MQTT-3.1.4-2]). Squash-merge retained, then
    client ids.
-4. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
+3. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
    in Dagda 0.6.0). A design note comes first:
    - a lease per will, released when its connection ends cleanly;
    - taken over by the newcomer's node;
    - taken after a silent holder, at Dannan's `dead_after` plus the window
      Lir passes to `acquire`.
-5. AthenaSIP's liveness scenario passes
-   (`lir/test/scenario_liveness_test.cpp`). Then release 0.3.0 on the
-   maintainer's word, with the full matrix once, and tell Louhi and
-   AthenaSIP.
-6. Adopt the stack's post-quantum move (P0):
-   - On Dannan 0.15.0: build the crypto Suite once in `tools/lir_node.cpp`'s
-     root, run `dannan-custody upgrade` on each node, and follow Dagda's
-     re-seal of the store key (`StorageKey::derive_v1`,
-     `lir/edge/settings.cpp`).
-   - Then Dagda 0.9.0 and 0.10.0.
+4. AthenaSIP's liveness scenario passes
+   (`lir/test/scenario_liveness_test.cpp`). Then release 0.3.0 (a minor:
+   tagged when the full matrix passes once), with the Lugh plugin as its
+   own package on `lugh-dev` and `lugh-topics-dev`, and tell Louhi,
+   AthenaSIP and Lugh.
+5. Adopt the stack's post-quantum move (P0):
+   - On Dannan 0.15.0: build `crypto::openssl::StandardSuite` once in the
+     root and pass it to `run_node_program` (`tools/lir_node.cpp`); run
+     `dannan-custody upgrade` on each node with the node stopped (a
+     restart-together release; the standing cluster's move needs the
+     maintainer's word).
+   - Dannan drops the overloads that fall back to `steady_time_source()`:
+     remove the default at `lir/edge/server.h:80`, take the time source by
+     reference from the root (`lir_node.cpp` passes a pointer), and fix
+     `test/package/consumer.cpp` and the README's example.
+   - The store key stays Dagda's `StorageKey::derive_v1(node.key)`
+     (`lir/edge/settings.cpp`, on the branches) until Dagda's v20 cut
+     re-keys it with `dagda-migrate --to-v20`. Then Dagda 0.9.0 (the v19
+     prepare, on Dannan 0.15.0) and the v20 minor (contract 9).
    - Also drop Lir's direct OpenSSL link (`lir/CMakeLists.txt`); no Lir
      source includes OpenSSL.
-7. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
+6. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
    the P0 work touches is fixed with it:
    - no IoC check test;
    - `edge::Server` builds its own `StreamListener` and `Certificates`;
@@ -140,10 +146,10 @@ the forge.
    - tests run on the real `steady_clock` (`edge_server_test.cpp`,
      `client_test.cpp`, `interop_mosquitto_test.cpp`);
    - `lir_node.cpp` waits on a future without a deadline.
-8. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
+7. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
    core. Then move the standing cluster onto current code, with a plan for
    the board's claims brought to the coordinator before any restart.
-9. The later pieces:
+8. The later pieces:
    - shared subscriptions on Dannan's placement;
    - Server Reference;
    - MQTT-SN;
@@ -231,29 +237,35 @@ What Lir needs from others:
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
   Lir adopts it as in "Next" 6.
 - **Dannan 0.15.0:** atomic commit across names (`transact`, its item
-  26), for guarded publish.
-- **Dannan, after 0.15.0:** the node-program helper's retire command.
-  Meanwhile `lir-node --retire` goes through the helper's `before_start`
-  and `commands` hooks.
+  26), for guarded publish. Its customers named so far are Mimir, Kvasir
+  and Ath (a one-shot over 2 to 4 registers); Lir's guarded publish is to
+  be named as one. Asked through the coordinator, 2026-12-07.
+- **Dannan, the helper's retire command:** relayed as "after 0.15.0", but
+  not in Dannan's plan; Dagda plans node retirement itself (its Next 4).
+  Asked through the coordinator which noun it is, 2026-12-07. Meanwhile
+  `lir-node --retire` goes through the helper's `before_start` and
+  `commands` hooks.
 - **Dannan, after 0.15.0, unscheduled:**
   - selective channel interest (its item 31: interest that stays selective
     at 50,000 filters a node);
   - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway); tell
     the coordinator if MQTT-SN needs them sooner.
-- **Dagda, unscheduled:** the log (D9: QoS 1 and 2) and D1/D2 placement
-  (sessions). Then 0.9.0 (on Dannan 0.15.0) and 0.10.0 (layout v20,
-  SHA-384 ids).
-- **Lugh 0.8.0:** `lugh-dev` (`lugh::client`, no Lir dependency) and
-  `lugh-topics-dev` (`lugh::client_topics`, on `lugh-dev` and
-  `liblir-dev`), after Lir 0.2.1. Lir 0.3.0 then links both for the
-  plugin and ships it as its own package, copying no Lugh source.
+- **Dagda 0.8.0 on the build nodes:** tagged, debs staged, not installed
+  (the nodes have 0.7.1). Asked through the coordinator, 2026-12-07.
+- **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
+  v20 cut (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
+  placement (sessions), unscheduled.
+- **Lugh:** `lugh-dev` (`lugh::client`, no Lir dependency) is in Lugh's
+  plan for its next release, unnumbered; `lugh-topics-dev`
+  (`lugh::client_topics`, on `lugh-dev` and `liblir-dev`), which the
+  coordinator's order names, is not in it yet. Asked through the
+  coordinator, 2026-12-07. Lir 0.3.0 links both for the plugin and ships
+  it as its own package, copying no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
-- **The maintainer:** publishing the 0.1.0 and 0.2.0 packages.
+- **The maintainer:** publishing the 0.1.0, 0.2.0 and 0.2.1 packages.
 
 What Lir owes others:
 
-- **Lugh:** `liblir-dev` on Dannan 0.14.1, in Lir 0.2.1 ("Next" 1); tell
-  Lugh the moment it is staged.
 - **Louhi and AthenaSIP:** the broker with retained messages and wills,
   in Lir 0.3.0.
 - **The claim board:** the standing cluster on current code, after

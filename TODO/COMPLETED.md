@@ -11,6 +11,30 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-07 (evening): release 0.2.1, on the installed Dannan 0.14.1
+
+- `release/0.2.1` (`566ac76`) from `main`, merged `--no-ff` as `e08008f`
+  and tagged `0.2.1`; `main`, the tag and the branch on origin and the
+  forge.
+- `lir::mqtt` and `lir::client` only, no Lugh dependency; their code and
+  API unchanged from 0.2.0 (Dannan 0.10.2 to 0.14.1's changelogs read
+  against both: nothing to change).
+- Dannan is linked by `find_package(dannan ${LIR_DANNAN_VERSION})`
+  (0.14.1), never fetched: FetchContent, `LIR_SYSTEM_DANNAN`,
+  `LIR_DANNAN_TAG` and Lir's own OpenSSL, Boost and Threads are gone. The
+  sanitizer and fuzz steps build an instrumented Dannan from its tag into
+  a prefix, one a step.
+- The GitHub workflows, Dependabot and Codecov deleted (the maintainer:
+  no hosted CI, arm64 only).
+- Gate, cold, one build node, -j2: `tools/ci.sh release` 150 of 150 (as
+  0.2.0); `tools/ci.sh deb` built from the tag, its tests 150 of 150,
+  lintian clean.
+- Debs staged in `../tomcully-apt/incoming/lir/0.2.1/`: `liblir-mqtt0.2`
+  and `liblir-client0.2` on `libdannan0.14 (>= 0.14.1)`, `liblir-dev` on
+  `libdannan-dev (>= 0.14.1, << 0.15~)`. `liblir-client0.2` also depends
+  on `libssl3t64`, from Dannan's TLS headers. Lugh and the coordinator
+  told.
+
 ## 2026-12-07: the stack's standing orders, four audits, the forge mirror
 
 No code changed and no gate was run.
