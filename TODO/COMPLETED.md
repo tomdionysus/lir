@@ -11,6 +11,54 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-07: the stack's standing orders, four audits, the forge mirror
+
+No code changed and no gate was run.
+
+The coordinator relayed the maintainer's standing orders:
+- the post-quantum move (P0);
+- the Ilmarinen mission and the cluster's priority;
+- inversion of control as an absolute rule;
+- linking instead of fetching;
+- the forge mirror;
+- interactive questions only.
+
+They are recorded under Decisions in `ACTIVE.md`. The maintainer answered
+two questions himself: the forge mirror after each commit, and Lir 0.2.1
+from `main` on Dannan 0.14.1 for Lugh's `liblir-dev`.
+
+The four audits, all reported to the coordinator:
+
+- **Cryptography.** Lir has none of its own.
+  - TLS on both sides, the certificate thumbprint and the CSPRNG are
+    Dannan's. Node identity, the handshake and custody also come through
+    `run_node_program`.
+  - The store key is Dagda's `StorageKey::derive_v1`, called at the root.
+    Token checks are Lugh's.
+  - Lir's build links OpenSSL directly without needing it.
+  - One test makes an ECDSA P-256 certificate with the openssl CLI.
+  - No RSA anywhere.
+- **Inversion of control.** Six findings, listed in `ACTIVE.md` "Next" 7.
+  There is no IoC check test.
+- **Linking.**
+  - Dannan, Dagda and Lugh are fetched with FetchContent. Dannan's system
+    package is opt-in, and its pin is a plain variable.
+  - `tools/ci.sh` and the workflows clone them.
+  - OpenSSL is linked directly.
+  - Nothing is vendored.
+- **The forge.** There was no remote. `forge` was added with a credential
+  helper reading the token outside the repository.
+  - The forge already held `develop` (`e86f2bb`) and `main`.
+  - `feature/retained` and `feature/client-ids` were pushed there.
+  - Tags were already up to date, and there are no LFS objects.
+
+The pending relays were checked against the changelogs:
+- Dagda 0.5.1's `list()` fix shipped, so the relay was dropped.
+- The convergence bound is answered in Dagda 0.6.0's registers guide, so
+  that relay was dropped too.
+- Dannan 0.13.0's slow peers become part of the repin.
+- The Lugh plugin's wait becomes a need: an installed Lugh client package.
+
 ## 2026-12-02 (day): the retained read is local again; Dagda's answers for client ids
 
 - **Supersedes the night's cause.** Dagda answered: a real node's
