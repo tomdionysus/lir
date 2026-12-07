@@ -35,7 +35,8 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   on `libssl3t64`, from Dannan's TLS headers. Lugh and the coordinator
   told.
 - Signed and uploaded to apt by the maintainer the same evening; Lugh
-  installs `liblir-dev` on the build nodes and links it.
+  installed `liblir-dev` on all four build nodes and links it by
+  `find_package(lir 0.2.1)` on its `feature/p8` (`d6a8bf5`, 1087 of 1087).
 - 0.2.0 is on apt too (arm64 and amd64). 0.1.0 never went to the pool and
   is superseded by 0.2.x; its staged copy stays in incoming. Nothing of
   Lir's waits to be published (the coordinator, 2026-12-07).
