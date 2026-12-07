@@ -119,7 +119,7 @@ on the forge.
 4. AthenaSIP's liveness scenario passes
    (`lir/test/scenario_liveness_test.cpp`). Then release 0.3.0 (a minor:
    tagged when the full matrix passes once), with the Lugh plugin as its
-   own package on `lugh-dev` and `lugh-topics-dev`, and tell Louhi,
+   own package on `lugh-dev`, and tell Louhi,
    AthenaSIP and Lugh.
 5. Adopt the stack's post-quantum move (P0):
    - On Dannan 0.15.0: build `crypto::openssl::StandardSuite` once in the
@@ -240,12 +240,17 @@ What Lir needs from others:
   Lir adopts it as in "Next" 6.
 - **Dannan 0.15.0:** atomic commit across names (`transact`, its item
   26), for guarded publish. Its customers named so far are Mimir, Kvasir
-  and Ath (a one-shot over 2 to 4 registers); Lir's guarded publish is to
-  be named as one. Asked through the coordinator, 2026-12-07.
-- **Node retirement:** in the coordinator's reading, Dagda's noun (its
-  Next 4), with Dannan's helper only carrying the command; Dannan is to
-  answer Lir directly, and to add Lir's guarded publish as a `transact`
-  customer. Meanwhile
+  and Ath (a one-shot over 2 to 4 registers); Lir's guarded publish is now
+  named too. Lir sent the board's requirement (2026-12-07): a guard of
+  "nothing under this filter written or cleared since R" over an open set
+  of registers under a prefix, absent names included, and a write to one
+  register. If `transact` guards only a fixed list, that goes to the
+  maintainer before guarded publish is redrawn.
+- **Node retirement (Dannan, 2026-12-07):** the helper's
+  `<name> retire NODE_ID` arrives in Dannan 0.16.0. It retires membership
+  only, over a stopped node's state. Dagda's retirement (its Next 4)
+  removes canonical hosting and runs first on a node that hosted;
+  `lir-node` can chain the two through the `commands` hook. Meanwhile
   `lir-node --retire` goes through the helper's `before_start` and
   `commands` hooks.
 - **Dannan, after 0.15.0, unscheduled:**
@@ -263,8 +268,9 @@ What Lir needs from others:
   plan for its next release, unnumbered; `lugh-topics-dev`
   (`lugh::client_topics`, on `lugh-dev` and `liblir-dev`), the
   coordinator's decision that breaks the Lir and Lugh cycle, goes into
-  Lugh's plan beside `lugh-dev` in 0.8.0. Lir 0.3.0 links both for the plugin and ships
-  it as its own package, copying no Lugh source.
+  Lugh's plan beside `lugh-dev` in 0.8.0. Lir 0.3.0's plugin links
+  `lugh-dev` only (Lugh, 2026-12-07), ships as its own package and copies
+  no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
 - **The maintainer:** publishing the 0.1.0, 0.2.0 and 0.2.1 packages.
 
