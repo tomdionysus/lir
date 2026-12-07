@@ -39,8 +39,10 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-07).** No job running, no cores held. Every branch is
-mirrored on the forge.
+**State (2026-12-07).** `release/0.2.1` (`566ac76`, from `main`) is
+written and pushed to the forge; its gate waits in the claim queue for 2
+cores (Lir is fifth in the stack's priority). Every branch is mirrored on
+the forge.
 
 - `develop` (`e86f2bb`; code at `15e820c`, release 283 of 283, 6
   disabled; Dannan 0.12.4, Lugh 0.7.0, no Dagda). It is the broker, step 2
@@ -82,24 +84,28 @@ mirrored on the forge.
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. Release 0.2.1 from `main` (the maintainer, 2026-12-07), so Lugh can
-   link `liblir-dev`:
-   - It contains `lir::mqtt` and `lir::client` only.
-   - Dannan is found by `find_package` against the packaged
-     `libdannan-dev` 0.14.1. The version becomes a cache variable,
-     FetchContent is removed, and `lirConfig.cmake` asks
-     `find_dependency(dannan 0.14)`.
-   - Read Dannan 0.13.0's and 0.14.x's changelogs against the two
-     libraries first.
-   - Gate: release build and suite on a build node.
-   - Then ask the maintainer before tagging, and before staging the debs
-     in `tomcully-apt/incoming`. Tell him once they are staged.
+1. Release 0.2.1 from `main`, so Lugh can link `liblir-dev`. Written on
+   `release/0.2.1` (`566ac76`):
+   - `lir::mqtt` and `lir::client` only, no Lugh dependency.
+   - `find_package(dannan ${LIR_DANNAN_VERSION})` (0.14.1) against
+     `libdannan-dev`; FetchContent, `LIR_SYSTEM_DANNAN` and Lir's own
+     OpenSSL and Boost are gone. The sanitizer and fuzz steps build an
+     instrumented Dannan from its tag into a prefix.
+   - The GitHub workflows, Dependabot and Codecov are deleted.
+   - Dannan 0.10.2 to 0.14.1's changelogs read against the two libraries:
+     no code change needed.
+   - Gate: `tools/ci.sh release` and `tools/ci.sh deb` (arm64) on a build
+     node, cold. On a pass, without asking: merge to `main`, tag `0.2.1`,
+     push `main` and the tag to origin and the forge, stage the debs in
+     `../tomcully-apt/incoming/lir/0.2.1/`, and tell the coordinator,
+     Lugh and the maintainer.
 2. Move `feature/retained` and `feature/client-ids` to Dannan 0.14.1 and
    Dagda 0.8.0 by `find_package` against the packages. Read each changelog
    against Lir's code first, including the review of Dannan 0.13.0's slow
-   peers. Drop FetchContent and the repository URLs in `tools/ci.sh` and
-   the workflows. Sanitizer builds keep building Dannan and Dagda from
-   source until sanitized packages ship.
+   peers. Carry 0.2.1's build changes to `develop`: no FetchContent, no
+   workflows, sanitizer steps building Dannan and Dagda from their tags
+   into a prefix until sanitized packages ship. Fix `lir_node.cpp`'s
+   deadline-less `promise.get()` with it.
 3. Work the four `ClientIds` failures: prove the mechanism, then fix it.
    Then the README, the man page and the example config for
    `client_ids.refresh` and `.expiry`, and `docs/conformance.md` (5.0
@@ -173,7 +179,8 @@ mirrored on the forge.
     tolerated.
   - Gates run cold.
   - A branch, a merge and a patch release get a release build and the test
-    suite on the build nodes; hosted CI runs their sanitizers, unwatched.
+    suite on the build nodes. There is no hosted CI (the maintainer,
+    2026-12-07): arm64 only, everything on the build nodes.
   - The full matrix (ASan and UBSan, TSan, fuzzing, coverage, tidy,
     packages) runs once, for an `x.y.0` release. A finding there is rerun
     by the configuration that found it until it is fixed.
@@ -206,11 +213,13 @@ mirrored on the forge.
   - The docs are rationalised and the README is about installation and
     use, then the Debian packages are built.
   - An `x.y.0` gets the full matrix once.
-  - Then tag `x.y.z` (annotated, on `main`), merge to `main` and push, on
-    his word.
-  - Packages are built by hosted CI from the tag (`gh workflow run CI
-    --ref develop -f ref=<tag>`) and staged in
-    `../tomcully-apt/incoming/lir/<tag>/`. Tell him when they are staged.
+  - A minor or patch release is merged to `main` and tagged `x.y.z`
+    (annotated) as soon as its gate passes, without asking (the
+    maintainer, 2026-12-07); `main` and the tag are pushed to origin and
+    the forge. A major release still waits for his word.
+  - The arm64 packages are built on a build node from the tag
+    (`tools/ci.sh deb`) and staged in `../tomcully-apt/incoming/lir/<tag>/`.
+    Tell the coordinator, the projects that link Lir, and him.
 - Report findings before fixing. Fix root causes.
 - Token economy: code is read through basemind (outline, expand, symbols,
   grep with `include_context` false), not whole files.
@@ -221,38 +230,55 @@ What Lir needs from others:
 
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
   Lir adopts it as in "Next" 6.
-- **Dannan, no release named:**
-  - atomic commit across names, for guarded publish;
-  - a retire command in the node-program helper (asked 2026-11-25, no
-    answer recorded).
+- **Dannan 0.15.0:** atomic commit across names (`transact`, its item
+  26), for guarded publish.
+- **Dannan, after 0.15.0:** the node-program helper's retire command.
+  Meanwhile `lir-node --retire` goes through the helper's `before_start`
+  and `commands` hooks.
 - **Dannan, after 0.15.0, unscheduled:**
   - selective channel interest (its item 31: interest that stays selective
     at 50,000 filters a node);
-  - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway).
+  - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway); tell
+    the coordinator if MQTT-SN needs them sooner.
 - **Dagda, unscheduled:** the log (D9: QoS 1 and 2) and D1/D2 placement
   (sessions). Then 0.9.0 (on Dannan 0.15.0) and 0.10.0 (layout v20,
   SHA-384 ids).
-- **Lugh:** its client library as an installed -dev package, so the Lir
-  plugin links it instead of fetching it. Put to Lugh through the
-  coordinator on 2026-12-07.
+- **Lugh 0.8.0:** `lugh-dev` (`lugh::client`, no Lir dependency) and
+  `lugh-topics-dev` (`lugh::client_topics`, on `lugh-dev` and
+  `liblir-dev`), after Lir 0.2.1. Lir 0.3.0 then links both for the
+  plugin and ships it as its own package, copying no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
 - **The maintainer:** publishing the 0.1.0 and 0.2.0 packages.
 
 What Lir owes others:
 
-- **Lugh:** `liblir-dev` on Dannan 0.14.1, in Lir 0.2.1 ("Next" 1).
+- **Lugh:** `liblir-dev` on Dannan 0.14.1, in Lir 0.2.1 ("Next" 1); tell
+  Lugh the moment it is staged.
 - **Louhi and AthenaSIP:** the broker with retained messages and wills,
   in Lir 0.3.0.
 - **The claim board:** the standing cluster on current code, after
   retained messages.
 
-Not taken: Dependabot's moves of `actions/checkout` and
-`codecov/codecov-action` to v7. Dannan, the reference for the stack's CI,
-is on v4 and v5.
-
 ## Decisions
 
 Not reopened without asking the maintainer.
+
+- (2026-12-07, the maintainer) A minor or patch release is tagged on
+  `main` as soon as its full gate passes, without asking; `main` and the
+  tag go to origin and the forge, the debs to `tomcully-apt/incoming`,
+  and the coordinator and the dependent projects are told. A major bump
+  still needs his word. Reason: releases were waiting on him for nothing.
+- (2026-12-07, the maintainer) No hosted CI and arm64 only: the GitHub
+  workflows that cloned Dannan and Dagda are deleted, and the debs are
+  built on a build node. Reason: the stack ships arm64, and the hosted
+  jobs copied dependencies in.
+- (2026-12-07, the maintainer, relayed) The build nodes' priority is
+  Dannan, Ilmarinen, Dagda, Manannan, Lir, Lugh, with P0 first; Tir ML
+  holds 1 core a node.
+- (2026-12-07, the coordinator) The Lir and Lugh packages are ordered so
+  neither depends on the other in a cycle: Lir 0.2.1 (`liblir-dev`, no
+  Lugh), then Lugh 0.8.0 (`lugh-dev`, `lugh-topics-dev`), then Lir 0.3.0
+  with the plugin as its own package.
 
 - (2026-12-07, the maintainer) Lir 0.2.1 is cut from `main`, with only
   `lir::mqtt` and `lir::client`, on Dannan 0.14.1 by `find_package`. This
