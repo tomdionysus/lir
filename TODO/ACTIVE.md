@@ -282,7 +282,7 @@ What Lir needs from others:
   coordinator installs it on every node at once when it is on apt. Not
   0.8.0: three projects are mid-work on 0.7.1.
 - **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
-  v20 cut (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
+  v20 cut in 0.10.0 (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
   placement (sessions), unscheduled.
 - **Lugh:** `lugh-dev` (`lugh::client`, no Lir dependency) is in Lugh's
   plan for its next release, unnumbered; `lugh-topics-dev`
