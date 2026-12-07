@@ -131,10 +131,16 @@ on the forge.
      remove the default at `lir/edge/server.h:80`, take the time source by
      reference from the root (`lir_node.cpp` passes a pointer), and fix
      `test/package/consumer.cpp` and the README's example.
-   - The store key stays Dagda's `StorageKey::derive_v1(node.key)`
-     (`lir/edge/settings.cpp`, on the branches) until Dagda's v20 cut
-     re-keys it with `dagda-migrate --to-v20`. Then Dagda 0.9.0 (the v19
-     prepare, on Dannan 0.15.0) and the v20 minor (contract 9).
+   - The store key: up to Dagda 0.8.1 it is `StorageKey::derive_v1(node.key)`
+     (`lir/edge/settings.cpp`, on the branches). Dagda 0.9.0 (the v19
+     prepare, on Dannan 0.15.0) removes `derive_v1`: the root builds the
+     same key from the cluster key loaded with the v1 labels,
+     `std::make_shared<const dagda::domain::StorageKey>(v1.derive(dagda::domain::storage_key_label_v1, 32))`,
+     and hands it to the node by `shared_ptr` (null is refused);
+     `derive_node_local` takes the Suite's `kdf_v1`. After the v20 cut
+     (contract 9, `dagda-migrate --to-v20`) the root derives
+     `v2.derive("dagda/storage/2", 32)` and loads no v1 key (Dagda,
+     2026-12-07; Manannan's Decision 46 is the same).
    - Also drop Lir's direct OpenSSL link (`lir/CMakeLists.txt`); no Lir
      source includes OpenSSL.
 6. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
