@@ -89,10 +89,12 @@ on the forge.
 
 **Next, in this order.**
 1. Move `feature/retained` and `feature/client-ids` to Dannan 0.14.1 and
-   Dagda 0.8.0 by `find_package` against the packages. Dagda 0.8.0's debs
-   are staged but not installed on the build nodes (they have 0.7.1): get
-   them installed first (Dagda, through the coordinator, or one core and a
-   board note), then pin. Read each changelog
+   Dagda 0.8.1 (the collector release the stack moves to together) by
+   `find_package`. 0.8.1 is not out yet. The build nodes keep Dagda 0.7.1
+   until the coordinator's one install on every node; Lir never installs
+   Dagda there. Until then, Lir builds against 0.8.1's debs unpacked with
+   `dpkg-deb -x` into a prefix in its build tree, on `CMAKE_PREFIX_PATH`.
+   Read each changelog
    against Lir's code first, including the review of Dannan 0.13.0's slow
    peers. Carry 0.2.1's build changes to `develop`: no FetchContent, no
    workflows, sanitizer steps building Dannan and Dagda from their tags
@@ -240,9 +242,10 @@ What Lir needs from others:
   26), for guarded publish. Its customers named so far are Mimir, Kvasir
   and Ath (a one-shot over 2 to 4 registers); Lir's guarded publish is to
   be named as one. Asked through the coordinator, 2026-12-07.
-- **Dannan, the helper's retire command:** relayed as "after 0.15.0", but
-  not in Dannan's plan; Dagda plans node retirement itself (its Next 4).
-  Asked through the coordinator which noun it is, 2026-12-07. Meanwhile
+- **Node retirement:** in the coordinator's reading, Dagda's noun (its
+  Next 4), with Dannan's helper only carrying the command; Dannan is to
+  answer Lir directly, and to add Lir's guarded publish as a `transact`
+  customer. Meanwhile
   `lir-node --retire` goes through the helper's `before_start` and
   `commands` hooks.
 - **Dannan, after 0.15.0, unscheduled:**
@@ -250,16 +253,17 @@ What Lir needs from others:
     at 50,000 filters a node);
   - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway); tell
     the coordinator if MQTT-SN needs them sooner.
-- **Dagda 0.8.0 on the build nodes:** tagged, debs staged, not installed
-  (the nodes have 0.7.1). Asked through the coordinator, 2026-12-07.
+- **Dagda 0.8.1 (the collector):** the stack's next common Dagda; the
+  coordinator installs it on every node at once when it is on apt. Not
+  0.8.0: three projects are mid-work on 0.7.1.
 - **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
   v20 cut (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
   placement (sessions), unscheduled.
 - **Lugh:** `lugh-dev` (`lugh::client`, no Lir dependency) is in Lugh's
   plan for its next release, unnumbered; `lugh-topics-dev`
-  (`lugh::client_topics`, on `lugh-dev` and `liblir-dev`), which the
-  coordinator's order names, is not in it yet. Asked through the
-  coordinator, 2026-12-07. Lir 0.3.0 links both for the plugin and ships
+  (`lugh::client_topics`, on `lugh-dev` and `liblir-dev`), the
+  coordinator's decision that breaks the Lir and Lugh cycle, goes into
+  Lugh's plan beside `lugh-dev` in 0.8.0. Lir 0.3.0 links both for the plugin and ships
   it as its own package, copying no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
 - **The maintainer:** publishing the 0.1.0, 0.2.0 and 0.2.1 packages.
@@ -274,6 +278,12 @@ What Lir owes others:
 ## Decisions
 
 Not reopened without asking the maintainer.
+
+- (2026-12-07, the coordinator) The stack moves to Dagda 0.8.1 together;
+  the coordinator installs it on every build node at once. No project
+  installs Dagda on the nodes; an earlier build uses debs unpacked into a
+  prefix in its own build tree. Reason: Tir ML, Aonbharr and Lugh are
+  mid-work on 0.7.1.
 
 - (2026-12-07, the maintainer) A minor or patch release is tagged on
   `main` as soon as its full gate passes, without asking; `main` and the
