@@ -134,7 +134,12 @@ TEST(ClientIds, AfterAHealTheOlderConnectionEnds) {
   cluster.settle();
   EXPECT_TRUE(older.open());
   EXPECT_TRUE(newer.open());
+  // Dagda converges within convergence_max_delay (10 s) of the sides
+  // reaching each other, plus a maintenance pass: 30 s of world time.
   cluster.nodes.network().heal();
+  const auto healed = cluster.world.now_ms();
+  EXPECT_TRUE(cluster.run([&] { return older.connection->sent.size() > 1 || cluster.world.now_ms() - healed > 30000; }));
+  EXPECT_LE(cluster.world.now_ms() - healed, 30000);
   EXPECT_EQ(older.expect<mqtt::Disconnect>().reason, reason::session_taken_over);
   EXPECT_TRUE(older.closes());
   EXPECT_TRUE(newer.quiet());
