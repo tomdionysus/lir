@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1
+
+No change to `lir::mqtt` or `lir::client`'s code or API.
+
+- Built on Dannan 0.14.1 (`libdannan0.14`), and with it the stack's Boost
+  1.92.0. Dannan is always linked as the installed package (or a prefix),
+  never fetched or copied in: `LIR_SYSTEM_DANNAN`, `LIR_DANNAN_TAG` and the
+  fetch are gone, and `LIR_DANNAN_VERSION` names the release.
+- Lir no longer names OpenSSL or Boost itself: both come with Dannan.
+- Packages for arm64 only, built on the build nodes; the hosted CI, CodeQL,
+  Dependabot and Codecov are removed.
+
 ## 0.2.0
 
 **The broker is still not functional:** this release adds the client the
