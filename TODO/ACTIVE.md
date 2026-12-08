@@ -54,11 +54,13 @@ its debs are staged (`COMPLETED.md`).
     `find_package(dagda 0.8.2)`, `debian/control` takes
     `libdagda-dev (>= 0.8.2, << 0.9~)`, and the sanitizer steps of
     `tools/ci.sh` build Dagda from its tag into the sanitized prefix.
-  - `feature/client-ids` has merged retained (`0d81420`), then three
+  - `feature/client-ids` has merged retained (`0d81420`), then five
     commits:
     - `3991f06` bounds lir-node's space opens (30 s).
     - `9a15e35` fixes the four `ClientIds` failures.
     - `7768404` refuses an oversized retained message before writing.
+    - `d35c5f3` bounds the takeover after a heal to 30 s.
+    - `721ccc3` fixes the oversized retained test.
 - The four `ClientIds` failures are proven and fixed. Dagda 0.8.x refuses
   a second open of a space a node has open; the test helper `held()`
   reopened it, so every read through it found nothing. It now reads by
