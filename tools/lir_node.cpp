@@ -13,6 +13,8 @@
 // adverts and closes its clients within the close bound, then closes its
 // store and leaves the cluster.
 
+#include <chrono>
+#include <functional>
 #include <future>
 #include <memory>
 #include <optional>
@@ -33,6 +35,24 @@
 #include "lir/auth/lugh.h"
 #include "lugh/client/relying_party.h"
 #endif
+
+namespace {
+
+// A space opened before the node serves. The store answers within the
+// deadline each space passes it (ten seconds); a wait past `bound` is a
+// fault, and the start stops naming it. The promise is shared, so an answer
+// that comes after the bound finds it alive.
+void open_within(const std::string& what, const std::function<void(std::function<void(dagda::SpaceOpened)>)>& open, std::chrono::milliseconds bound) {
+  auto answer = std::make_shared<std::promise<dagda::SpaceOpened>>();
+  open([answer](dagda::SpaceOpened opened) { answer->set_value(std::move(opened)); });
+  auto future = answer->get_future();
+  if (future.wait_for(bound) != std::future_status::ready) throw std::runtime_error(what + " did not answer within its bound");
+  if (const auto opened = future.get(); !opened.opened) throw std::runtime_error(what + " did not open: " + opened.why);
+}
+
+constexpr std::chrono::milliseconds open_bound{30000};
+
+}  // namespace
 
 int main(int argc, char** argv) {
   dannan::supervise::ProgramSpec spec;
@@ -81,15 +101,11 @@ int main(int argc, char** argv) {
     // Every node opens the one space before it serves, so a retained publish
     // it takes is always kept.
     retained = std::make_unique<lir::broker::RetainedSpace>(store->context(), program.io().get_executor(), program.logger("lir.retained"));
-    std::promise<dagda::SpaceOpened> opening;
-    retained->open([&opening](dagda::SpaceOpened opened) { opening.set_value(std::move(opened)); });
-    if (const auto opened = opening.get_future().get(); !opened.opened) throw std::runtime_error("the retained messages' space did not open: " + opened.why);
+    open_within("the retained messages' space", [&](auto done) { retained->open(std::move(done)); }, open_bound);
     // And the client ids' space, so every CONNECT it takes can be claimed.
     client_ids = std::make_unique<lir::broker::ClientIdSpace>(store->context(), context.time(), program.io().get_executor(), program.logger("lir.clients"),
                                                               settings.client_ids);
-    std::promise<dagda::SpaceOpened> claiming;
-    client_ids->open([&claiming](dagda::SpaceOpened opened) { claiming.set_value(std::move(opened)); });
-    if (const auto opened = claiming.get_future().get(); !opened.opened) throw std::runtime_error("the client ids' space did not open: " + opened.why);
+    open_within("the client ids' space", [&](auto done) { client_ids->open(std::move(done)); }, open_bound);
 #ifdef LIR_WITH_LUGH
     if (!settings.lugh_issuers.empty()) {
       lugh::client::RelyingParty::Settings lugh;
