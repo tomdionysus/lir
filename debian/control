@@ -6,12 +6,11 @@ Build-Depends:
  debhelper-compat (= 13),
  dh-sequence-installsysusers,
  cmake,
- libdannan-dev (>= 0.12.1),
- libdannan-dev (<< 0.13~),
- libboost-dev (>= 1.83),
- libssl-dev,
+ libdannan-dev (>= 0.14.1),
+ libdannan-dev (<< 0.15~),
  libgtest-dev <!nocheck>,
  mosquitto-clients <!nocheck>,
+ openssl <!nocheck>,
 Standards-Version: 4.7.0
 Homepage: https://github.com/tomdionysus/lir
 Vcs-Git: https://github.com/tomdionysus/lir.git
@@ -58,9 +57,8 @@ Section: libdevel
 Depends:
  liblir-mqtt0.2 (= ${binary:Version}),
  liblir-client0.2 (= ${binary:Version}),
- libboost-dev (>= 1.83),
- libdannan-dev (>= 0.12.1),
- libdannan-dev (<< 0.13~),
+ libdannan-dev (>= 0.14.1),
+ libdannan-dev (<< 0.15~),
  ${misc:Depends},
 Description: MQTT codec and client of the Lir message broker (development files)
  Lir is a clustered publish/subscribe bus that presents itself to clients
