@@ -431,7 +431,10 @@ TEST(Retained, APublishPastARegistersBoundWithoutItsPayloadIsRefused) {
   ASSERT_TRUE(cluster.joined);
   auto& space = *cluster.retained[0];
   auto publish = retained_of("wide", std::string(100 * 1024, 'x'));
-  publish.properties.user_properties = {{"k", std::string(dagda::heads::RegisterMap::value_max_bytes, 'v')}};
+  // Two properties, each within an MQTT string's 65,535 bytes, past the
+  // register's bound together.
+  const std::string half(dagda::heads::RegisterMap::value_max_bytes / 2 + 1, 'v');
+  publish.properties.user_properties = {{"k", half}, {"l", half}};
   space.retain(publish, "writer");
   ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
   EXPECT_EQ(space.failed(), 1u);
