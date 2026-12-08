@@ -39,9 +39,21 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-07).** No job running, no cores held. 0.2.1 is tagged
-on `main` and its debs staged (`COMPLETED.md`). Every branch is mirrored
-on the forge.
+**State (2026-12-08).** No job running, no cores held. Next 1 is in
+progress. 0.2.1 is tagged on `main` and its debs staged (`COMPLETED.md`).
+
+- `develop` locally carries `3fde3c2`, "Merge 0.2.1 back into develop"
+  (Dannan 0.14.1 by `find_package`, no FetchContent, no workflows). It is
+  not pushed: it goes to origin and the forge once a Pi build passes.
+- In the worktree `../lir-wt-clientids`, `feature/retained` is mid-merge of
+  that `develop`: the workflows are deleted, Dagda is
+  `find_package(dagda 0.8.2)` under `LIR_BUILD_SERVER`, `debian/control`
+  takes `libdagda-dev (>= 0.8.2, << 0.9~)`; `tools/ci.sh` takes develop's
+  and still needs Dagda built from its tag into each sanitized prefix.
+  Then `feature/client-ids` merges `feature/retained`.
+- Dagda 0.8.2's debs are staged (`../tomcully-apt/incoming/dagda/0.8.2/`);
+  the build unpacks them with `dpkg-deb -x` into a prefix in the Pi's build
+  tree and never installs them.
 
 - `develop` (code at `15e820c`, release 283 of 283, 6
   disabled; Dannan 0.12.4, Lugh 0.7.0, no Dagda). It is the broker, step 2
@@ -91,7 +103,7 @@ on the forge.
 1. Move `feature/retained` and `feature/client-ids` to Dannan 0.14.1 and
    Dagda 0.8.2 (the collector release the stack moves to together) by
    `find_package` (package `libdagda0.8.2`; 0.8.1's tag does not compile
-   its own suite and was never packaged). 0.8.2's debs are not staged yet. The build nodes keep Dagda 0.7.1
+   its own suite and was never packaged). 0.8.2's debs are staged. The build nodes keep Dagda 0.7.1
    until the coordinator's one install on every node; Lir never installs
    Dagda there. Until then, Lir builds against 0.8.2's debs unpacked with
    `dpkg-deb -x` into a prefix in its build tree, on `CMAKE_PREFIX_PATH`.
