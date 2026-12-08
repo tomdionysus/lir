@@ -39,15 +39,16 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-08, later).** Next 1 is in progress. Lir holds 2 cores on
-a Pi for the release build and suite of `feature/client-ids` at `7768404`,
-built against the installed Dagda 0.8.2 (the coordinator installed it on
-three Pis; the fourth keeps 0.7.1 for now). 0.2.1 is tagged on `main` and
+**State (2026-12-08, paused).** Paused by the maintainer's order: nothing
+is running, no claim is held and no wait is queued. Resume with the review
+of Dannan 0.13.0's slow peers, then the `ClientIds` docs (Next 1 and 2
+below). The release suite of `feature/client-ids` at `7768404`, against
+the installed Dagda 0.8.2, passed 319 of 321 (`COMPLETED.md`, 2026-12-08).
+The heal test waits on Dagda 0.8.3; the other failure is fixed in
+`721ccc3`. 0.2.1 is tagged on `main` and
 its debs are staged (`COMPLETED.md`).
 
-- `develop` locally carries `3fde3c2` (merge 0.2.1 back) and `e0007dd`.
-  Neither is pushed yet: both go to origin and the forge once the Pi build
-  passes.
+- `develop` and both feature branches are pushed to origin and the forge.
 - In the worktree `../lir-wt-clientids`:
   - `feature/retained` (`11caa03`) has merged develop. Dagda is
     `find_package(dagda 0.8.2)`, `debian/control` takes
@@ -104,11 +105,9 @@ its debs are staged (`COMPLETED.md`).
    changelog reading, the bounded opens, the retained bounds and the
    `held()` fix are done.
    Left:
-   - the suite run now in progress;
    - the repin to Dagda 0.8.3, Dagda's patch for post-heal convergence (their case:
      `SimStore.ASplitHeldPastTheBackoffConvergesPromptlyOnceHealed`);
    - the review of Dannan 0.13.0's slow peers;
-   - pushing `develop` and the branches.
 
    Retained messages over 64 KiB were already stored as an object that
    the register names. Now a message whose bare PUBLISH still exceeds a
