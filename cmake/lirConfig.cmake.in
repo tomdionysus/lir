@@ -11,7 +11,7 @@
 # (docs/contract.md, sections 1 and 2). Dannan
 # by minor, at least the patch Lir was built against.
 include(CMakeFindDependencyMacro)
-find_dependency(dannan @LIR_DANNAN_TAG@ CONFIG)
+find_dependency(dannan @LIR_DANNAN_VERSION@ CONFIG)
 
 include("${CMAKE_CURRENT_LIST_DIR}/lirTargets.cmake")
 check_required_components(lir)

@@ -47,9 +47,10 @@ target_link_libraries(lir_client
 )
 set_target_properties(lir_client PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR} EXPORT_NAME client)
 
-# Installed only against an installed Dannan: a project that fetches Lir
-# brings its own Dannan target, which no export of Lir's can name.
-if(LIR_SYSTEM_DANNAN)
+# Installed whenever Dannan is an installed package: a project that builds
+# Dannan beside Lir has a Dannan target no export of Lir's can name.
+get_target_property(lir_dannan_imported dannan::dannan IMPORTED)
+if(lir_dannan_imported)
   include(CMakePackageConfigHelpers)
   install(TARGETS lir_mqtt lir_client EXPORT lirTargets LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
   install(DIRECTORY mqtt/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/lir/mqtt FILES_MATCHING PATTERN "*.h")
@@ -88,17 +89,15 @@ target_include_directories(lir
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
 )
 target_link_libraries(lir
-  PUBLIC lir_mqtt dagda::dagda dannan::dannan Boost::headers OpenSSL::SSL OpenSSL::Crypto Threads::Threads
+  PUBLIC lir_mqtt dagda::dagda dannan::dannan Boost::headers Threads::Threads
   PRIVATE lir_warnings
 )
 
 # The optional Lugh plugin, after lir::mqtt exists for Lugh's topic checks to
 # take. Static, as Lugh's client libraries are.
 if(LIR_LUGH)
-  set(LUGH_BUILD_NODE OFF CACHE BOOL "" FORCE)
-  set(LUGH_BUILD_TESTING OFF CACHE BOOL "" FORCE)
-  FetchContent_Declare(lugh GIT_REPOSITORY "${LIR_LUGH_REPOSITORY}" GIT_TAG "${LIR_LUGH_TAG}")
-  FetchContent_MakeAvailable(lugh)
+  # Linked, never fetched: Lugh's installed client package.
+  find_package(lugh CONFIG REQUIRED)
   add_library(lir_lugh STATIC
     auth/lugh.cpp
   )
@@ -119,7 +118,7 @@ endif()
 
 # The node's service and its example configuration, installed with the
 # installed Dannan, as the Debian build has it (debian/rules splits them).
-if(LIR_SYSTEM_DANNAN)
+if(lir_dannan_imported)
   set(LIR_NODE_BINARY "${CMAKE_INSTALL_FULL_BINDIR}/lir-node")
   set(LIR_CONFDIR "${CMAKE_INSTALL_FULL_SYSCONFDIR}/lir")
   configure_file(${PROJECT_SOURCE_DIR}/deploy/lir.service.in ${PROJECT_BINARY_DIR}/lir.service @ONLY)

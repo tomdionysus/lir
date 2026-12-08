@@ -5,8 +5,7 @@
 # Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 # Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
-# One CI step on Debian 13, as the nodes have it, in GitHub's runner, a local
-# container or a build node; .github/workflows/ci.yml runs each as its own job.
+# One CI step on Debian 13 arm64, as the build nodes have it.
 #
 #   tools/ci.sh check      the header block on every source, and clang-format
 #   tools/ci.sh release    g++ release build, warnings as errors, and the tests
@@ -19,17 +18,21 @@
 #                          LIR_FUZZ_SECONDS each (default 60); a finding lands in build-ci/fuzz/findings/
 #   tools/ci.sh tidy       clang-tidy's bugprone-use-after-move over Lir's every source, tests and fuzz
 #                          targets included; configures, builds nothing
-#   tools/ci.sh package    Dannan installed at its tag, then Lir against it, installed, and a
-#                          consumer (test/package) built from the prefix alone
-#   tools/ci.sh deb        Dannan's packages from its tag by its own tools/build-deb.sh, installed;
-#                          then Lir's, its tests inside the build, and lintian (as root: it installs)
+#   tools/ci.sh package    Lir installed to a prefix against the installed Dannan, and a consumer
+#                          (test/package) built from the prefix and the system alone
+#   tools/ci.sh deb        Lir's packages, its tests inside the build, and lintian (as root: it
+#                          installs the build dependencies)
 #
 # Builds go under build-ci/ (LIR_CI_OUT to move it), one job per CPU
-# (LIR_CI_JOBS to set it: 2 on the shared build nodes). Dannan is fetched at the
-# pinned tag from the sibling checkout when there is one, else from its public
-# repository (LIR_DANNAN_REPOSITORY to name another), and Dagda the same way
-# (LIR_DAGDA_REPOSITORY). Needs g++ cmake
-# ninja-build libboost-dev libssl-dev libyaml-cpp-dev libgtest-dev openssl
+# (LIR_CI_JOBS to set it: 2 or fewer on the shared build nodes). Dannan is
+# linked, never copied in: the installed libdannan-dev, of the minor
+# CMakeLists.txt names, and Dagda the same way for the broker (libdagda-dev,
+# or a prefix on CMAKE_PREFIX_PATH). The sanitizer and fuzz steps link a
+# Dannan instrumented the same way, and the sanitizer steps a Dagda, built
+# from their tags into an install prefix under build-ci/ (from the sibling
+# checkouts when there are, else LIR_DANNAN_REPOSITORY and
+# LIR_DAGDA_REPOSITORY), until the stack ships sanitized packages. Needs g++
+# cmake ninja-build libdannan-dev libdagda-dev libgtest-dev openssl
 # mosquitto-clients, and for its step clang, clang-format or lcov.
 
 set -eu
@@ -39,8 +42,8 @@ out=${LIR_CI_OUT:-$top/build-ci}
 jobs=${LIR_CI_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
 step=${1:-}
 # The pins, read where they are set.
-dannan_tag=$(sed -n 's/^set(LIR_DANNAN_TAG "\([0-9.]*\)")/\1/p' "$top/CMakeLists.txt")
-dagda_tag=$(sed -n 's/^set(LIR_DAGDA_TAG "\([0-9.]*\)")/\1/p' "$top/CMakeLists.txt")
+dannan_tag=$(sed -n 's/^set(LIR_DANNAN_VERSION "\([0-9.]*\)".*/\1/p' "$top/CMakeLists.txt")
+dagda_tag=$(sed -n 's/^set(LIR_DAGDA_VERSION "\([0-9.]*\)".*/\1/p' "$top/CMakeLists.txt")
 lir_version=$(sed -n 's/^project(lir VERSION \([0-9.]*\).*/\1/p' "$top/CMakeLists.txt")
 if [ -z "${LIR_DANNAN_REPOSITORY:-}" ]; then
   if [ -d "$top/../dannan/.git" ]; then
@@ -63,9 +66,33 @@ fi
 configure() {
   dir="$1"
   shift
-  cmake -S "$top" -B "$out/$dir" -G Ninja -DLIR_BUILD_TESTING=ON -DLIR_WARNINGS_AS_ERRORS=ON -DLIR_DANNAN_REPOSITORY="$LIR_DANNAN_REPOSITORY" \
-    -DLIR_DAGDA_REPOSITORY="$LIR_DAGDA_REPOSITORY" "$@"
+  cmake -S "$top" -B "$out/$dir" -G Ninja -DLIR_BUILD_TESTING=ON -DLIR_WARNINGS_AS_ERRORS=ON "$@"
   cmake --build "$out/$dir" -j "$jobs"
+}
+
+# Dannan at the pinned tag, built with its sanitizer switch ($2: address or
+# thread) and the caller's compiler, installed to $out/$1/prefix, which the
+# step puts on CMAKE_PREFIX_PATH; with $3 = dagda, Dagda at its pinned tag
+# the same way, on that Dannan, for the broker. Built once a build tree; one
+# directory a step, as g++ and clang++ bring different sanitizer runtimes.
+sanitized_dannan() {
+  prefix="$out/$1/prefix"
+  if [ ! -f "$prefix/.done" ]; then
+    rm -rf "${out:?}/$1"
+    git clone --quiet --depth 1 --branch "$dannan_tag" "$LIR_DANNAN_REPOSITORY" "$out/$1/src"
+    cmake -S "$out/$1/src" -B "$out/$1/build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDANNAN_BUILD_TOOLS=OFF \
+      -DDANNAN_SANITIZE="$2" -DCMAKE_INSTALL_PREFIX="$prefix"
+    cmake --build "$out/$1/build" -j "$jobs"
+    cmake --install "$out/$1/build"
+    if [ "${3:-}" = dagda ]; then
+      git clone --quiet --depth 1 --branch "$dagda_tag" "$LIR_DAGDA_REPOSITORY" "$out/$1/dagda-src"
+      cmake -S "$out/$1/dagda-src" -B "$out/$1/dagda" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDANNAN_SANITIZE="$2" \
+        -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$prefix"
+      cmake --build "$out/$1/dagda" -j "$jobs"
+      cmake --install "$out/$1/dagda"
+    fi
+    touch "$prefix/.done"
+  fi
 }
 
 # Fails unless the sanitizer build's libdannan calls the runtime: a gate that
@@ -102,19 +129,21 @@ case "$step" in
     "$out/clang/lir_tests"
     ;;
   asan)
-    # DANNAN_SANITIZE builds Dannan instrumented the same way; the check
-    # proves it before the suite runs.
+    # Dannan instrumented the same way; the check proves it before the
+    # suite runs.
     flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
-    configure asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_WARNINGS_AS_ERRORS=OFF -DDANNAN_SANITIZE=address -DCMAKE_CXX_FLAGS="$flags" \
+    sanitized_dannan dannan-asan address dagda
+    configure asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_WARNINGS_AS_ERRORS=OFF -DCMAKE_PREFIX_PATH="$out/dannan-asan/prefix" -DCMAKE_CXX_FLAGS="$flags" \
       -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
-    instrumented asan __asan_
+    instrumented dannan-asan __asan_
     ASAN_OPTIONS=detect_stack_use_after_return=1 UBSAN_OPTIONS=print_stacktrace=1 "$out/asan/lir_tests"
     ;;
   tsan)
     flags="-fsanitize=thread -fno-omit-frame-pointer"
-    configure tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_WARNINGS_AS_ERRORS=OFF -DDANNAN_SANITIZE=thread -DCMAKE_CXX_FLAGS="$flags" \
+    sanitized_dannan dannan-tsan thread dagda
+    configure tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_WARNINGS_AS_ERRORS=OFF -DCMAKE_PREFIX_PATH="$out/dannan-tsan/prefix" -DCMAKE_CXX_FLAGS="$flags" \
       -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
-    instrumented tsan __tsan_
+    instrumented dannan-tsan __tsan_
     suppressions=$(cat "$out/tsan/tsan-suppressions.path")
     TSAN_OPTIONS="halt_on_error=1 second_deadlock_stack=1 suppressions=$suppressions" "$out/tsan/lir_tests"
     ;;
@@ -131,7 +160,9 @@ case "$step" in
     ;;
   fuzz)
     # Only lir::mqtt: the parsers of what clients send.
-    CXX=clang++ configure fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_BUILD_TESTING=OFF -DLIR_BUILD_SERVER=OFF -DLIR_BUILD_FUZZING=ON
+    CXX=clang++ sanitized_dannan dannan-fuzz address
+    CXX=clang++ configure fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_BUILD_TESTING=OFF -DLIR_BUILD_SERVER=OFF -DLIR_BUILD_FUZZING=ON \
+      -DCMAKE_PREFIX_PATH="$out/dannan-fuzz/prefix"
     mkdir -p "$out/fuzz/findings"
     # The targets side by side, one process each: libFuzzer's -fork mode
     # leaks in its own driver, which would hide a leak in Lir's code.
@@ -165,26 +196,14 @@ case "$step" in
     tidy=$(command -v run-clang-tidy || command -v run-clang-tidy-19)
     binary=$(command -v clang-tidy || command -v clang-tidy-19)
     # shellcheck disable=SC2086
-    CXX=clang++ cmake -S "$top" -B "$out/tidy" -G Ninja -DLIR_BUILD_TESTING=ON -DLIR_BUILD_FUZZING=ON \
-      -DLIR_DANNAN_REPOSITORY="$LIR_DANNAN_REPOSITORY" -DLIR_DAGDA_REPOSITORY="$LIR_DAGDA_REPOSITORY" ${LIR_TIDY_CMAKE:-}
+    CXX=clang++ cmake -S "$top" -B "$out/tidy" -G Ninja -DLIR_BUILD_TESTING=ON -DLIR_BUILD_FUZZING=ON ${LIR_TIDY_CMAKE:-}
     "$tidy" -quiet -clang-tidy-binary "$binary" -p "$out/tidy" -j "$jobs" -checks='-*,bugprone-use-after-move' \
       -warnings-as-errors='*' "^$top/(lir|test)/"
     ;;
   package)
     rm -rf "$out/package"
     prefix="$out/package/prefix"
-    git clone --quiet --depth 1 --branch "$dannan_tag" "$LIR_DANNAN_REPOSITORY" "$out/package/dannan-src"
-    cmake -S "$out/package/dannan-src" -B "$out/package/dannan" -G Ninja -DCMAKE_BUILD_TYPE=Release -DDANNAN_BUILD_TOOLS=OFF \
-      -DCMAKE_INSTALL_PREFIX="$prefix"
-    cmake --build "$out/package/dannan" -j "$jobs"
-    cmake --install "$out/package/dannan"
-    git clone --quiet --depth 1 --branch "$dagda_tag" "$LIR_DAGDA_REPOSITORY" "$out/package/dagda-src"
-    cmake -S "$out/package/dagda-src" -B "$out/package/dagda" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$prefix" \
-      -DCMAKE_INSTALL_PREFIX="$prefix"
-    cmake --build "$out/package/dagda" -j "$jobs"
-    cmake --install "$out/package/dagda"
-    cmake -S "$top" -B "$out/package/lir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIR_WARNINGS_AS_ERRORS=ON -DLIR_SYSTEM_DANNAN=ON \
-      -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$prefix"
+    cmake -S "$top" -B "$out/package/lir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIR_WARNINGS_AS_ERRORS=ON -DCMAKE_INSTALL_PREFIX="$prefix"
     cmake --build "$out/package/lir" -j "$jobs"
     cmake --install "$out/package/lir"
     cmake -S "$top/test/package" -B "$out/package/consumer" -G Ninja -DCMAKE_PREFIX_PATH="$prefix" -DLIR_EXPECTED_VERSION="$lir_version"
@@ -192,10 +211,6 @@ case "$step" in
     LD_LIBRARY_PATH="$prefix/lib:$prefix/lib64:$prefix/lib/$(gcc -print-multiarch 2>/dev/null || true)" "$out/package/consumer/consumer"
     ;;
   deb)
-    # Dannan's packages by Dannan's own step, at the pinned tag.
-    rm -rf "$out/deb"
-    git clone --quiet --depth 1 --branch "$dannan_tag" "$LIR_DANNAN_REPOSITORY" "$out/deb/dannan"
-    DANNAN_REPOSITORY="$LIR_DANNAN_REPOSITORY" DEB_BUILD_OPTIONS="parallel=$jobs" "$out/deb/dannan/tools/ci.sh" install-debs "$dannan_tag"
     cd "$top"
     apt-get build-dep -y ./
     DEB_BUILD_OPTIONS="parallel=$jobs" tools/build-deb.sh

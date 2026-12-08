@@ -1,6 +1,6 @@
 # Packaging
 
-Lir is packaged for Debian trixie, on x86-64 and arm64, to the stack's
+Lir is packaged for Debian trixie, on arm64, to the stack's
 convention: Dannan's and Dagda's `debian/`, the coordinating session's
 record of 2026-11-20. The packages are:
 
@@ -27,9 +27,9 @@ record of 2026-11-20. The packages are:
 The packages are built with debhelper from `debian/`, driving the CMake
 build; the CMake install rules decide where every file goes, and
 `debian/rules` splits them between the packages. Dannan is always the
-installed package, never a copy: `-DLIR_SYSTEM_DANNAN=ON` finds it with
-`find_package(dannan <pin> CONFIG)` and defines Lir's install rules, which
-a project fetching Lir with its own Dannan never meets.
+installed package, never a copy: `find_package(dannan <pin> CONFIG)`
+finds it, and Lir's install rules are defined whenever Dannan is an
+installed package.
 
 A consumer's packaging:
 
@@ -55,14 +55,11 @@ tools/build-deb.sh
 The packages are written to `build-deb/`. The tests run inside the build,
 the real MQTT clients' among them; `DEB_BUILD_OPTIONS=nocheck` skips them.
 
-`tools/ci.sh deb` does all of it in a clean trixie (GitHub's container, or
-`docker run debian:trixie` on a build node): Dannan's packages from its pinned tag
-by Dannan's own `tools/ci.sh install-debs`, then Lir's, then lintian.
-CI runs it on x86-64 and arm64, fails on any lintian error or warning, and
-keeps the packages as the run's artifacts. A release's packages are built
-by running the workflow on its tag (`gh workflow run CI --ref develop -f
-ref=<tag>`) and go to the tomcully.com apt repository, which the maintainer
-publishes.
+`tools/ci.sh deb` does all of it on a build node, as root: the build
+dependencies by `apt-get build-dep`, Lir's packages, then lintian, failing
+on any lintian error or warning. A release's packages are built on a build
+node from its tag and staged for the tomcully.com apt repository, which the
+maintainer signs and publishes.
 `tools/ci.sh package` installs both into a prefix instead and builds the
 consumer in `test/package` from the prefix alone.
 
