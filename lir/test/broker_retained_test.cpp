@@ -423,6 +423,36 @@ TEST(Retained, APayloadPastARegistersBoundIsKeptAsAnObject) {
   EXPECT_EQ(cluster.retained[0]->failed(), 0u);
 }
 
+// A retained message whose PUBLISH is past a register's bound even without
+// its payload cannot be named by a register: it is refused, counted and
+// logged, before its payload is written as an object no commit would claim.
+TEST(Retained, APublishPastARegistersBoundWithoutItsPayloadIsRefused) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  auto& space = *cluster.retained[0];
+  auto publish = retained_of("wide", std::string(100 * 1024, 'x'));
+  publish.properties.user_properties = {{"k", std::string(dagda::heads::RegisterMap::value_max_bytes, 'v')}};
+  space.retain(publish, "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
+  EXPECT_EQ(space.failed(), 1u);
+  EXPECT_EQ(retained_at(cluster, 0, "#"), Seen{});
+}
+
+// A payload past what one Dagda object holds is refused, counted and
+// logged; the node goes on serving.
+TEST(Retained, APayloadPastAnObjectsBoundIsRefused) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  auto& space = *cluster.retained[0];
+  space.retain(retained_of("huge", std::string(16 * 1024 * 1024 + 1, 'x')), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
+  EXPECT_EQ(space.failed(), 1u);
+  space.retain(retained_of("t", "one"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 2; }));
+  EXPECT_EQ(space.committed(), 1u);
+  EXPECT_EQ(retained_at(cluster, 0, "#"), (Seen{{"t", "one"}}));
+}
+
 // Dannan's channel carries a topic of up to 4096 bytes, inside the store's
 // 8 KiB key bound, so the channel's is the bound a retained publish meets: a
 // topic at it is delivered and kept.

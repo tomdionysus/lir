@@ -86,6 +86,12 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
       if (value.size() <= dagda::heads::RegisterMap::value_max_bytes) {
         return commit(topic, {dagda::heads::RegisterOp::put(topic, std::move(value), {}, write.expires_ns)});
       }
+      // The register that would name the payload's object must fit before
+      // the object is written: an object no commit claims is never freed.
+      auto bare = write.publish;
+      bare.payload.clear();
+      if (encode_retained(bare, write.publisher).size() > dagda::heads::RegisterMap::value_max_bytes)
+        return finish(topic, false, "it is too large for a register even without its payload");
     } catch (const std::invalid_argument& error) {
       // Past the register's bounds: a topic longer than its key bound.
       return finish(topic, false, error.what());
@@ -93,17 +99,23 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     // Too large for a register: the payload is an object the register names,
     // claimed by the commit that writes it.
     auto self = shared_from_this();
-    store.objects().write(write.publish.payload, dagda::WriteOptions{}, limits.deadline, strand, [self, topic](dagda::WriteEvidence evidence) {
-      if (!evidence.met) return self->finish(topic, false, "its payload's object was not written");
-      auto& pending = self->queues.at(topic).front();
-      auto bare = pending.publish;
-      bare.payload.clear();
-      try {
-        self->commit(topic, {dagda::heads::RegisterOp::put(topic, encode_retained(bare, pending.publisher), {evidence.id}, pending.expires_ns)});
-      } catch (const std::invalid_argument& error) {
-        self->finish(topic, false, error.what());
-      }
-    });
+    try {
+      store.objects().write(write.publish.payload, dagda::WriteOptions{}, limits.deadline, strand, [self, topic](dagda::WriteEvidence evidence) {
+        if (!evidence.met) return self->finish(topic, false, "its payload's object was not written");
+        auto& pending = self->queues.at(topic).front();
+        auto bare = pending.publish;
+        bare.payload.clear();
+        try {
+          self->commit(topic, {dagda::heads::RegisterOp::put(topic, encode_retained(bare, pending.publisher), {evidence.id}, pending.expires_ns)});
+        } catch (const std::invalid_argument& error) {
+          self->finish(topic, false, error.what());
+        }
+      });
+    } catch (const std::exception& error) {
+      // Past what one object holds (an extent): refused before anything is
+      // written.
+      finish(topic, false, error.what());
+    }
   }
 
   void commit(const std::string& topic, std::vector<dagda::heads::RegisterOp> ops) {
