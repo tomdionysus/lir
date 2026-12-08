@@ -57,17 +57,15 @@ ClientIdSpace::Limits brief() {
 }
 
 // What node `node`'s view holds for `client_id`, live: none when absent or
-// expired.
+// expired. Read in the space the node's ClientIdSpace opened: Dagda refuses
+// a second open of a space a node has open.
 std::optional<dagda::heads::Register> held(Cluster& cluster, size_t node, const std::string& client_id) {
-  auto& registers = cluster.stores->api(node).registers();
-  std::optional<dagda::SpaceOpened> opened;
-  registers.open(std::string(client_id_space), dagda::Context::Registers::defaults(), 10s, cluster.world.io.get_executor(),
-                 [&](dagda::SpaceOpened space) { opened = std::move(space); });
-  EXPECT_TRUE(cluster.run([&] { return opened.has_value(); }));
-  if (!opened || !opened->opened) return std::nullopt;
+  auto& api = cluster.stores->api(node);
   std::optional<dagda::RegisterRead> read;
-  registers.get(opened->space, client_id, 10s, cluster.world.io.get_executor(), [&](dagda::RegisterRead got) { read = std::move(got); });
+  api.registers().get(api.heads().id_of(client_id_space), client_id, 10s, cluster.world.io.get_executor(),
+                      [&](dagda::RegisterRead got) { read = std::move(got); });
   EXPECT_TRUE(cluster.run([&] { return read.has_value(); }));
+  EXPECT_TRUE(read && read->finished) << (read ? read->why : std::string("no answer"));
   if (!read || !read->finished) return std::nullopt;
   return read->value;
 }
