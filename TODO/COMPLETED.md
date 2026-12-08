@@ -11,6 +11,45 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-08: Next 1, the branches on Dannan 0.14.1 and Dagda 0.8.2
+
+- `feature/retained` (`11caa03`) merged `develop` (0.2.1's build: no
+  FetchContent, no workflows). Dagda is `find_package(dagda 0.8.2)` under
+  `LIR_BUILD_SERVER`. `debian/control` takes
+  `libdagda-dev (>= 0.8.2, << 0.9~)`. The sanitizer steps of `tools/ci.sh`
+  build Dagda from its tag into the sanitized prefix.
+- `feature/client-ids` merged it (`0d81420`), then:
+  - `3991f06`: lir-node waits at most 30 s for each space to open (the
+    old `promise.get()` had no deadline).
+  - `9a15e35`: the four `ClientIds` failures fixed by cause. One logged
+    run showed every open in `held()` refused with "head space
+    lir/clients is open already": Dagda 0.8.x refuses a second open on a
+    node. `held()` now reads through `heads().id_of`.
+  - `7768404`: a retained message whose bare PUBLISH exceeds a register's
+    64 KiB is refused before its object is written (the object would have
+    been orphaned). A payload past one object's extent (16 MiB) is
+    refused, not thrown uncaught. Two new tests cover these.
+  - `d35c5f3`: `ClientIds.AfterAHealTheOlderConnectionEnds` requires the
+    takeover within 30 s of world time after the heal.
+  - `721ccc3`: the oversized retained test is built from two user
+    properties, since one of 64 KiB is past an MQTT string's bound.
+- Changelogs read against Lir: Dannan 0.13.0 to 0.14.1 and Dagda 0.5.1 to
+  0.8.2 break nothing at compile time, and Lir runs no collector of its
+  own. Open: when a commit fails after its object was written, the object
+  stays unclaimed, and only Dagda can free it.
+- The post-heal defect is Dagda's. A logged run showed node 0 taking node
+  1's later claim about 120 s after the heal; it was prompt on 0.5.1.
+  Dagda took it as its own defect: it should converge within
+  `convergence_max_delay` plus one pass, and the fix is due as 0.8.3. Its
+  case is `SimStore.ASplitHeldPastTheBackoffConvergesPromptlyOnceHealed`.
+- Gate: one build node, -j2, cold, against the installed `libdagda-dev`
+  0.8.2, on `7768404`. `tools/ci.sh release`: 319 of 321, 6 disabled.
+  - `Retained.APublishPastARegistersBoundWithoutItsPayloadIsRefused`
+    failed: its own PUBLISH could not be encoded. Fixed by `721ccc3`, then
+    `Retained.*` 22 of 22.
+  - `ClientIds.AfterAHealTheOlderConnectionEnds`, Dagda's defect, fails
+    until Dagda 0.8.3.
+
 ## 2026-12-07 (evening): release 0.2.1, on the installed Dannan 0.14.1
 
 - `release/0.2.1` (`566ac76`) from `main`, merged `--no-ff` as `e08008f`

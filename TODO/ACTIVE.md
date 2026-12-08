@@ -39,21 +39,38 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-08).** No job running, no cores held. Next 1 is in
-progress. 0.2.1 is tagged on `main` and its debs staged (`COMPLETED.md`).
+**State (2026-12-08, later).** Next 1 is in progress. Lir holds 2 cores on
+a Pi for the release build and suite of `feature/client-ids` at `7768404`,
+built against the installed Dagda 0.8.2 (the coordinator installed it on
+three Pis; the fourth keeps 0.7.1 for now). 0.2.1 is tagged on `main` and
+its debs are staged (`COMPLETED.md`).
 
-- `develop` locally carries `3fde3c2`, "Merge 0.2.1 back into develop"
-  (Dannan 0.14.1 by `find_package`, no FetchContent, no workflows). It is
-  not pushed: it goes to origin and the forge once a Pi build passes.
-- In the worktree `../lir-wt-clientids`, `feature/retained` is mid-merge of
-  that `develop`: the workflows are deleted, Dagda is
-  `find_package(dagda 0.8.2)` under `LIR_BUILD_SERVER`, `debian/control`
-  takes `libdagda-dev (>= 0.8.2, << 0.9~)`; `tools/ci.sh` takes develop's
-  and still needs Dagda built from its tag into each sanitized prefix.
-  Then `feature/client-ids` merges `feature/retained`.
-- Dagda 0.8.2's debs are staged (`../tomcully-apt/incoming/dagda/0.8.2/`);
-  the build unpacks them with `dpkg-deb -x` into a prefix in the Pi's build
-  tree and never installs them.
+- `develop` locally carries `3fde3c2` (merge 0.2.1 back) and `e0007dd`.
+  Neither is pushed yet: both go to origin and the forge once the Pi build
+  passes.
+- In the worktree `../lir-wt-clientids`:
+  - `feature/retained` (`11caa03`) has merged develop. Dagda is
+    `find_package(dagda 0.8.2)`, `debian/control` takes
+    `libdagda-dev (>= 0.8.2, << 0.9~)`, and the sanitizer steps of
+    `tools/ci.sh` build Dagda from its tag into the sanitized prefix.
+  - `feature/client-ids` has merged retained (`0d81420`), then three
+    commits:
+    - `3991f06` bounds lir-node's space opens (30 s).
+    - `9a15e35` fixes the four `ClientIds` failures.
+    - `7768404` refuses an oversized retained message before writing.
+- The four `ClientIds` failures are proven and fixed. Dagda 0.8.x refuses
+  a second open of a space a node has open; the test helper `held()`
+  reopened it, so every read through it found nothing. It now reads by
+  `heads().id_of`.
+- `ClientIds.AfterAHealTheOlderConnectionEnds` is at the margin on
+  Dagda 0.8.2. After the heal, node 0 takes node 1's later claim about
+  120 s of world time later (logged), and the test's wait is about 120 s.
+  Under 0.5.1 this was prompt. The likely cause is maintenance's doubled
+  `retry_backoff` after the long split, with no pass brought forward by
+  the heal. Dagda took it as its defect (2026-12-08) and is fixing it in a 0.8.x
+  patch. Its stated bound is `convergence_max_delay` plus one maintenance
+  pass, and the test now checks for that: 30 s of world time after the
+  heal. The test fails on 0.8.2 until Lir repins to that patch.
 
 - `develop` (code at `15e820c`, release 283 of 283, 6
   disabled; Dannan 0.12.4, Lugh 0.7.0, no Dagda). It is the broker, step 2
@@ -72,23 +89,6 @@ progress. 0.2.1 is tagged on `main` and its debs staged (`COMPLETED.md`).
   every will refused, and session expiry answered as 0. The last full
   matrix was on Dannan 0.12.0 (2026-11-24). Conformance: 128 of 5.0's 252
   statements are proven.
-- `feature/retained` (`c6f0e1d`, on `develop`) holds retained messages on
-  Dagda's register map. It is done on Dannan 0.13.0 and Dagda `ddd5d0e`
-  (on Dagda's untagged `feature/audit-bugs`; its code is 0.5.1's), release
-  306 of 306.
-- `feature/client-ids` (`4752c13`, on `feature/retained`) holds one
-  connection per client id, by
-  [`2026-12-02-client-ids.md`](2026-12-02-client-ids.md).
-  - Release run: 315 of 319, 6 disabled.
-  - Four `ClientIds` tests fail the same way: after a successful CONNECT,
-    the test helper `held()` finds no register on the same node. Those four,
-    and only those, read through `held()`
-    (`lir/test/broker_client_ids_test.cpp:61-73`). The tests that read
-    through the code's own path (`get_register`, the watch) pass, so the
-    claim lands. Lead, not proven: `held()` reopens the space each call and
-    turns any unfinished open or read into "absent". Nothing Dagda changed
-    up to 0.8.0 touches a read on the writing node.
-  - Details: `COMPLETED.md`, 2026-12-02 (evening).
 - `main` and tag `0.2.1` (`e08008f`): `lir::mqtt` and `lir::client` on
   the installed Dannan 0.14.1, on apt (arm64), as 0.2.0 is (arm64 and
   amd64). 0.1.0 is superseded and was never published.
@@ -100,34 +100,23 @@ progress. 0.2.1 is tagged on `main` and its debs staged (`COMPLETED.md`).
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. Move `feature/retained` and `feature/client-ids` to Dannan 0.14.1 and
-   Dagda 0.8.2 (the collector release the stack moves to together) by
-   `find_package` (package `libdagda0.8.2`; 0.8.1's tag does not compile
-   its own suite and was never packaged). 0.8.2's debs are staged. The build nodes keep Dagda 0.7.1
-   until the coordinator's one install on every node; Lir never installs
-   Dagda there. Until then, Lir builds against 0.8.2's debs unpacked with
-   `dpkg-deb -x` into a prefix in its build tree, on `CMAKE_PREFIX_PATH`.
-   Read each changelog
-   against Lir's code first, including the review of Dannan 0.13.0's slow
-   peers. Carry 0.2.1's build changes to `develop`: no FetchContent, no
-   workflows, sanitizer steps building Dannan and Dagda from their tags
-   into a prefix until sanitized packages ship. Fix `lir_node.cpp`'s
-   deadline-less `promise.get()` with it. From Manannan's audit
-   (2026-12-07), check while reading: Dagda's register `put` and `remove`
-   gained a defaulted `RegisterExpect`, and a register value is capped at
-   64 KiB. A retained message larger than that cannot be a register value
-   as it stands: find what Lir does today and take it to Dagda before
-   deciding anything (MQTT 5 lets the server state a Maximum Packet Size;
-   3.1.1 has no such field). Dagda's package version is
-   `SameMinorVersion`, so `debian/control` takes a range, not an exact
-   version.
-2. Work the four `ClientIds` failures, on the versions Next 1 keeps:
-   one run of `ClientIds.*` with `held()` logging `opened->why`,
-   `read->finished`, `read->why` and `read->at` on the failing path. A
-   non-empty `why` puts the fault in `held()`; a finished, empty read puts
-   it on the claim side (then read `get_register` at the same `at`). Fix
-   the side it names; nothing is masked.
-   Then the README, the man page and the example config for
+1. Finish the move to Dannan 0.14.1 and Dagda 0.8.2. The merges, the
+   changelog reading, the bounded opens, the retained bounds and the
+   `held()` fix are done.
+   Left:
+   - the suite run now in progress;
+   - the repin to Dagda 0.8.3, Dagda's patch for post-heal convergence (their case:
+     `SimStore.ASplitHeldPastTheBackoffConvergesPromptlyOnceHealed`);
+   - the review of Dannan 0.13.0's slow peers;
+   - pushing `develop` and the branches.
+
+   Retained messages over 64 KiB were already stored as an object that
+   the register names. Now a message whose bare PUBLISH still exceeds a
+   register's bound, or whose payload exceeds one object's extent, is
+   refused before anything is written. One hazard is open: an object whose
+   commit then fails stays unclaimed, and only Dagda can free it. Raise
+   this with Dagda if it matters.
+2. The `ClientIds` documentation: the README, the man page and the example config for
    `client_ids.refresh` and `.expiry`, and `docs/conformance.md` (5.0
    [MQTT-3.1.4-3], 3.1.1 [MQTT-3.1.4-2]). Squash-merge retained, then
    client ids.
@@ -317,6 +306,16 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-08) Lir's tests read a Dagda space through the id the node
+  already opened (`heads().id_of`) and never open it a second time.
+  Dagda 0.8.x refuses a second open, and the refusal read as "absent".
+- (2026-12-08) lir-node waits at most 30 s for each space to open, and a
+  start that passes that bound stops with the space named. The wait had
+  no deadline.
+- (2026-12-08) A retained message is refused before anything is written
+  when its register value, without the payload, exceeds 64 KiB, or when
+  its payload exceeds one object's extent. Otherwise the object would be
+  orphaned, or Dagda's throw would go uncaught.
 - (2026-12-07, the maintainer, through the coordinator) Every project
   gets up to date on Dannan and Dagda first, and development unrelated to
   that is paused. For Lir only Next 1 goes ahead (the Dagda 0.8.2 repin,
