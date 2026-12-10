@@ -67,7 +67,13 @@ TEST(SystemViews, ASubscriberOnAnyNodeGetsEveryNodesFigures) {
     EXPECT_EQ(text(figures, "from"), cluster.id(1));
     EXPECT_EQ(publish.topic, "$lir/nodes/" + text(figures, "node"));
     EXPECT_TRUE(figures.contains("connections"));
-    EXPECT_TRUE(figures.contains("limits"));
+    const auto* limits = figures.if_contains("limits");
+    ASSERT_TRUE(limits && limits->is_object());
+    EXPECT_TRUE(limits->as_object().contains("connections"));
+    EXPECT_TRUE(limits->as_object().contains("subscriptions"));
+    // Retained messages are kept, as the CONNACK says by leaving it out.
+    const auto* retain = limits->as_object().if_contains("retain_available");
+    EXPECT_TRUE(retain && retain->is_bool() && retain->as_bool());
     nodes.insert(text(figures, "node"));
   }
   EXPECT_EQ(nodes, (std::set<std::string>{cluster.id(0), cluster.id(1), cluster.id(2)}));
