@@ -37,6 +37,9 @@ CapabilityBoundingSet=
 AmbientCapabilities=
 
 LimitCORE=0
+# A connection is a descriptor: room for mqtt.connections (10000 unless set)
+# and the node's own. systemd's default is 1024.
+LimitNOFILE=65536
 TasksMax=256
 
 NoNewPrivileges=yes

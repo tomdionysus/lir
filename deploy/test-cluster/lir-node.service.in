@@ -19,6 +19,8 @@ WorkingDirectory=@DIR@
 Environment=LD_LIBRARY_PATH=@DIR@/lib
 ExecStart=@DIR@/bin/lir-node --config @DIR@/node.yaml
 Nice=10
+# A connection is a descriptor, and systemd's default is 1024.
+LimitNOFILE=65536
 Restart=on-failure
 RestartSec=5
 # A light service on machines shared with heavy builds: capped, and kept
