@@ -90,7 +90,8 @@ branches, each cut from the one before, all in the worktree
   333 passed, the heal test failed as expected, 6 disabled. With the
   WebSocket bound taken out, `EdgeWebSocket.ASlowReaderIsClosed` fails.
   Measured, one node, 5000 idle plain MQTT clients: 25.2 KiB each,
-  and 1.2 KiB for each subscription (10000, over 1000 clients). The
+  and 1.2 KiB for each subscription (10 clients with
+  1000 each). The
   defaults stay (Decisions). Left: write them and the figures in
   `docs/contract.md`, `config.yaml` and `lir-node.1`.
 - Found with it: connecting slows as clients are added, from about 60 a

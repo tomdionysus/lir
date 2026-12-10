@@ -22,7 +22,8 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   interleaved. With writes in order it passes, and fails when the WebSocket
   bound is taken out.
 - Memory, one node, 5000 idle plain MQTT clients: 2.8 MiB to 125.9 MiB, 25.2
-  KiB each (RssAnon, settled); then 10000 subscriptions, 1196 bytes each. The run also showed that a node loses client
+  KiB each (RssAnon, settled); then 10 of them with
+  1000 subscriptions each, 1196 bytes a subscription. The run also showed that a node loses client
   id changes under load (`ACTIVE.md`, "Resume here").
 - Branches: the forge had lacked one commit of the dependabot branch and the
   commits of closed pull requests 1 and 2, now kept there as `github-pull/1`
