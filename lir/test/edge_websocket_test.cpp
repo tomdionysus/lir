@@ -187,6 +187,21 @@ TEST(EdgeWebSocket, MQTT_6_0_0_4) {
   EXPECT_EQ(subscriber.expect<mqtt::Publish>().topic, "sensors/kitchen");
 }
 
+// A server's stop waits for its WebSocket clients' links as for the others.
+TEST(EdgeWebSocket, AStopIsDoneOnceNoLinkIsLeft) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  WsClient client(cluster, 0);
+  ASSERT_TRUE(client.handshaken());
+  client.send(mqtt::Connect{});
+  ASSERT_EQ(client.expect<mqtt::Connack>().reason, mqtt::reason::success);
+  ASSERT_EQ(cluster.authenticator.held(), 1u);
+  std::optional<size_t> held;
+  cluster.servers[0]->stop(cluster.world.io.get_executor(), [&] { held = cluster.authenticator.held(); });
+  ASSERT_TRUE(cluster.world.run_until([&] { return held.has_value(); }, max_steps));
+  EXPECT_EQ(*held, 0u);
+}
+
 // An old client offering only "mqttv3.1" is answered with it.
 TEST(EdgeWebSocket, AClientOfferingMqttv31IsAnsweredWithIt) {
   Cluster cluster(1);

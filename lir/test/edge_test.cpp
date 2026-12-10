@@ -39,12 +39,16 @@ class Recording final : public contract::Authenticator {
  public:
   contract::AuthDecision connect(const mqtt::Connect& connect, const contract::Peer& peer) override {
     peers.push_back(peer.address);
-    return _allow.connect(connect, peer);
+    auto decision = _allow.connect(connect, peer);
+    granted = decision.grant;
+    return decision;
   }
   contract::AuthDecision auth(const std::string& id, const std::string& method, const mqtt::Bytes& data, const contract::Peer& peer) override {
     return _allow.auth(id, method, data, peer);
   }
   std::vector<std::string> peers;
+  // The last grant, held by its link until that is destroyed.
+  std::weak_ptr<const contract::Grant> granted;
 
  private:
   contract::AllowAll _allow;
@@ -92,6 +96,29 @@ TEST(Edge, AStreamIsServedAsOneClient) {
   ASSERT_EQ(cluster.authenticator.peers.size(), 1u);
   EXPECT_EQ(cluster.authenticator.peers[0], "192.0.2.7:51000");
   EXPECT_EQ(cluster.listeners[0]->counters().accepted, 1u);
+}
+
+// What the links refer to may be destroyed once the edge is idle, so it is not
+// while one is left, and says so by itself when the last has gone. A node
+// stopped with thousands of clients crashed without the wait, in links that
+// closed late; the simulation's one thread never closes one late.
+TEST(Edge, IsIdleOnlyOnceTheLastLinkIsGone) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  auto& edge = *cluster.edges[0];
+  auto client = std::make_unique<Client>(cluster, 0);
+  ASSERT_EQ(client->connect().reason, reason::success);
+  std::optional<bool> link_left;
+  edge.when_idle(cluster.world.io.get_executor(), [&] { link_left = !cluster.authenticator.granted.expired(); });
+  EXPECT_FALSE(cluster.world.run_until([&] { return link_left.has_value(); }, 20'000));
+  client.reset();
+  ASSERT_TRUE(cluster.world.run_until([&] { return link_left.has_value(); }, max_steps));
+  EXPECT_FALSE(*link_left);
+  // With nothing served it says so at once, posted and never inline.
+  bool again = false;
+  edge.when_idle(cluster.world.io.get_executor(), [&] { again = true; });
+  EXPECT_FALSE(again);
+  EXPECT_TRUE(cluster.world.run_until([&] { return again; }, max_steps));
 }
 
 TEST(Edge, APublishOnOneNodeReachesASubscriberOnAnother) {

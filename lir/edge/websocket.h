@@ -27,8 +27,9 @@ inline constexpr std::string_view mqtt31_subprotocol = "mqttv3.1";
 
 // Takes the WebSocket handshake on `stream`, then makes its link with
 // `make` (given the connection to answer through) and serves it. On the
-// stream's strand, which becomes the link's.
+// stream's strand, which becomes the link's. `serving` is held until the
+// link and the connection are gone, and let go last.
 using MakeLink = std::function<std::shared_ptr<broker::Link>(std::shared_ptr<contract::Connection>)>;
-void serve_websocket(std::shared_ptr<dannan::listen::Stream> stream, MakeLink make);
+void serve_websocket(std::shared_ptr<void> serving, std::shared_ptr<dannan::listen::Stream> stream, MakeLink make);
 
 }  // namespace lir::edge

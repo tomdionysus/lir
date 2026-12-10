@@ -7,7 +7,9 @@
 
 #pragma once
 
+#include <algorithm>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "dannan/test/fixtures/sim/nodes.h"
@@ -19,6 +21,27 @@
 // A cluster of Dannan's simulated nodes, each running Lir's server as a
 // lir-node does, joined: started with its node, and stopped before it.
 namespace lir::test {
+
+// Accepts everyone, and knows how many connections still hold what it granted:
+// a link holds its grant until it is destroyed.
+class Counting final : public contract::Authenticator {
+ public:
+  contract::AuthDecision connect(const mqtt::Connect& connect, const contract::Peer& peer) override {
+    auto decision = _allow.connect(connect, peer);
+    _grants.push_back(decision.grant);
+    return decision;
+  }
+  contract::AuthDecision auth(const std::string& id, const std::string& method, const mqtt::Bytes& data, const contract::Peer& peer) override {
+    return _allow.auth(id, method, data, peer);
+  }
+  size_t held() const {
+    return static_cast<size_t>(std::count_if(_grants.begin(), _grants.end(), [](const auto& grant) { return !grant.expired(); }));
+  }
+
+ private:
+  contract::AllowAll _allow;
+  std::vector<std::weak_ptr<const contract::Grant>> _grants;
+};
 
 struct Servers {
   // `configure` adjusts each node's server before it starts.
@@ -55,7 +78,7 @@ struct Servers {
   dannan::test::sim::Time time;
   dannan::test::sim::SimNodes nodes;
   NothingRetained retained;
-  contract::AllowAll authenticator;
+  Counting authenticator;
   std::vector<std::unique_ptr<edge::Server>> servers;
   bool joined = false;
 };
