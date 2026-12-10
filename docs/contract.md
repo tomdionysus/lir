@@ -112,6 +112,24 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   another (`TODO/2026-11-22-system-topics.md`, built on `develop`). The
   views sent at SUBSCRIBE carry RETAIN 1 though Lir stores nothing for
   them.
+- **Delivery**, at QoS 0, which is all the broker serves yet: at most once,
+  and in order from any one node. No order holds between messages published
+  on different nodes. Nothing is replayed: a message is lost to a node that
+  has no open route or whose route is busy, and one over 64 KiB is sent to
+  another node only while nothing else waits on that route. What is on its
+  way when a node dies is lost, and during a split each side serves its own
+  clients. Once a SUBACK grants a filter, every node known as a member has
+  taken the interest, so a publish made after it on any of them is sent to
+  that subscriber's node.
+- **Limits.** Each is told to the client where MQTT has a way to tell it:
+  - a packet from a client, 1 MiB (`mqtt.maximum_packet_size`);
+  - topic aliases on a connection, 64 (`mqtt.topic_alias_maximum`);
+  - a topic name, 4096 bytes (Dannan's bound); past it the connection ends;
+  - bytes waiting for a slow reader, 4 MiB; past it the connection is closed;
+  - a SUBACK waits up to 5 s for the other nodes, then refuses the filter.
+
+  No limit is set on connections or subscriptions. The tests run clusters of
+  one to five simulated nodes.
 - **The operator's side** (the `lir-node` command line, `config.yaml`, the
   HTTP API, the rules engine, MQTT-SN's predefined topics as retained
   messages under `$lir/mqttsn/topics/`) is described in the old README at

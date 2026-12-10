@@ -56,6 +56,14 @@ project:
       - The nodes of a cluster trust one another and share the cluster's key or certificates.
     constraints:
       - The broker serves QoS 0 only, with no retained messages, wills or persistent sessions yet.
+      - >-
+        Between nodes a message is delivered at most once, in order from any
+        one node, and never replayed, so a node's death or a split loses what
+        was on its way. docs/contract.md, section 6, says exactly what holds.
+      - >-
+        A client's packet is at most 1 MiB by default and a topic 4096 bytes. A
+        client with 4 MiB waiting unread is disconnected. The tests run
+        clusters of one to five simulated nodes.
 
 stack:
   name: The Dannan stack
@@ -68,12 +76,16 @@ stack:
       repository: https://github.com/tomdionysus/dannan
     - name: Dagda
       description: The distributed store. It is to hold Lir's retained messages and sessions, and is not linked yet.
-      relationship: builds-on
+      relationship: sister
       repository: https://github.com/tomdionysus/dagda
     - name: Lugh
       description: The directory and sign-on service. To Lir it is an optional identity provider.
       relationship: interoperates-with
       repository: https://github.com/tomdionysus/lugh
+    - name: Louhi
+      description: Container compute for a cluster. Its event publisher is built on lir::client and waits for Lir's retained messages.
+      relationship: foundation-of
+      repository: https://github.com/tomdionysus/louhi
 
 integration:
   - kind: protocol
@@ -90,7 +102,7 @@ integration:
     name: C++ client
     description: Link lir::client to publish and subscribe from a C++ program, with reconnects and subscriptions kept for you.
     use_when: Your program is C++ and already uses Dannan, or wants Lir's nodes found in Dannan's roster.
-    interfaces: [lir::client]
+    interfaces: [lir::client, Roster endpoints]
     entry_point: lir/client/client.h
     documentation: README.md
     requirements:
@@ -120,6 +132,7 @@ integration:
     interfaces: [lir-node settings]
     entry_point: tools/lir_node.cpp
     documentation: [README.md, docs/man/lir-node.1, docs/packaging.md]
+    examples: config/config.yaml
   - kind: plugin
     name: Authentication plug-in
     description: Implement the C++ interface that decides who may connect, publish and subscribe, and build it into a node.
@@ -259,6 +272,17 @@ standards:
     relationship: uses
     description: Carries MQTT for clients that cannot open a plain connection, under the subprotocols mqtt and mqttv3.1.
 
+  - name: OAuth access tokens
+    title: JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens
+    publisher: IETF
+    identifier: RFC 9068
+    url: https://www.rfc-editor.org/rfc/rfc9068
+    relationship: uses
+    conformance: >-
+      Only tokens Lugh issues, signed with ES256 or EdDSA, and only in a node
+      built with the Lugh plug-in. A DPoP-bound token is refused.
+    description: A client presents one as its MQTT password. Its scopes are topic filters, defined in docs/contract.md.
+
 distribution:
   packages:
     - name: liblir-dev
@@ -279,7 +303,7 @@ dependencies:
     url: https://github.com/tomdionysus/dannan
     description: >-
       Cluster membership, delivery between nodes, listeners, TLS and logging.
-      It brings Boost and OpenSSL with it.
+      It brings Boost, OpenSSL and the YAML parser with it.
   - name: Lugh
     kind: project
     relationship: optional
@@ -306,7 +330,7 @@ components:
   - name: Client
     description: The MQTT client library.
     path: lir/client/
-    interfaces: [lir::client]
+    interfaces: [lir::client, Roster endpoints]
   - name: Broker
     description: One client's protocol, and delivery of what it publishes to every node.
     path: lir/broker/
@@ -337,7 +361,10 @@ documentation:
     path: docs/contract.md
     kind: specification
     authority: normative
-    description: It also names interfaces that are promised and not built yet, the HTTP endpoints and MQTT-SN among them.
+    description: >-
+      Section 6 holds what an MQTT client may rely on: delivery, limits, sign-in
+      and system topics. It also names interfaces that are promised and not built yet, the HTTP
+      endpoints and MQTT-SN among them.
   - title: The laws and disciplines the code is held to
     path: docs/principles-and-laws.md
     kind: design
@@ -346,6 +373,15 @@ documentation:
     path: TODO/2026-11-20-rewrite-design.md
     kind: design
     authority: normative
+  - title: The node's manual page
+    path: docs/man/lir-node.1
+    kind: reference
+    authority: reference
+    description: Every setting, flag and environment variable of lir-node.
+  - title: The plan, and what each part waits for
+    path: TODO/ACTIVE.md
+    kind: roadmap
+    authority: informative
   - title: Packaging and versions
     path: docs/packaging.md
     kind: guide
@@ -365,6 +401,7 @@ verification:
   - title: Unit, cluster and interoperability tests
     path: lir/test/
     kind: tests
+    description: Clusters run in one process on a simulated network and clock. Mosquitto's clients are run against Lir's own code.
   - title: Fuzz targets for packets, properties and topics
     path: lir/fuzz/
     kind: tests

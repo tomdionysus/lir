@@ -11,6 +11,18 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (evening): LLMS.yaml in detail; delivery and limits written down
+
+- `docs/contract.md`, section 6, now says what a client may rely on between
+  nodes at QoS 0, and the broker's limits. No document did. Taken from the
+  code on `develop` and Dannan 0.14.1's delivery guide and source.
+- `LLMS.yaml` points to it, and gains Louhi, the access token's standard
+  (RFC 9068), the manual page and the plan. Dagda is a sister until Lir
+  links it. Post-quantum TLS is left out: nothing in Lir or in Dannan
+  0.14.1's documents shows it yet.
+- Checked: valid against the released version 1 schema; every path and both
+  new URLs resolve. Documents only; no code changed and no suite was run.
+
 ## 2026-12-10 (later): LLMS.yaml
 
 - `LLMS.yaml` in the root, linked from the README, by the maintainer's

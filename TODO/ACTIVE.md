@@ -40,9 +40,9 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **State (2026-12-10).** The maintainer ended the pause. The SUBACK's
-per-peer bound is written and proven. In progress: `LLMS.yaml` in detail,
-and the simulated-clock check, running on a build node. The next step after
-them waits for Dagda 0.8.3. The branches, each cut from the one before, all in
+per-peer bound is written and proven. In progress: the
+simulated-clock check, running on a build node. The next step after it waits
+for Dagda 0.8.3. The branches, each cut from the one before, all in
 the worktree `../lir-wt-clientids`:
 
 - `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
@@ -68,17 +68,14 @@ the worktree `../lir-wt-clientids`:
 - Dagda 0.8.3 is tagged and its debs are building; the coordinator says
   when they are staged. Nobody installs it on a build node before then: Lir
   unpacks it under its own work directory (the coordinator, 2026-12-10).
-- `LLMS.yaml` is on `develop` (`f9cef9d`), and is being extended. The
-  maintainer, 2026-12-10: "I expect the LLMS.yaml for actual libraries and
-  core projects to be detailed." The measure is "How detailed" in
-  `../lir-develop-cluster/build/llms-yaml-order.md`. Still to add: the real
-  limits; what delivery between nodes guarantees at QoS 0; the sister
-  projects; JSON, YAML, Lugh's token format and post-quantum TLS among the
-  standards; the Roster endpoints in the C++ client's route; the documents
-  and checks not yet listed. It is done before the 0.3.0 tag and holds
-  nothing else. Two later edits are known: the merge of retained messages
-  adds Dagda to its dependencies and changes its conformance notes; 0.3.0
-  adds the `lir` package and drops "no release holds the broker".
+- `LLMS.yaml` is on `develop`, in the detail the maintainer asked for and
+  for 0.3.0, the next tag. It refers and does not contain (his ruling,
+  2026-12-10: "the file should REFER to other things"); a maximum size is to
+  come, and no release waits for it. Three later edits are known: the merge
+  of retained messages adds Dagda to its dependencies and changes its
+  conformance notes; the move to Dannan 0.15.0 adds post-quantum TLS, once a
+  test proves a client listener negotiates it; 0.3.0 adds the `lir` package
+  and drops "no release holds the broker".
 - Running, detached, on a build node (2 cores claimed to 19:15Z):
   `lir-work/simclock/run.sh`, which builds Dannan 0.14.1 with its
   simulated-clock fix (`b6377f0`), Dagda 0.8.3 from its tag on that, and
