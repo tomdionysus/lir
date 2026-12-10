@@ -160,10 +160,11 @@ the worktree `../lir-wt-clientids`:
 2. Wills: the design is `TODO/2026-12-10-wills.md`, not built. It
    recommends one lease per node with the wills in a register space, in
    place of a lease per will. The maintainer sent three of its questions
-   to Dagda (2026-12-10): which base rule allows a hard limit of 65,536
-   leases whose records are never dropped, for all the projects, and Lir
-   waits for that answer; what a node does at a heal when its wills were
-   published; and whether a will no other node holds is accepted.
+   to Dagda (2026-12-10). Answered: no base rule allows the limit on leases;
+   it is Dagda's fault and Dagda fixes it. Still owed by Dagda: what a node
+   does at a heal when its wills were published, whether a will no other
+   node holds is accepted, and whether both sides of a split may take a
+   lease, as they can today. Then the questions go back to the maintainer.
    It waits on Dagda for a register put that answers that another node
    holds it, without a majority.
 3. Bound what one client, or many, can take from a node; for 0.3.0 (the
