@@ -66,33 +66,30 @@ to both servers; each is cut from the one before:
   and merged into the four branches. Its proof on client-bounds, `ddbbcbf`:
   - Shown: a node stopped with 3000, 3000 and 5000 idle clients exits 0, in
     0.8 s at most; it crashed with 3000 and with 5000 before.
-  - Shown on the 10th, twice of twice: with 5000 clients and 10000
-    subscriptions the stop takes 66.5 s and still crashes (exit -11). Two
-    faults:
-    - Slow: closing a link unsubscribes each filter (`Link::close`), and
-      Dannan's `Fanout::unsubscribe` copies and sorts every prefix left to
-      advertise them again, so N filters cost N squared. It is the same when
-      one client with many filters leaves a running node. From the source;
-      the stacks are to confirm it. Dannan's to fix: tell its session once
-      they do (one call for many, or interest kept up to date). Lir works
-      round nothing.
-    - Unsafe: the drain ends at `node.drain_ms` (30 s by default), and
-      `tools/lir_node.cpp` then destroys the server with links left. A
-      second signal skips the drain and should do the same (`twice.log` is
-      to show it).
-  - Fix for the second, on `develop` first, then merged down: the stop step
-    waits for the server's own stop, for a bounded time, before it destroys
-    it; begun there if no drain began it. The edge keeps one waiter
-    (`Edge::when_idle`), so the step shares the drain's answer. Open: what it
-    does past that bound, since a server with links left cannot be destroyed
-    safely.
-  - Running on a build node under the claim `bounds` (1 core, until 00:00Z on
-    the 11th; extend it if needed, release it at the end), in
-    `/root/lir-work/bounds`, one after the other: the suite (`down.log`, ends
-    "ALL DONE"; only `ClientIds.AfterAHealTheOlderConnectionEnds` should
-    fail); six stops with a second signal (`twice.log`, "TWICE DONE"); stops
-    with 10, 1000 and 5000 clients and 10000 subscriptions, stacks in
-    `memory-subs-*/stacks-*` (`subs.log`, "SUBS DONE").
+  - The suite there: 338 run, 337 passed, 6 disabled; only
+    `ClientIds.AfterAHealTheOlderConnectionEnds` failed, as expected.
+  - Shown: it still crashes when the drain is cut short. With 10000
+    subscriptions, on 10, 1000 or 5000 clients, the drain runs out at 30 s
+    and the node crashes (4 of 4); a second signal during the drain crashes
+    it too (5 of 5).
+  - The fix is `feature/stop-waits-always` (`b20d371`, pushed): the stop step
+    asks the server to stop again and waits up to 30 s more, and
+    `Server::stop` tells each caller only once no link is left. Past that
+    the node logs an error and ends with exit 1, destroying nothing. Running
+    on a build node under the claim `bounds` (1 core, until 00:57Z on the
+    11th; release it at the end), `/root/lir-work/bounds/always.log`, ends
+    "ALWAYS DONE": the tests without the fix, which must fail; with it; the
+    stops; a node whose port is taken; the suite. When it passes: merge into
+    `develop`, then down into the four branches.
+  - Why the drain runs out is Dannan's: each `Fanout::unsubscribe` sorts and
+    advertises every prefix left, so N filters cost N squared, and all the
+    io threads wait in it (stacks, 2026-12-10). Dannan's session was told on
+    the 10th. Until it changes, a node with that many subscriptions may end
+    by the 30 s bound. Lir works round nothing.
+  - Open, apart from the crash: on a loaded build node, three measuring runs
+    ended early because a CONNECT was refused with 0x88 (after 746, 2790 and
+    3240 clients): Dagda's commit of the client id passed its deadline. Look
+    at it again on Dagda 0.8.4 before telling its session.
   - The release 0.2.1 holds no broker, so it is not affected.
 - Key custody, which a node with a store needs before its first start, is now
   loaded by the service from a sealed systemd credential, and `lir-node(1)`
