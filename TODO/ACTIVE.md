@@ -39,17 +39,20 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the heal test, 10 times on Dagda `1d9ab558`, which Dagda 0.8.4's
-tag waits for, on a build node under the claim `bounds`
-(`/root/lir-work/simclock/heal084.log`, ends "FINISHED"); stop at a failure
-and send its log to Dagda and the coordinator (below). 0.3.0 is held for wills (Decisions).
+**State (2026-12-10).** In progress: the heal test, 10 times on
+Dagda `1d9ab558` with `feature/client-bounds` at `ddbbcbf`; Dagda 0.8.4's tag
+waits for it. It runs on a build node under the claim `bounds`
+(`/root/lir-work/simclock/heal084.log`, ends "FINISHED"); at a failure, send
+its log to Dagda and the coordinator and do not run it again. 0.3.0 is held for wills (Decisions).
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
-- `feature/retained` (`6d0dccb`) and `feature/client-ids` (`4dabc7e`), on the
+- `feature/retained` (`9479a6b`) and `feature/client-ids` (`0506784`), on the
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`ddbbcbf`) and `feature/suback-bound` (`314d84e`) are both cut from
-  client-ids. All four have merged `develop`'s fix. The first three take turns
+  (`8ec3989`) and `feature/suback-bound` (`dc58976`) are both cut from
+  client-ids. All four have merged `develop`'s whole
+  fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`; none is
+  built or tested since. The first three take turns
   in the worktree `../lir-wt-bounds`; suback-bound is in
   `../lir-wt-clientids`.
 - `feature/suback-bound` (last tested at `f6b7dea`, not built since its
@@ -65,9 +68,8 @@ to both servers; each is cut from the one before:
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
 - **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10).
-  To do: merge it down into `feature/retained`, `feature/client-ids`,
-  `feature/client-bounds` and `feature/suback-bound`, then build and test
-  `feature/client-bounds`.
+  To do: build and test `feature/client-bounds` with it, stops under load
+  included.
   - Why the drain runs out is Dannan's: each `Fanout::unsubscribe` sorts and
     advertises every prefix left, so N filters cost N squared, and all the
     io threads wait in it (stacks, 2026-12-10). Dannan confirms the cause
