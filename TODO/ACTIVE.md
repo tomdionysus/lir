@@ -66,6 +66,13 @@ the worktree `../lir-wt-clientids`:
   Nothing needs reopening or renaming. Lir does not update it itself.
 - Dagda 0.8.3 is tagged and its debs are building; the coordinator says
   when they are staged.
+- `LLMS.yaml` is written and on `develop`, for 0.3.0, the next tag. Two edits
+  are already known: the merge of retained messages adds Dagda to its
+  dependencies and changes its conformance notes; 0.3.0 adds the `lir`
+  package and drops "no release holds the broker".
+- While Lir waits, when a build node has two cores: run the two simulated
+  slow-peer tests of `feature/suback-bound` against Dannan `b6377f0`, built
+  under Lir's own work directory there.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -238,6 +245,17 @@ the worktree `../lir-wt-clientids`:
   - The arm64 packages are built on a build node from the tag
     (`tools/ci.sh deb`) and staged in `../tomcully-apt/incoming/lir/<tag>/`.
     Tell the coordinator, the projects that link Lir, and him.
+- `LLMS.yaml` (standing order, the maintainer, 2026-12-10: "direct every
+  project to create a LLMS.yaml and commit it on the next release"):
+  - It maps the project for outside readers, to the specification in
+    `../LLMS.yaml/docs/specification.md`. It changes in the same commit as
+    anything it describes, and is checked with check-jsonschema against the
+    released schema, in a throwaway environment under `build/`, first.
+  - It holds no commands, instructions, secrets or private addresses. It is
+    not installed, and is not a test or a gate step.
+  - A schema improvement found on the way goes to the LLMS.yaml session: what
+    it is, a real example from Lir, and who would use it. Until the
+    maintainer has reviewed it, a field of Lir's own begins with `x-`.
 - Report findings before fixing. Fix root causes.
 - Token economy: code is read through basemind (outline, expand, symbols,
   grep with `include_context` false), not whole files.
@@ -246,10 +264,12 @@ the worktree `../lir-wt-clientids`:
 
 What Lir needs from others:
 
-- **Dannan 0.15.0:** simulated clocks that fire a `contract::TimeWait` in
-  world time. In 0.14.1 a simulated node's `PeerBound` is timed on real
-  time. Dannan agrees and fixes it in 0.15.0 (2026-12-10), and says when it
-  lands on its `feature/crypto-ports`.
+- **Dannan 0.15.0:** the tag. Its simulated clocks now fire a
+  `contract::TimeWait` in world time (`b6377f0` on `feature/crypto-ports`,
+  pushed 2026-12-10, its suite 1599 of 1599). Lir has not run its two
+  simulated slow-peer tests against it. If one still fails there, the
+  failure goes to Dannan. `sim::Time` and `NodeClock` now take a `World&`
+  that is not const.
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
   Lir adopts it as in "Next" 4.
 - **Dannan 0.15.0:** atomic commit across names (`transact`, its item

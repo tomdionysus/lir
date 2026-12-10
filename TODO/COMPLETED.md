@@ -11,6 +11,15 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (later): LLMS.yaml
+
+- `LLMS.yaml` in the root, linked from the README, by the maintainer's
+  standing order. It describes `develop` as it is: the broker unreleased and
+  at QoS 0, the two libraries released. Documents and tests only; no code
+  changed and no suite was run.
+- Checked: valid against the released version 1 schema; all 25 paths exist,
+  every interface and standard named has its entry, and all 14 URLs answer.
+
 ## 2026-12-10 (later): the SUBACK's per-peer bound, proven in real time
 
 - `feature/suback-bound`, cut from `feature/client-ids`, where the bound is
