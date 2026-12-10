@@ -123,6 +123,12 @@ The tests need the mosquitto command-line clients and the `openssl`
 command. `tools/ci.sh <step>` runs each CI step, sanitizers and fuzzing
 included.
 
+## Project map
+
+[`LLMS.yaml`](LLMS.yaml) describes this project for people and for AI agents:
+what it is, how to integrate with it, the standards it follows and where the
+documentation is.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); everyone taking part follows the
