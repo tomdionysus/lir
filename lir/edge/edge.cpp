@@ -113,7 +113,7 @@ void Edge::when_idle(boost::asio::any_io_executor executor, std::function<void()
   {
     std::lock_guard lock(_serving->mutex);
     if (_serving->streams > 0) {
-      _serving->idle = std::move(post);
+      _serving->idle.push_back(std::move(post));
       return;
     }
   }
@@ -129,12 +129,12 @@ std::shared_ptr<void> Edge::serving() {
 }
 
 void Edge::Serving::left() {
-  std::function<void()> tell;
+  std::vector<std::function<void()>> tell;
   {
     std::lock_guard lock(mutex);
     if (--streams == 0) tell = std::exchange(idle, {});
   }
-  if (tell) tell();
+  for (const auto& post : tell) post();
 }
 
 }  // namespace lir::edge

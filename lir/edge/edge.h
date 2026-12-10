@@ -15,6 +15,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "dannan/context.h"
 #include "dannan/listen/listener.h"
@@ -86,7 +87,7 @@ class Edge {
   // `done` posted to `executor` once nothing is served: the last link is
   // closed and gone, so what they all refer to may go too. A listener says
   // only that its streams have closed, which a link learns from a completion
-  // that may still be queued. Once; from any thread.
+  // that may still be queued. Each caller is told; from any thread.
   void when_idle(boost::asio::any_io_executor executor, std::function<void()> done);
 
  private:
@@ -95,7 +96,7 @@ class Edge {
     void left();
     std::mutex mutex;
     size_t streams = 0;
-    std::function<void()> idle;
+    std::vector<std::function<void()>> idle;
   };
 
   broker::Delivery& _delivery;

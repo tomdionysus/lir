@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <boost/asio/ip/address.hpp>
-#include <boost/asio/post.hpp>
 #include <stdexcept>
 #include <utility>
 
@@ -141,8 +140,7 @@ void Server::tick() {
 void Server::stop(boost::asio::any_io_executor executor, std::function<void()> done) {
   if (_stopped || !_started) {
     _stopped = true;
-    boost::asio::post(executor, std::move(done));
-    return;
+    return _edge.when_idle(std::move(executor), std::move(done));
   }
   _stopped = true;
   {
