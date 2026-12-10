@@ -40,12 +40,12 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **State (2026-12-10).** In progress: a lost takeover on
-`feature/client-ids` (the next bullet), then `feature/client-bounds`,
-built and tested on a build node, then memory per connection and
-subscription measured to settle its defaults. 0.3.0 is held for wills
+`feature/client-ids`, its test and fix written and not yet built (below),
+then the client limits' defaults and docs. 0.3.0 is held for wills
 (Decisions). The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
-`../lir-wt-clientids` except the last:
+`../lir-wt-clientids` except `feature/client-ids` and
+`feature/client-bounds`, which take turns in `../lir-wt-bounds`:
 
 - `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
   has merged retained. Both build on the installed Dannan 0.14.1 and
@@ -70,29 +70,29 @@ branches, each cut from the one before, all in the worktree
   busy enough to read it later finds them gone, and
   `ClientIdSpace::Inner::read_changes` logs a warning and drops the change.
   A takeover in it is missed until the refresh, an hour
-  [MQTT-3.1.4-3]. The fix, in `lir/broker/client_ids.cpp`, not yet written:
-  - `moved()` merges a notice into the one already waiting (extends its
-    `after`), so at most two are kept;
-  - a change that cannot be read is followed by a read of every live
-    connection's register at the current view, one after another, through
-    `apply()`; what was waiting is dropped first, being older than those
-    reads. A read that does not finish is tried again after a wait on the
-    node's time, never dropped.
-  The test is written, not yet built, uncommitted in `../lir-wt-bounds`
-  (switched to `feature/client-ids` for this):
-  `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, with a
-  `slow_node` for `test::StoreCluster` whose client ids' executor is held.
-  Build it without the fix and see it fail; write the fix; run `ClientIds.*`
-  and the suite; commit on `feature/client-ids`; merge that into
-  `feature/client-bounds` and `feature/suback-bound`.
+  [MQTT-3.1.4-3]. On `feature/client-ids`, committed and not pushed until
+  it passes:
+  - `4b6bd70`, the test,
+    `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, with a
+    `slow_node` for `test::StoreCluster` whose client ids' executor is held.
+  - `e921cfe`, the fix: waiting notices are merged into one, and a change
+    that cannot be read is followed by a read of every live connection's
+    register at the current view; one not read is read again after
+    `Limits::retry` (1 s).
+
+  `lir-work/bounds/takeover.sh` on the node that built it (`build/ci/` here)
+  builds the test without the fix, where it must fail, then the fix,
+  `ClientIds.*` and the suite. Its logs are `takeover*.log` beside it, and
+  its claim is `bounds`, 1 core. Expect only the heal test to fail. Then
+  push, and merge into `feature/client-bounds` and `feature/suback-bound`.
 - `feature/client-bounds` (its tip adds a comment to the tested `682907a`;
   cut from client-ids): the client limits ("Next" item 3), tested. The suite:
   333 passed, the heal test failed as expected, 6 disabled. With the
   WebSocket bound taken out, `EdgeWebSocket.ASlowReaderIsClosed` fails.
-  Measured, one node, 5000 idle plain MQTT clients: 25.2 KiB each. Memory per
-  subscription comes last in `lir-work/bounds/memory.log` on the node
-  that built it (1 core claimed as `bounds`; release it after). Then settle
-  the three defaults and write them in the docs.
+  Measured, one node, 5000 idle plain MQTT clients: 25.2 KiB each,
+  and 1.2 KiB for each subscription (10000, over 1000 clients). The
+  defaults stay (Decisions). Left: write them and the figures in
+  `docs/contract.md`, `config.yaml` and `lir-node.1`.
 - Found with it: connecting slows as clients are added, from about 60 a
   second to 25 at 4000, on one core at nice 19. Not looked into; measure it
   again once the lost changes are fixed.
@@ -230,9 +230,7 @@ branches, each cut from the one before, all in the worktree
    - The design (2026-12-10), on `feature/client-bounds`, cut from
      `feature/client-ids`, in the worktree `../lir-wt-bounds`. Written
      (`28dd2f3` the tests, `ed1d9d6` the code, then the units' descriptor
-     limit and `retain_available`). The defaults (10000 connections, 1000
-     subscriptions, 10 s) are provisional until memory per connection and
-     per subscription is measured. Beyond the design below, the WebSocket
+     limit and `retain_available`). Beyond the design below, the WebSocket
      session also bounds its own closing (a stalled client held it open) and
      tells the link when a write fails:
      - `broker::Seats`, a counter with its limit, owned by `edge::Edge` and
@@ -503,6 +501,10 @@ Not reopened without asking the maintainer.
   sanitizers, fuzzing and the matrix stay on the build nodes. It replaces
   "no hosted CI" of 2026-12-07; arm64 only and linked packages stand.
   Reason: failing runs were mailing him, and he wants working ones.
+- (2026-12-10) The client limits' defaults stay 10000 connections, 1000
+  subscriptions and 10 s to the CONNECT. Reason, measured on one node: 10000
+  idle clients take about 250 MiB, and one client at its limit 1.2 MiB. Not
+  bounded by them: every client at its limit at once (about 11 GiB).
 - (2026-12-10, the maintainer, relayed by Dannan) The stack built on Dannan
   and Dagda is called the Tir stack. Only the name changes.
 - (2026-12-10, the maintainer, relayed by the coordinator) "Continue with
