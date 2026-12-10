@@ -30,6 +30,14 @@ Nothing here has been compiled or run; the gate counts stay those of
 - The heal test on unmodified Dannan 0.14.1 and Dagda 0.8.3 fails 2 of 2, not
   converged 30 s of world time after the heal. Dannan's clock change is
   therefore not its cause.
+- With six minutes allowed, the same build converges 115.2 s, 115.1 s and
+  116.3 s after the heal (121 to 122 s after the split; the third under a
+  debugger). In the traced run no node entered Dagda's
+  `Exchange::wait_call` for 118 s across the heal. A limit of two minutes
+  fits; which one is not shown.
+- The suite on unmodified Dannan 0.14.1 and Dagda 0.8.3 (`f6b7dea`): 325
+  run, 322 passed, 3 failed (the simulated slow-peer pair and the heal
+  test), 6 disabled, no segfault, one run. With `b6377f0` it crashed.
 
 ## 2026-12-10 (night): the heal test on Dagda 0.8.3, and a race in the simulated clock
 

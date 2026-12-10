@@ -78,22 +78,17 @@ the worktree `../lir-wt-clientids`:
   test proves a client listener negotiates it (Lugh finds that 0.14.1 sets no
   groups, so OpenSSL's defaults apply; not checked in Lir); 0.3.0 adds the `lir` package
   and drops "no release holds the broker".
-- The simulated-clock check (`run2.log`; `f6b7dea`, Dannan 0.14.1 with
-  `b6377f0`, Dagda 0.8.3 built on it): the four slow-peer tests pass, the
-  heal test fails 3 of 3, and the suite segfaults. Details in
-  `COMPLETED.md`. Dannan and Dagda have both findings.
-- Running, detached, on a build node (2 cores claimed to 20:24Z), in
-  `lir-work/simclock/`: `run3.log`, the same on unmodified Dannan 0.14.1
-  (the heal test, done: failed 2 of 2, so Dannan's clock change is not its
-  cause; then the suite, still going at 19:13Z); then `run4.log`, the heal test with six
-  minutes of world time allowed: twice undisturbed for the time of
-  convergence, once traced (`trace.log`: each call Dagda's history exchange
-  waits on). Each ends with a line starting `FINISHED`. Convergence just
-  after 5 minutes fits Dagda's lost call; any other time, or never, reopens
-  the cause. Both results go to Dagda and the coordinator, then the claim
-  is released. The heal question closes on 10 of 10 with Dagda's corrected
-  fixture (the coordinator, 2026-12-10). A failure of `run3` does not clear the clock race: Dagda
-  suspects the simulated transport loses a call, in plain 0.14.1 too.
+- The heal test. On Dagda 0.8.3's fixture it converges about 115 s after
+  the heal, 3 of 3, with Dannan 0.14.1 unmodified (`COMPLETED.md`). That is
+  not the five minutes a lost history call would give, so by the
+  coordinator's reading rule the cause is open again; Dagda has the times
+  and the trace. Running, detached, on a build node (2 cores claimed to
+  20:24Z), `lir-work/simclock/run5.log`: the test 10 times on Dagda's fixed
+  fixture (`dd8c200`, 0.8.3 plus that commit). It ends with a line starting
+  `FINISHED`. Each result goes to Dagda and the coordinator, then the claim
+  is released. Dagda tags 0.8.4 only when all 10 pass.
+- The suite's segfault has been seen only with Dannan's `b6377f0`; on
+  unmodified 0.14.1 the suite ran to its end, once. Dannan has both.
 - Next: hosted CI for Lir (approved by the maintainer in this session,
   2026-12-10, with the correction of `CLAUDE.md`). The heal runs come first. The draft is
   `build/ci/ci.yml`, git-ignored. It is one job, on the arm64 runner in
@@ -110,12 +105,12 @@ the worktree `../lir-wt-clientids`:
   `build/ci/container-test.sh <checkout>`. An x86-64 job can follow once the
   arm64 one passes (the coordinator: `libdannan-dev` 0.14.1 is on apt for
   amd64); it cannot be proven on a build node first.
-- Intel packages (the maintainer, relayed 2026-12-10): amd64 versions of
-  all packages, built on GitHub's runners by a workflow started by hand. Lir
-  owes 0.2.1; whether 0.1.0 is published at all is with the maintainer. The
-  draft is `build/ci/deb.yml`, git-ignored, not run. Steps: commit it to
-  `develop`, start it for 0.2.1, stage only `*_amd64.deb`, send the
-  coordinator the run and the sha256s.
+- Intel packages (the maintainer, relayed 2026-12-10, and confirmed here
+  the same day): amd64 versions of all packages, built on GitHub's runners
+  by `.github/workflows/deb.yml`, started by hand (`docs/packaging.md`).
+  The run for 0.2.1 is started (48628927383). When it passes: stage only
+  `*_amd64.deb`, and send the coordinator the run and the sha256s. Whether
+  0.1.0 is published at all is with the maintainer.
 - Done while the cores are busy (the maintainer, relayed 2026-12-10: get on
   with whatever can be done while waiting on the cluster): the client limits
   are written on `feature/client-bounds`, never compiled ("Next" item 3),
@@ -164,7 +159,11 @@ the worktree `../lir-wt-clientids`:
    only Dagda can free it.
 2. Wills: the design is `TODO/2026-12-10-wills.md`, not built. It
    recommends one lease per node with the wills in a register space, in
-   place of a lease per will. Four questions there are the maintainer's.
+   place of a lease per will. The maintainer sent three of its questions
+   to Dagda (2026-12-10): which base rule allows a hard limit of 65,536
+   leases whose records are never dropped, for all the projects, and Lir
+   waits for that answer; what a node does at a heal when its wills were
+   published; and whether a will no other node holds is accepted.
    It waits on Dagda for a register put that answers that another node
    holds it, without a majority.
 3. Bound what one client, or many, can take from a node; for 0.3.0 (the
