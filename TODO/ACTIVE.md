@@ -595,7 +595,9 @@ Not reopened without asking the maintainer.
   schedule.
 - (2026-11-23, the maintainer) The broker is released as 0.3.0 once it
   accepts retained messages and wills, not before: what Louhi and AthenaSIP
-  need of it.
+  need of it. Confirmed 2026-12-10, knowing that wills wait for Dagda's
+  fix to its lease table, after 0.8.4 and DurableStore: 0.3.0 is held for
+  wills, and finished work goes to `develop` meanwhile.
 - (2026-11-23, the maintainer) QoS 0 travels on Dannan's ordered delivery,
   so every topic is ordered (MQTT-4.6.0-6); a late message is dropped, as
   QoS 0 allows.
