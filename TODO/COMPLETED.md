@@ -11,6 +11,26 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (night): the heal test on Dagda 0.8.3, and a race in the simulated clock
+
+`feature/suback-bound` at `f6b7dea`, on Dannan 0.14.1 plus `b6377f0` (for
+0.15.0) and Dagda 0.8.3 from its tag, the libraries checked by path. Not a
+gate: the suite did not finish.
+
+- The four slow-peer tests pass, the two in simulated time included.
+- `ClientIds.AfterAHealTheOlderConnectionEnds` failed 3 of 3: 30 s of world
+  time after the heal the older side had not been told. Cause unproven;
+  Dagda suspects its simulated transport.
+- `ClientIds.ADisconnectWritesNothingAndTheKeyExpires` segfaults in
+  `World::step`, once in the suite and 4 of 4 alone. In a debugger, a Dagda
+  worker thread cancels a deadline on the simulated clock, which since
+  `b6377f0` changes the world's events without a lock. That this is the
+  crash is inferred. Reported to Dannan and Dagda.
+- An earlier run linked the installed Dagda 0.8.2, because Lir asks for an
+  exact version. It counts for nothing.
+- GitHub: `develop` and `main` have no workflow. `ci.yml` was removed from
+  the one Dependabot branch that still had it; no run started.
+
 ## 2026-12-10 (evening, later): the limits corrected, and their gaps planned
 
 - The entry below was wrong on one limit: a slow reader is closed past 4 MiB

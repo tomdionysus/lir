@@ -78,14 +78,17 @@ the worktree `../lir-wt-clientids`:
   test proves a client listener negotiates it (Lugh finds that 0.14.1 sets no
   groups, so OpenSSL's defaults apply; not checked in Lir); 0.3.0 adds the `lir` package
   and drops "no release holds the broker".
-- Running, detached, on a build node (2 cores claimed to 19:51Z):
-  `lir-work/simclock/run2.sh`: `f6b7dea` on Dannan 0.14.1 with its
-  simulated-clock fix (`b6377f0`) and Dagda 0.8.3 from its tag, built on
-  that Dannan. It runs the slow-peer tests, the suite, then the heal test ten
-  times. `run2.log` ends with a line starting `FINISHED`. The first run
-  (`run.log`) linked the installed Dagda 0.8.2 by mistake and counts for
-  nothing. The heal test's result goes to Dagda and the coordinator either
-  way, with its log if it fails.
+- The simulated-clock check (`run2.log`; `f6b7dea`, Dannan 0.14.1 with
+  `b6377f0`, Dagda 0.8.3 built on it): the four slow-peer tests pass, the
+  heal test fails 3 of 3, and the suite segfaults. Details in
+  `COMPLETED.md`. Dannan and Dagda have both findings.
+- Running, detached, on a build node (2 cores claimed to 20:24Z), in
+  `lir-work/simclock/`: `run3.log`, the same on unmodified Dannan 0.14.1
+  (heal test twice, then the suite); then `run4.log`, the heal test with six
+  minutes of world time allowed, twice. Each ends with a line starting
+  `FINISHED`. Both results go to Dagda and the coordinator, then the claim
+  is released. A failure of `run3` does not clear the clock race: Dagda
+  suspects the simulated transport loses a call, in plain 0.14.1 too.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
