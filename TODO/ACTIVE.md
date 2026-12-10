@@ -61,8 +61,6 @@ the worktree `../lir-wt-clientids`:
 
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
-- Open, for the maintainer: whether the simulated-time pair moves to a
-  branch of its own, so the bound can merge before Dannan 0.15.0.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
   four members up, in the majority and agreed on the roster.
 
@@ -96,8 +94,8 @@ the worktree `../lir-wt-clientids`:
 **Next, in this order.**
 1. Repin to Dagda 0.8.3 as soon as it is staged: read its changelog, rerun
    the suite, and expect the heal test to pass. Then squash-merge
-   retained, then client ids, to `develop`. The SUBACK bound follows as
-   the open question above is answered. One hazard stays open: a
+   retained, then client ids, to `develop`. The SUBACK bound is
+   not merged then: it waits for Dannan 0.15.0 (item 4). One hazard stays open: a
    retained payload's object whose commit then fails stays unclaimed, and
    only Dagda can free it.
 2. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
@@ -112,6 +110,8 @@ the worktree `../lir-wt-clientids`:
    own package on `lugh-dev`, and tell Louhi,
    AthenaSIP and Lugh.
 4. Adopt the stack's post-quantum move (P0):
+   - On Dannan 0.15.0: merge `feature/suback-bound` once all four of its
+     slow-peer tests pass.
    - On Dannan 0.15.0: build `crypto::openssl::StandardSuite` once in the
      root and pass it to `run_node_program` (`tools/lir_node.cpp`); run
      `dannan-custody upgrade` on each node with the node stopped (it refuses
@@ -300,6 +300,10 @@ Not reopened without asking the maintainer.
 - (2026-12-10, the maintainer, relayed by the coordinator) "Continue with
   everything": the pause is over. The order stays the one in "Next", with
   the dependency moves ahead of new features.
+- (2026-12-10, the maintainer) The SUBACK bound keeps all four of its tests
+  on its branch and merges with the move to Dannan 0.15.0, when the two in
+  simulated time pass. They are not moved to a branch of their own to merge
+  it sooner.
 - (2026-12-10, the coordinator) The SUBACK bound leaves `feature/client-ids`
   for its own branch and is proven in real time now. Reason: client ids
   then waits only on Dagda 0.8.3.
