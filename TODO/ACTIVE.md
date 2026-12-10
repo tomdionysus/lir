@@ -39,10 +39,10 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: ten runs of the heal test on Dagda's
-fixed simulation fixture, on a build node. Then, as cores come free and in
-this order: prove the hosted CI job in a container, commit it with
-`CONTRIBUTING.md` and watch its first run; build and test
+**State (2026-12-10).** In progress: the suite's crash with Dannan's
+`b6377f0`, tried with Dannan's locked clock, on a build node. Then, as cores
+come free and in this order: prove the hosted CI job in a container, commit
+it with `CONTRIBUTING.md` and watch its first run; build and test
 `feature/client-bounds`. The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except the last:
@@ -82,17 +82,18 @@ branches, each cut from the one before, all in the worktree
   test proves a client listener negotiates it (Lugh finds that 0.14.1 sets no
   groups, so OpenSSL's defaults apply; not checked in Lir); 0.3.0 adds the `lir` package
   and drops "no release holds the broker".
-- The heal test. On Dagda 0.8.3's fixture it converges about 115 s after
-  the heal, 3 of 3, with Dannan 0.14.1 unmodified (`COMPLETED.md`). That is
-  not the five minutes a lost history call would give, so by the
-  coordinator's reading rule the cause is open again; Dagda has the times
-  and the trace. Running, detached, on a build node (2 cores claimed to
-  20:24Z), `lir-work/simclock/run5.log`: the test 10 times on Dagda's fixed
-  fixture (`dd8c200`, 0.8.3 plus that commit). It ends with a line starting
-  `FINISHED`. Each result goes to Dagda and the coordinator, then the claim
-  is released. Dagda tags 0.8.4 only when all 10 pass.
-- The suite's segfault has been seen only with Dannan's `b6377f0`; on
-  unmodified 0.14.1 the suite ran to its end, once. Dannan has both.
+- The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
+  0.8.4). Each run converged about 24 s after the heal (worked out from run
+  times), against the test's 30 s and Dagda's 10 s, as if waiting for a 30 s
+  limit on a lost call. Dagda is asked whether a real node could then take
+  two minutes; the repin waits for that answer and the tag.
+- The suite's segfault has been seen only with Dannan's `b6377f0`. Dannan
+  finds that it changes the simulated clock's map without a lock, and has a
+  fix for 0.15.0. Running, detached, `lir-work/simclock/run6.log` (2 cores
+  claimed to 20:24Z; ends on a line starting `FINISHED`): the crashing test
+  alone on the old header (3 of 3 crash), 10 times on the fixed one, then
+  the suite under gdb. The result goes to Dannan, then the claim is
+  released.
 - Next: hosted CI for Lir (approved by the maintainer in this session,
   2026-12-10, with the correction of `CLAUDE.md`). The heal runs come first. The draft is
   `build/ci/ci.yml`, git-ignored. It is one job, on the arm64 runner in
