@@ -63,14 +63,19 @@ branches, each cut from the one before, all in the worktree
 
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
-- `feature/client-bounds` (`f2f8155`, cut from client-ids, worktree
+- `feature/client-bounds` (`682907a`, cut from client-ids, worktree
   `../lir-wt-bounds`): the client limits ("Next" item 3). On the commit
-  with the tests alone (`28dd2f3`) 11 of its 12 new tests fail, each for want
-  of its limit; the twelfth guards an accepted client and passes. Running,
-  detached: the tip (`f2f8155`), warnings as errors, its tests then the
-  suite, in `lir-work/bounds/run2.log` (2 cores claimed as `bounds` to
-  21:23Z; ends on a line starting `FINISHED`; results in `green.log` and
-  `suite.log`).
+  with the tests alone (`28dd2f3`) 11 of its 12 new tests fail and the
+  twelfth guards an accepted client and passes. One of the 11,
+  `EdgeWebSocket.ASlowReaderIsClosed`, failed for a fault of the test
+  client's, not for want of the bound: it wrote two packets at once, and a
+  512 KiB PUBLISH and the PINGREQ after it interleaved. `682907a` writes
+  them in order and the test passes. Running, detached: the suite on
+  `682907a`, then that test with the bound taken out, which must fail, in
+  `lir-work/bounds/run3.log` (1 core claimed as `bounds`; ends on a line
+  starting `FINISHED`). The suite on `f2f8155`: 332 passed, 2 failed (that
+  test and the heal test), 6 disabled. Then the memory measurement,
+  `build/ci/memory.py`.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
@@ -87,13 +92,14 @@ branches, each cut from the one before, all in the worktree
   and drops "no release holds the broker".
 - The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
   0.8.4). Each run converged about 24 s after the heal (worked out from run
-  times), against the test's 30 s and Dagda's 10 s, as if waiting for a 30 s
-  limit on a lost call. Dagda takes the 24 s as its own fault
-  (2026-12-10): the heal is to end the wait, the 10 s bound stands, and
-  Lir's 30 s stays as it is. Which wait it is, and what a real node would
-  do, is not yet known. It may be that Lir's first commit into the space
-  comes after the split. Dagda sends the cause before it tags 0.8.4, and
-  the repin waits for both.
+  times), against the test's 30 s and Dagda's bound of 10 s. Dagda has
+  reproduced it (2026-12-10): a split that starts while the space is being
+  founded takes 25 to 26 s to agree after the heal, the same split after
+  founding 0.3 to 4.8 s. Dagda and Dannan both wait up to 30 s on calls to
+  the peer that was cut off; which wait holds it back is not settled. The
+  heal is to end the wait, no bound is stretched, and Lir's 30 s stays.
+  Dagda sends the cause and the fix before it tags 0.8.4, and the repin
+  waits for both.
 - The suite's segfault came with Dannan's `b6377f0` and is gone with Dannan's
   locked simulated clock, which goes into 0.15.0. With both, all four
   slow-peer tests pass, so `feature/suback-bound` waits only for that tag.
@@ -160,9 +166,14 @@ branches, each cut from the one before, all in the worktree
    it is Dagda's fault and Dagda fixes it. Also
    answered: both sides of a split can take a lease once `dead_after` has
    passed, on purpose, so the design's section on splits is wrong and is to
-   be redone. Still owed by Dagda: the design of its fix, what a node sees
-   at a heal, and whether a commit can tell "no other node" from "none
-   answered". Then the questions go back to the maintainer.
+   be redone. A commit cannot tell "no other node" from "none answered"
+   today: Dagda counts it as its gap and proposes evidence that names the
+   holders that confirmed, with "alone" judged against the agreed roster.
+   That adds to its public contract, so the maintainer decides it with
+   0.8.4's report; build nothing on it before. Its fix for the lease limit
+   removes a lease's record on release; the design is still owed, as is
+   what a node sees at a heal. Then the questions go back to the
+   maintainer.
    It waits on Dagda for a register put that answers that another node
    holds it, without a majority.
 3. Bound what one client, or many, can take from a node; for 0.3.0 (the
@@ -360,7 +371,11 @@ branches, each cut from the one before, all in the worktree
   every branch and tag origin has, never by force; then a branch whose tip
   is an ancestor of `develop` or `main` on both servers is recorded with its
   tip and deleted by name on both, and locally. A squash-merged branch is
-  not an ancestor: it stays until the maintainer answers.
+  not an ancestor: "Delete after a check" (the maintainer, relayed
+  2026-12-10). Show that the squash commit holds the branch's whole diff,
+  record the name, tip and squash commit, then delete it on both and
+  locally. A closed pull request's commits are kept on the forge alone, as
+  `github-pull/<n>` (1 and 2 are there).
 - `LLMS.yaml` (standing order, the maintainer, 2026-12-10: "direct every
   project to create a LLMS.yaml and commit it on the next release"):
   - It maps the project for outside readers, to the specification in
