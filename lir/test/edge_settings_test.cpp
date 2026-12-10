@@ -76,6 +76,16 @@ TEST(EdgeSettings, AListenerIsNamedAsTheStacksAre) {
   EXPECT_EQ(read({"--mqtt-listen-address", "127.0.0.1"}).server.mqtt.address, "127.0.0.1");
 }
 
+// What one client, and all together, may take from the node.
+TEST(EdgeSettings, TheClientLimitsAreSettings) {
+  const auto settings = read({"--mqtt-connections", "50", "--mqtt-subscriptions", "20", "--mqtt-connect-deadline", "5"});
+  EXPECT_EQ(settings.server.connections, 50u);
+  EXPECT_EQ(settings.server.limits.subscriptions, 20u);
+  EXPECT_EQ(settings.server.limits.connect_deadline, std::chrono::seconds(5));
+  EXPECT_EQ(read({}).server.connections, default_connections);
+  EXPECT_THROW(read({"--mqtt-connections", "0"}), config::ConfigError);
+}
+
 // Dannan's node settings are under cluster.*, with Lir's prefix.
 TEST(EdgeSettings, TheNodesDannanSettingsAreUnderCluster) {
   Variables variables;

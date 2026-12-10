@@ -1322,5 +1322,113 @@ TEST(Link, ASubscriptionTheClusterCannotHoldInTimeIsRefused) {
   EXPECT_EQ(client.subscribe({"t"}).reasons, std::vector<uint8_t>{reason::unspecified_error});
 }
 
+// What one client can take from a node
+
+// Runs the world until `time` has passed on the node.
+void pass(Cluster& cluster, std::chrono::milliseconds time) {
+  auto& clock = cluster.nodes.node(0).context().time();
+  const auto end = clock.now() + time;
+  ASSERT_TRUE(cluster.world.run_until([&] { return clock.now() >= end; }, max_steps));
+}
+
+// MQTT 5.0 and 3.1.1, section 3.1.4: no CONNECT within a reasonable time,
+// and the connection is closed.
+TEST(Link, AConnectionThatSendsNoConnectIsClosed) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.connect_deadline = 1s;
+  Client client(cluster, 0, Version::v5, limits);
+  pass(cluster, 900ms);
+  EXPECT_FALSE(client.connection->closed);
+  pass(cluster, 200ms);
+  EXPECT_TRUE(client.connection->closed);
+  EXPECT_TRUE(client.connection->sent.empty());
+}
+
+TEST(Link, AnAuthenticationLeftUnfinishedIsClosed) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.connect_deadline = 1s;
+  Client client(cluster, 0, Version::v5, limits);
+  mqtt::Connect connect;
+  connect.client_id = "c";
+  connect.properties.authentication_method = "scram";
+  client.send(connect);
+  client.expect<mqtt::Auth>();
+  pass(cluster, 1100ms);
+  EXPECT_TRUE(client.connection->closed);
+}
+
+TEST(Link, TheConnectDeadlineEndsWithTheConnack) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.connect_deadline = 1s;
+  Client client(cluster, 0, Version::v5, limits);
+  EXPECT_EQ(client.connect().reason, reason::success);
+  pass(cluster, 3s);
+  EXPECT_FALSE(client.connection->closed);
+}
+
+// Section 4.13.2 and 3.9.3: a filter past the limit is refused with Quota
+// exceeded, the others of the same SUBSCRIBE standing.
+TEST(Link, AFilterPastTheLimitIsRefused) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.subscriptions = 2;
+  Client client(cluster, 0, Version::v5, limits);
+  client.connect();
+  EXPECT_EQ(client.subscribe({"a", "b", "c"}).reasons, (std::vector<uint8_t>{0, 0, reason::quota_exceeded}));
+  // One held is replaced at the limit [MQTT-3.8.4-3], never refused.
+  EXPECT_EQ(client.subscribe({"a"}, 2).reasons, std::vector<uint8_t>{0});
+  // One dropped makes room.
+  client.send(mqtt::Unsubscribe{3, {}, {"a"}});
+  client.expect<mqtt::Unsuback>();
+  EXPECT_EQ(client.subscribe({"c"}, 4).reasons, std::vector<uint8_t>{0});
+}
+
+TEST(Link, AFilterPastTheLimitIs0x80To311) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.subscriptions = 1;
+  Client client(cluster, 0, Version::v3_1_1, limits);
+  client.connect();
+  EXPECT_EQ(client.subscribe({"a", "b"}).reasons, (std::vector<uint8_t>{0, 0x80}));
+}
+
+// 3.1 has no failure code in a SUBACK: the connection is closed.
+TEST(Link, AFilterPastTheLimitClosesA31Connection) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.subscriptions = 1;
+  Client client(cluster, 0, Version::v3_1, limits);
+  client.connect();
+  client.send(mqtt::Subscribe{1, {}, {{"a"}, {"b"}}});
+  EXPECT_TRUE(client.closes());
+}
+
+// What a client sends before its CONNACK is kept, to a bound: past it the
+// CONNECT is refused.
+TEST(Link, TooMuchSentBeforeTheConnackIsRefused) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.maximum_packet_size = 1024;
+  Client client(cluster, 0, Version::v5, limits);
+  mqtt::Connect connect;
+  connect.client_id = "c";
+  auto bytes = mqtt::encode(connect, Version::v5);
+  const auto ping = mqtt::encode(mqtt::Pingreq{}, Version::v5);
+  for (size_t sent = 0; sent <= 64 * 1024; sent += ping.size()) bytes.insert(bytes.end(), ping.begin(), ping.end());
+  client.raw(bytes);
+  EXPECT_EQ(client.expect<mqtt::Connack>().reason, reason::quota_exceeded);
+  EXPECT_TRUE(client.closes());
+}
+
 }  // namespace
 }  // namespace lir::broker

@@ -57,7 +57,7 @@ class LinkClient {
              std::optional<contract::ClientCertificate> certificate = std::nullopt)
       : _stepper(std::move(stepper)), _version(version), _strand(boost::asio::make_strand(io)), connection(std::make_shared<FakeConnection>()) {
     connection->presented = std::move(certificate);
-    link = broker::Link::create(_strand, delivery, retained, client_ids, authenticator, context.time(), connection, context.logger("lir.link"), limits);
+    link = broker::Link::create(_strand, delivery, retained, client_ids, _seats, authenticator, context.time(), connection, context.logger("lir.link"), limits);
   }
 
   void raw(mqtt::Bytes bytes) {
@@ -133,6 +133,7 @@ class LinkClient {
  private:
   Stepper _stepper;
   mqtt::Version _version;
+  broker::Seats _seats{1};
   boost::asio::strand<boost::asio::io_context::executor_type> _strand;
   size_t _read = 0;
   std::vector<mqtt::Publish> _early;

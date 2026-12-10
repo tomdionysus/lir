@@ -8,6 +8,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -18,6 +19,7 @@
 #include "dannan/status/log.h"
 #include "lir/broker/delivery.h"
 #include "lir/broker/link.h"
+#include "lir/broker/seats.h"
 #include "lir/contract/authenticator.h"
 #include "lir/contract/connection.h"
 #include "lir/system/views.h"
@@ -52,13 +54,17 @@ class StreamConnection final : public contract::Connection {
 // "host:port", an IPv6 host in brackets.
 std::string endpoint_string(const boost::asio::ip::tcp::endpoint& endpoint);
 
+// The most clients one node serves at once, unless it is told.
+inline constexpr size_t default_connections = 10000;
+
 class Edge {
  public:
   // `delivery`, `retained`, `client_ids`, `authenticator` and `time` outlive
   // every stream served. `logger` is each link's.
   // `views`, when given, outlives every stream too (broker::Link::create).
+  // `connections` is the most clients served at once, over every listener.
   Edge(broker::Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, contract::Authenticator& authenticator, dannan::Time& time,
-       dannan::status::ScopedLogger logger, broker::Link::Limits limits = {}, system::Views* views = nullptr);
+       dannan::status::ScopedLogger logger, broker::Link::Limits limits = {}, system::Views* views = nullptr, size_t connections = default_connections);
   Edge(const Edge&) = delete;
   Edge& operator=(const Edge&) = delete;
 
@@ -78,6 +84,7 @@ class Edge {
   dannan::Time& _time;
   dannan::status::ScopedLogger _logger;
   broker::Link::Limits _limits;
+  broker::Seats _seats;
   system::Views* _views;
 };
 

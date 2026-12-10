@@ -10,6 +10,7 @@
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/io_context.hpp>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -63,6 +64,8 @@ struct ServerConfig {
   // reaches the authenticator as no certificate.
   dannan::listen::ClientCertificates client_certificates = dannan::listen::ClientCertificates::never;
   broker::Link::Limits limits;
+  // The most clients served at once, over every listener together.
+  size_t connections = default_connections;
   // How long a clean close may take.
   std::chrono::milliseconds close_bound{2000};
   // How often the node's figures are looked at for its "lir.figures" advert,

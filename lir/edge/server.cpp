@@ -60,7 +60,7 @@ Server::Server(boost::asio::io_context& io, dannan::Context& context, contract::
       _config(checked(std::move(config))),
       _delivery(context.channels()),
       _views(context, _config.figures_every),
-      _edge(_delivery, retained, client_ids, authenticator, context.time(), context.logger("lir.link"), _config.limits, &_views),
+      _edge(_delivery, retained, client_ids, authenticator, context.time(), context.logger("lir.link"), _config.limits, &_views, _config.connections),
       _ticker(std::make_shared<Ticker>()) {
   _ticker->server = this;
   const auto add = [&](std::string transport, std::string name, const Endpoint& endpoint) {

@@ -11,7 +11,9 @@
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/websocket.hpp>
+#include <chrono>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -39,7 +41,11 @@ namespace listen = dannan::listen;
 using test::max_steps;
 
 struct Cluster : test::Servers {
-  explicit Cluster(size_t size) : Servers(size, 1, [](ServerConfig& config) { config.ws = Endpoint{"127.0.0.1", 0, std::nullopt}; }) {}
+  explicit Cluster(size_t size, std::function<void(ServerConfig&)> configure = {})
+      : Servers(size, 1, [configure](ServerConfig& config) {
+          config.ws = Endpoint{"127.0.0.1", 0, std::nullopt};
+          if (configure) configure(config);
+        }) {}
 };
 
 // One WebSocket client: the handshake offering `subprotocols`, then MQTT
@@ -50,6 +56,7 @@ class WsClient {
  public:
   WsClient(Cluster& cluster, size_t node, std::string subprotocols = "mqtt") : _world(cluster.world), _in(std::make_shared<Inner>(cluster)) {
     auto injected = cluster.servers.at(node)->listener_of("ws")->inject(cluster.world.io.get_executor());
+    _in->link = injected.link;
     _in->connector.adopt(cluster.world.io.get_executor(), std::move(injected.client), std::nullopt, std::chrono::seconds(10),
                          [in = _in](std::shared_ptr<listen::Stream> stream, std::string) { in->stream = std::move(stream); });
     _world.run_until([&] { return _in->stream != nullptr; }, max_steps);
@@ -67,6 +74,7 @@ class WsClient {
     if (_in->handshaken) read(_in);
   }
 
+  const std::shared_ptr<listen::MemoryLink>& link() const { return _in->link; }
   bool handshaken() const { return _in->handshaken; }
   std::string subprotocol() const { return std::string(_in->response[http::field::sec_websocket_protocol]); }
 
@@ -104,11 +112,19 @@ class WsClient {
   bool ends() {
     return _world.run_until([&] { return _in->ended; }, max_steps);
   }
+  // `bytes` as the first part of a message left unfinished.
+  void unfinished(mqtt::Bytes bytes) {
+    auto held = std::make_shared<mqtt::Bytes>(std::move(bytes));
+    _in->ws->async_write_some(false, boost::asio::buffer(*held), [in = _in, held](beast::error_code, std::size_t) {});
+  }
+  // Its end of the connection, which a server sees as the client going.
+  void drop() { _in->stream->abort(); }
 
  private:
   struct Inner {
     explicit Inner(Cluster& cluster) : connector(cluster.world.io.get_executor(), listen::ConnectorConfig{}, &cluster.time) {}
     listen::StreamConnector connector;
+    std::shared_ptr<listen::MemoryLink> link;
     std::shared_ptr<listen::Stream> stream;
     std::unique_ptr<websocket::stream<listen::Stream&>> ws;
     websocket::response_type response;
@@ -253,6 +269,79 @@ TEST(EdgeWebSocket, ARequestWithoutAnUpgradeIsClosed) {
   const std::string request = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
   plain.raw(mqtt::Bytes(request.begin(), request.end()));
   EXPECT_TRUE(plain.ends());
+}
+
+// The node's connections are one count over its listeners: past it a CONNECT
+// is answered Quota exceeded (3.x: return code 3), and one that goes makes
+// room.
+TEST(EdgeWebSocket, TheConnectionLimitCoversEveryListener) {
+  Cluster cluster(1, [](ServerConfig& config) { config.connections = 1; });
+  ASSERT_TRUE(cluster.joined);
+  WsClient first(cluster, 0);
+  ASSERT_TRUE(first.handshaken());
+  first.send(mqtt::Connect{});
+  EXPECT_EQ(first.expect<mqtt::Connack>().reason, mqtt::reason::success);
+  auto& tcp = *cluster.servers[0]->listener_of("tcp");
+  test::StreamClient second(cluster.world, tcp);
+  EXPECT_EQ(second.connect().reason, mqtt::reason::quota_exceeded);
+  EXPECT_TRUE(second.ends());
+  test::StreamClient older(cluster.world, tcp, mqtt::Version::v3_1_1);
+  EXPECT_EQ(older.connect().reason, 3);
+  EXPECT_TRUE(older.ends());
+  first.drop();
+  ASSERT_TRUE(cluster.world.run_until([&] { return cluster.servers[0]->listener_of("ws")->counters().open == 0; }, max_steps));
+  test::StreamClient third(cluster.world, tcp);
+  EXPECT_EQ(third.connect().reason, mqtt::reason::success);
+}
+
+// A connection that never makes its handshake, or makes it and then sends no
+// CONNECT, is closed.
+TEST(EdgeWebSocket, ASilentConnectionIsClosed) {
+  Cluster cluster(1, [](ServerConfig& config) { config.limits.connect_deadline = std::chrono::seconds(1); });
+  ASSERT_TRUE(cluster.joined);
+  test::StreamClient silent(cluster.world, *cluster.servers[0]->listener_of("ws"));
+  EXPECT_TRUE(silent.ends());
+  WsClient idle(cluster, 0);
+  ASSERT_TRUE(idle.handshaken());
+  EXPECT_TRUE(idle.ends());
+}
+
+// A packet is read as it arrives, not once its message is whole, so no
+// message makes a node hold more than a packet.
+TEST(EdgeWebSocket, APacketInAnUnfinishedMessageIsAnswered) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  WsClient client(cluster, 0);
+  ASSERT_TRUE(client.handshaken());
+  client.unfinished(mqtt::encode(mqtt::Connect{}, mqtt::Version::v5));
+  EXPECT_EQ(client.expect<mqtt::Connack>().reason, mqtt::reason::success);
+}
+
+// A reader too slow for what it subscribed to is closed, as over TCP, once
+// more than the listener's bound waits for it.
+TEST(EdgeWebSocket, ASlowReaderIsClosed) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  WsClient slow(cluster, 0);
+  ASSERT_TRUE(slow.handshaken());
+  slow.send(mqtt::Connect{});
+  slow.expect<mqtt::Connack>();
+  mqtt::Subscribe subscribe;
+  subscribe.packet_id = 1;
+  subscribe.subscriptions.push_back({"a"});
+  slow.send(subscribe);
+  slow.expect<mqtt::Suback>();
+  slow.link()->stall();
+  auto& server = *cluster.servers[0];
+  test::StreamClient publisher(cluster.world, *server.listener_of("tcp"));
+  publisher.connect();
+  // 8 MiB, twice the bound.
+  for (int i = 0; i < 16; ++i) {
+    publisher.send(test::publish_of("a", std::string(512 * 1024, 'x')));
+    publisher.send(mqtt::Pingreq{});
+    publisher.expect<mqtt::Pingresp>();
+  }
+  EXPECT_TRUE(cluster.world.run_until([&] { return server.listener_of("ws")->counters().open == 0; }, max_steps));
 }
 
 }  // namespace

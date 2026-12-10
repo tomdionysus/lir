@@ -54,19 +54,20 @@ uint8_t connack_code_3x(uint8_t code) noexcept {
 }
 
 std::shared_ptr<Link> Link::create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
-                                   contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
+                                   Seats& seats, contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
                                    dannan::status::ScopedLogger logger, Limits limits, system::Views* views) {
   return std::shared_ptr<Link>(
-      new Link(std::move(strand), delivery, retained, client_ids, authenticator, time, std::move(connection), std::move(logger), limits, views));
+      new Link(std::move(strand), delivery, retained, client_ids, seats, authenticator, time, std::move(connection), std::move(logger), limits, views));
 }
 
-Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
+Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, Seats& seats,
            contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger,
            Limits limits, system::Views* views)
     : _strand(std::move(strand)),
       _delivery(delivery),
       _retained(retained),
       _client_ids(client_ids),
+      _seats(seats),
       _authenticator(authenticator),
       _time(time),
       _connection(std::move(connection)),
