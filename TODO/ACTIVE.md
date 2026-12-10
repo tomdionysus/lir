@@ -66,7 +66,7 @@ the worktree `../lir-wt-clientids`:
   Nothing needs reopening or renaming. Lir does not update it itself.
 - Dagda 0.8.3 is tagged and its debs are building; the coordinator says
   when they are staged.
-  Long jobs on a build node run detached with a log file there, so that
+- Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
   four members up, in the majority and agreed on the roster.
