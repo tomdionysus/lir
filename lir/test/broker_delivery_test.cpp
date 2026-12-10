@@ -38,7 +38,7 @@ struct Cluster : test::Cluster {
     std::optional<dannan::membership::Pushed> held;
     const auto executor = world.io.get_executor();
     const auto made = deliveries.at(i)->subscribe(
-        filter, executor, [received](const mqtt::Publish& publish, const std::string&) { received->push_back(publish); }, 5s, {.per_peer = 5s}, executor,
+        filter, executor, [received](const mqtt::Publish& publish, const std::string&) { received->push_back(publish); }, 5s, executor,
         [&held](dannan::membership::Pushed pushed) { held = std::move(pushed); });
     if (id) *id = made;
     EXPECT_TRUE(world.run_until([&] { return held.has_value(); }, max_steps)) << filter;
@@ -76,23 +76,6 @@ TEST(Delivery, APublishOnOneNodeReachesASubscriberOnAnother) {
   cluster.settle();
   ASSERT_EQ(received->size(), 1u);
   EXPECT_EQ(received->front(), publish_of("sensors/kitchen", "21.5"));
-}
-
-// A peer past its bound is named slow, apart from those that hold the
-// interest and those that failed to take it.
-TEST(Delivery, ASlowPeerIsNamed) {
-  Cluster cluster(5);
-  ASSERT_TRUE(cluster.joined);
-  cluster.nodes.network().block(0, 4);
-  std::optional<dannan::membership::Pushed> held;
-  const auto executor = cluster.world.io.get_executor();
-  (void)cluster.deliveries[0]->subscribe(
-      "a/b", executor, [](const mqtt::Publish&, const std::string&) {}, 5s, {.per_peer = 500ms}, executor,
-      [&held](dannan::membership::Pushed pushed) { held = std::move(pushed); });
-  ASSERT_TRUE(cluster.world.run_until([&] { return held.has_value(); }, max_steps));
-  EXPECT_EQ(held->slow, std::vector{cluster.nodes.id(4)});
-  EXPECT_EQ(held->held.size(), 3u);
-  EXPECT_TRUE(held->missed.empty());
 }
 
 TEST(Delivery, ASubscriberOnThePublishingNodeGetsItToo) {
@@ -171,7 +154,7 @@ TEST(Delivery, ThePublisherArrivesWithThePublish) {
   std::optional<dannan::membership::Pushed> held;
   const auto executor = cluster.world.io.get_executor();
   (void)cluster.deliveries[1]->subscribe(
-      "t", executor, [&](const mqtt::Publish&, const std::string& publisher) { publishers.push_back(publisher); }, 5s, {.per_peer = 5s}, executor,
+      "t", executor, [&](const mqtt::Publish&, const std::string& publisher) { publishers.push_back(publisher); }, 5s, executor,
       [&](dannan::membership::Pushed pushed) { held = std::move(pushed); });
   ASSERT_TRUE(cluster.world.run_until([&] { return held.has_value(); }, max_steps));
   (void)cluster.deliveries[0]->publish(publish_of("t", "x"), "sensor-7");
@@ -213,8 +196,7 @@ TEST(Delivery, RefusesWhatItCannotCarry) {
   auto& delivery = *cluster.deliveries[0];
   const auto executor = cluster.world.io.get_executor();
   auto subscribe = [&](const std::string& filter) {
-    return delivery.subscribe(
-        filter, executor, [](const mqtt::Publish&, const std::string&) {}, 1s, {.per_peer = 1s}, executor, [](dannan::membership::Pushed) {});
+    return delivery.subscribe(filter, executor, [](const mqtt::Publish&, const std::string&) {}, 1s, executor, [](dannan::membership::Pushed) {});
   };
   EXPECT_THROW(subscribe("a/#/b"), std::invalid_argument);
   EXPECT_THROW(subscribe(""), std::invalid_argument);

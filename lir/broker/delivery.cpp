@@ -36,7 +36,7 @@ std::string interest_prefix(std::string_view filter) {
 Delivery::Delivery(dannan::Channels& channels) : _channels(channels) { _channels.open(std::string(channel_name), dannan::net::Delivery::ordered, 0); }
 
 uint64_t Delivery::subscribe(std::string filter, boost::asio::any_io_executor executor, Handler handler, std::chrono::milliseconds deadline,
-                             dannan::net::PeerBound bound, boost::asio::any_io_executor done_executor, std::function<void(dannan::membership::Pushed)> held) {
+                             boost::asio::any_io_executor done_executor, std::function<void(dannan::membership::Pushed)> held) {
   if (mqtt::is_shared(filter) || !mqtt::valid_topic_filter(filter)) throw std::invalid_argument("lir::broker::Delivery: not a filter a node holds: " + filter);
   auto prefix = interest_prefix(filter);
   auto deliver = [filter = std::move(filter), handler = std::move(handler)](dannan::net::ChannelMessage message) {
@@ -57,7 +57,7 @@ uint64_t Delivery::subscribe(std::string filter, boost::asio::any_io_executor ex
     if (publish == nullptr || publish->topic != message.topic) return;
     handler(*publish, publisher);
   };
-  return _channels.subscribe(std::string(channel_name), std::move(prefix), std::move(executor), std::move(deliver), deadline, bound, std::move(done_executor),
+  return _channels.subscribe(std::string(channel_name), std::move(prefix), std::move(executor), std::move(deliver), deadline, std::move(done_executor),
                              std::move(held));
 }
 
