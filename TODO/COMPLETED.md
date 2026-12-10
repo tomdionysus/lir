@@ -41,6 +41,10 @@ Nothing here has been compiled or run; the gate counts stay those of
 - On Dagda's fixed fixture (`dd8c200`) the heal test passes 10 of 10, 31.5 s
   to 32.9 s of real time each, which puts convergence about 24 s after the
   heal.
+- With Dannan's `b6377f0` the client-id test that crashed alone crashes 3 of
+  3; with Dannan's locked simulated clock added it passes 10 of 10, and the
+  suite runs through once: 325 run, 324 passed, 6 disabled. The failure is
+  the heal test, on Dagda 0.8.3's fixture. All four slow-peer tests pass.
 - The suite on unmodified Dannan 0.14.1 and Dagda 0.8.3 (`f6b7dea`): 325
   run, 322 passed, 3 failed (the simulated slow-peer pair and the heal
   test), 6 disabled, no segfault, one run. With `b6377f0` it crashed.

@@ -39,10 +39,9 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the suite's crash with Dannan's
-`b6377f0`, tried with Dannan's locked clock, on a build node. Then, as cores
-come free and in this order: prove the hosted CI job in a container, commit
-it with `CONTRIBUTING.md` and watch its first run; build and test
+**State (2026-12-10).** In progress: the hosted CI job, proven in a
+container on a build node; then commit it with `CONTRIBUTING.md` and watch
+its first run. Then, as cores come free, build and test
 `feature/client-bounds`. The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except the last:
@@ -89,13 +88,12 @@ branches, each cut from the one before, all in the worktree
   do, is not yet known. It may be that Lir's first commit into the space
   comes after the split. Dagda sends the cause before it tags 0.8.4, and
   the repin waits for both.
-- The suite's segfault has been seen only with Dannan's `b6377f0`. Dannan
-  finds that it changes the simulated clock's map without a lock, and has a
-  fix for 0.15.0. Running, detached, `lir-work/simclock/run6.log` (2 cores
-  claimed to 20:24Z; ends on a line starting `FINISHED`): the crashing test
-  alone on the old header (3 of 3 crash), 10 times on the fixed one, then
-  the suite under gdb. The result goes to Dannan, then the claim is
-  released.
+- The suite's segfault came with Dannan's `b6377f0` and is gone with Dannan's
+  locked simulated clock, which goes into 0.15.0. With both, all four
+  slow-peer tests pass, so `feature/suback-bound` waits only for that tag.
+- Running, detached, on a build node (2 cores claimed as `ci` to 20:38Z):
+  the hosted CI container test, `lir-work/ci-proof/run1.log`, which ends on
+  a line starting `FINISHED`.
 - Next: hosted CI for Lir (approved by the maintainer in this session,
   2026-12-10, with the correction of `CLAUDE.md`). The draft is
   `build/ci/ci.yml`, git-ignored. It is one job, on the arm64 runner in
