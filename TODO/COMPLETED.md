@@ -23,8 +23,17 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   bound is taken out.
 - Memory, one node, 5000 idle plain MQTT clients: 2.8 MiB to 125.9 MiB, 25.2
   KiB each (RssAnon, settled); then 10 of them with
-  1000 subscriptions each, 1196 bytes a subscription. The run also showed that a node loses client
-  id changes under load (`ACTIVE.md`, "Resume here").
+  1000 subscriptions each, 1196 bytes a subscription.
+- A takeover lost under load, on `feature/client-ids`. The measurement logged
+  4735 client id changes not read: a store holds the heads a notice names only
+  when it tells of them, and the change was dropped, so a takeover in it stood
+  until the hourly refresh [MQTT-3.1.4-3].
+  - The test (`4b6bd70`), `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`,
+    failed without the fix: the older connection stayed open.
+  - The fix (`e921cfe`): waiting notices are merged into one, and a change that
+    cannot be read is followed by a read of every live client id.
+  - The suite with it: 322 run, 321 passed, 1 failed (the heal test, expected
+    on this Dagda), 6 disabled.
 - Key custody (`feature/retained`): the unit has
   `ImportCredential=lir-custody`, the shipped `config.yaml` names it, and
   postinst, `docs/packaging.md` and `lir-node(1)` say how to make it. Tried on

@@ -39,9 +39,8 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: a lost takeover on
-`feature/client-ids`, its test and fix written and not yet built (below),
-then the client limits' defaults and docs. 0.3.0 is held for wills
+**State (2026-12-10).** In progress: the client limits'
+branch tested with the takeover fix merged in. 0.3.0 is held for wills
 (Decisions). The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except `feature/client-ids` and
@@ -50,41 +49,24 @@ branches, each cut from the one before, all in the worktree
 - `feature/retained` has merged develop; `feature/client-ids`
   has merged retained. Both build on the installed Dannan 0.14.1 and
   Dagda 0.8.2. What each commit did is in `COMPLETED.md`, 2026-12-08.
-- `feature/suback-bound` (`f6b7dea`): the bound, with a real-time test of it at
+- `feature/suback-bound` (tested at `f6b7dea`; it has since merged
+  client ids): the bound, with a real-time test of it at
   Delivery and one at the SUBACK, which pass, and the same two in simulated
   time, which fail until Dannan 0.15.0. On client-ids itself the bound is
   reverted (`797bb16`).
-- The last full suite ran on `f6b7dea`: 322 passed, 3 failed, 6 disabled. The
+- Its last full suite, on `f6b7dea`: 322 passed, 3 failed, 6 disabled. The
   failures:
   - `Delivery.ASlowPeerIsNamed` and
     `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, the simulated-time pair;
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-
-  Client-ids has had no run of its own since the revert; the repin's suite
-  covers it.
-- A lost takeover, found by the memory measurement (5000 connects on one
-  node: 4735 of the client ids' changes were not read). A notice's heads are
-  held only "when it is told" (Dagda's `Context::Heads::changed`); a node
-  busy enough to read it later finds them gone, and
-  `ClientIdSpace::Inner::read_changes` logs a warning and drops the change.
-  A takeover in it is missed until the refresh, an hour
-  [MQTT-3.1.4-3]. On `feature/client-ids`, committed and not pushed until
-  it passes:
-  - `4b6bd70`, the test,
-    `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, with a
-    `slow_node` for `test::StoreCluster` whose client ids' executor is held.
-  - `e921cfe`, the fix: waiting notices are merged into one, and a change
-    that cannot be read is followed by a read of every live connection's
-    register at the current view; one not read is read again after
-    `Limits::retry` (1 s).
-
-  `lir-work/bounds/takeover.sh` on the node that built it (`build/ci/` here)
-  builds the test without the fix, where it must fail, then the fix,
-  `ClientIds.*` and the suite. Its logs are `takeover*.log` beside it, and
-  its claim is `bounds`, 1 core. Expect only the heal test to fail. Then
-  push, and merge into `feature/client-bounds` and `feature/suback-bound`.
+- A lost takeover, found by the memory measurement, is fixed on
+  `feature/client-ids` (`e921cfe`, `COMPLETED.md`) and merged into the other
+  two. Running: `feature/client-bounds` merged with it (`9f9e2c8`), by
+  `lir-work/bounds/merged.sh` on the node that built it (claim `bounds`, 1
+  core): the suite, where only the heal test may fail, then 5000 connects
+  measured again. Its log is `merged.log`.
 - `feature/client-bounds` (its tip adds a comment to the tested `682907a`;
   cut from client-ids): the client limits ("Next" item 3), tested. The suite:
   333 passed, the heal test failed as expected, 6 disabled. With the
@@ -98,8 +80,8 @@ branches, each cut from the one before, all in the worktree
   again once the lost changes are fixed.
 - Key custody, which a node with a store needs before its first start, is now
   loaded by the service from a sealed systemd credential, and `lir-node(1)`
-  gives the command (`feature/retained`, `COMPLETED.md`). Merge retained into
-  client-ids, and that into the other two, once the takeover run has passed.
+  gives the command (`feature/retained`, `COMPLETED.md`). It is
+  merged into all three branches cut from it.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
