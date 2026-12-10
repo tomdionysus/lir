@@ -16,10 +16,11 @@ distributed system and network layer, and
 
 **No release yet contains the broker.** Lir is being rewritten from scratch.
 The broker on `develop` (`lir-node`) serves MQTT 5.0, 3.1.1 and 3.1 across a
-cluster over TCP, TLS and WebSocket, with retained messages on Dagda's
-register map, but only at QoS 0, with no wills or persistent sessions until
-the Dagda pieces those need are in; it is released as 0.3.0 once wills are. What a
-release holds today is the two libraries the stack's projects link:
+cluster over TCP, TLS and WebSocket, with retained messages and one
+connection per client id, both on Dagda's register map, but only at QoS 0,
+with no wills or persistent sessions until the Dagda pieces those need are
+in; it is released as 0.3.0 once wills are. What a release holds today is
+the two libraries the stack's projects link:
 
 - `lir::mqtt`, the MQTT codec: every control packet of MQTT 5.0, 3.1.1 and
   3.1, encoded and decoded, with every MUST the specification states about a

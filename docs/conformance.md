@@ -31,8 +31,8 @@ How it is kept:
 
 | Version | Statements | Proven by a test | Waiting on a noun | Not yet |
 |---|---|---|---|---|
-| 5.0 | 252 | 139 | 0 | 113 |
-| 3.1.1 | 141 | 55 | 0 | 86 |
+| 5.0 | 252 | 140 | 0 | 112 |
+| 3.1.1 | 141 | 56 | 0 | 85 |
 
 ## MQTT 3.1
 
@@ -110,7 +110,7 @@ to be as 3.1.1.
 | `MQTT-3.1.3-12` | 3.1.3.5 | If the User Name Flag is set to 1, the User Name is the next field in the Payload. The User Name MUST be a UTF-8 Encoded String as defined in section 1.5.4 | `mqtt_packet_test.cpp:MqttPacket.MQTT_3_1_3_11_and_12_and_MQTT311_3_1_3_10_and_11_WillTopicAndUserNameAreUtf8` |
 | `MQTT-3.1.4-1` | 3.1.4 | 2. The Server MUST validate that the CONNECT packet matches the format described in section 3.1 and close the Network Connection if it does not match | `mqtt_packet_test.cpp:MqttPacket.MQTT_3_1_4_1_and_MQTT311_3_1_4_1_TrailingBytesAreMalformed` |
 | `MQTT-3.1.4-2` | 3.1.4 | The Server MAY check that the contents of the CONNECT packet meet any further restrictions and SHOULD perform authentication and authorization checks. If any of these checks fail, it MUST close the Network Connection | not yet |
-| `MQTT-3.1.4-3` | 3.1.4 | 1. If the ClientID represents a Client already connected to the Server, the Server sends a DISCONNECT packet to the existing Client with Reason Code of 0x8E (Session taken over) as described in section 4.13 and MUST close the Network Connection of the existing Client | not yet |
+| `MQTT-3.1.4-3` | 3.1.4 | 1. If the ClientID represents a Client already connected to the Server, the Server sends a DISCONNECT packet to the existing Client with Reason Code of 0x8E (Session taken over) as described in section 4.13 and MUST close the Network Connection of the existing Client | `broker_client_ids_test.cpp:ClientIds.MQTT_3_1_4_3` |
 | `MQTT-3.1.4-4` | 3.1.4 | 2. The Server MUST perform the processing of Clean Start that is described in section 3.1.2.4 | not yet |
 | `MQTT-3.1.4-5` | 3.1.4 | 3. The Server MUST acknowledge the CONNECT packet with a CONNACK packet containing a 0x00 (Success) Reason Code | not yet |
 | `MQTT-3.1.4-6` | 3.1.4 | Clients are allowed to send further MQTT Control Packets immediately after sending a CONNECT packet; Clients need not wait for a CONNACK packet to arrive from the Server. If the Server rejects the CONNECT, it MUST NOT process any data sent by the Client after the CONNECT packet except AUTH packets | not yet |
@@ -359,7 +359,7 @@ to be as 3.1.1.
 | `MQTT-3.1.3-10` | 3.1.3.2 | If the Will Flag is set to 1, the Will Topic is the next field in the payload. The Will Topic MUST be a UTF-8 encoded string as defined in Section 1.5.3 | `mqtt_packet_test.cpp:MqttPacket.MQTT_3_1_3_11_and_12_and_MQTT311_3_1_3_10_and_11_WillTopicAndUserNameAreUtf8` |
 | `MQTT-3.1.3-11` | 3.1.3.4 | If the User Name Flag is set to 1, this is the next field in the payload. The User Name MUST be a UTF-8 encoded string as defined in Section 1.5.3 | `mqtt_packet_test.cpp:MqttPacket.MQTT_3_1_3_11_and_12_and_MQTT311_3_1_3_10_and_11_WillTopicAndUserNameAreUtf8` |
 | `MQTT-3.1.4-1` | 3.1.4 | 2. The Server MUST validate that the CONNECT Packet conforms to section 3.1 and close the Network Connection without sending a CONNACK if it does not conform | `mqtt_packet_test.cpp:MqttPacket.MQTT_3_1_4_1_and_MQTT311_3_1_4_1_TrailingBytesAreMalformed` |
-| `MQTT-3.1.4-2` | 3.1.4 | 1. If the ClientId represents a Client already connected to the Server then the Server MUST disconnect the existing Client | not yet |
+| `MQTT-3.1.4-2` | 3.1.4 | 1. If the ClientId represents a Client already connected to the Server then the Server MUST disconnect the existing Client | `broker_client_ids_test.cpp:ClientIds.MQTT311_3_1_4_2` |
 | `MQTT-3.1.4-3` | 3.1.4 | 2. The Server MUST perform the processing of CleanSession that is described in section 3.1.2.4 | not yet |
 | `MQTT-3.1.4-4` | 3.1.4 | 3. The Server MUST acknowledge the CONNECT Packet with a CONNACK Packet containing a zero return code | not yet |
 | `MQTT-3.1.4-5` | 3.1.4 | Clients are allowed to send further Control Packets immediately after sending a CONNECT Packet; Clients need not wait for a CONNACK Packet to arrive from the Server. If the Server rejects the CONNECT, it MUST NOT process any data sent by the Client after the CONNECT Packet | not yet |

@@ -1,7 +1,7 @@
 .\" Lir - The Message Broker
 .\" Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 .\" Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
-.TH LIR-NODE 1 2026-11-23 Lir "Lir"
+.TH LIR-NODE 1 2026-12-10 Lir "Lir"
 .SH NAME
 lir-node \- one node of Lir, a clustered MQTT broker
 .SH SYNOPSIS
@@ -91,8 +91,8 @@ With the Lugh plugin: the issuers whose access tokens sign clients in, and
 the audience a token must name.
 .TP
 .B storage.data.*
-The node's Dagda store, which keeps the retained messages, with its state
-under
+The node's Dagda store, which keeps the retained messages and the client
+ids in use, with its state under
 .B cluster.state
 and its key derived from
 .BR cluster.key :
@@ -103,6 +103,17 @@ the directory a retained payload larger than 64 KiB is kept in,
 .BR storage.data.reserve_free .
 Without a path the store keeps registers only. The store needs the node's
 key custody.
+.TP
+.BR client_ids.refresh ", " client_ids.expiry
+One connection is served per client id across the cluster: a second CONNECT
+with it, on any node, ends the first. Each node keeps its live connections'
+client ids in the store, and puts them again every
+.B client_ids.refresh
+seconds (1 to 86400, default 3600). An entry lapses
+.B client_ids.expiry
+seconds after it was last put (2 to 604800, default 10800), which must be
+more than the refresh. A CONNECT whose client id cannot be written is
+refused as Server unavailable.
 .TP
 .BR log.* ", " node.*
 Dannan's, as every node program's: the log's level and format, the io
