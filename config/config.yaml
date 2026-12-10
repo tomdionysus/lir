@@ -13,6 +13,11 @@ cluster:
   # Nodes already in the cluster to meet first, as HOST:PORT; none for the
   # first node.
   bootstrap: []
+  # What opens the node's key custody, which its store is sealed under: the
+  # systemd credential the service loads. Make both once on each node, before
+  # its first start: lir-node(1), KEY CUSTODY.
+  custody:
+    credential: lir-custody
   listen:
     port: 7437
 
@@ -44,7 +49,7 @@ anonymous:
 
 # The node's Dagda store, which keeps the retained messages: its state is
 # under cluster.state, and its key is derived from cluster.key. It needs the
-# node's key custody (Dannan's cluster.custody.*, made by --init-custody).
+# node's key custody (cluster.custody, above).
 # A retained payload larger than a register's 64 KiB is kept in the DATA
 # directory, when one is given:
 # storage:
