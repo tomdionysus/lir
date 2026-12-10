@@ -1,6 +1,6 @@
 # Packaging
 
-Lir is packaged for Debian trixie, on arm64, to the stack's
+Lir is packaged for Debian trixie, on arm64 and amd64, to the stack's
 convention: Dannan's and Dagda's `debian/`, the coordinating session's
 record of 2026-11-20. The packages are:
 
@@ -60,6 +60,12 @@ dependencies by `apt-get build-dep`, Lir's packages, then lintian, failing
 on any lintian error or warning. A release's packages are built on a build
 node from its tag and staged for the tomcully.com apt repository, which the
 maintainer signs and publishes.
+A release's amd64 packages are built by `.github/workflows/deb.yml`, on a
+GitHub runner, as no build node is amd64. It is started by hand for a
+version and builds that tag, or the branch `deb/<version>` where an old
+release needs a packaging fix, with the tests and lintian as above:
+`gh workflow run deb.yml -f version=0.2.1`. Its packages are the run's
+artifact, staged and signed as the others are.
 `tools/ci.sh package` installs both into a prefix instead and builds the
 consumer in `test/package` from the prefix alone.
 
