@@ -61,6 +61,10 @@ the worktree `../lir-wt-clientids`:
 
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
+- basemind 0.34.0 is coming: the coordinator installs it and says when, and
+  this session is reopened to use it. Lir does not update basemind itself.
+  Long jobs on a build node run detached with a log file there, so that
+  closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
   four members up, in the majority and agreed on the roster.
 
@@ -328,7 +332,7 @@ Not reopened without asking the maintainer.
   orphaned, or Dagda's throw would go uncaught.
 - (2026-12-07, the maintainer, through the coordinator) Every project
   gets up to date on Dannan and Dagda first, and development unrelated to
-  that is paused. For Lir only Next 1 goes ahead (the Dagda 0.8.2 repin,
+  that is paused (item numbers here are that day's). For Lir only Next 1 goes ahead (the Dagda 0.8.2 repin,
   on unpacked debs until apt has it), with the one logged `ClientIds` run
   that proves the `held()` lead, and a fix by cause. Then Dannan 0.15.0
   and Dagda's post-quantum releases as each lands (Next 5, the
