@@ -44,6 +44,8 @@ class ClientIdSpace final : public contract::ClientIds {
     std::chrono::milliseconds expiry{std::chrono::hours(3)};
     // Keys one changed() call visits, a page at a time.
     size_t page = 256;
+    // Before a client id that could not be read is read again.
+    std::chrono::milliseconds retry{1000};
   };
 
   // `store` and `time` outlive it, and `executor`'s context, where every
