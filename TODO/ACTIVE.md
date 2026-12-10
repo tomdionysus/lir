@@ -1,6 +1,6 @@
 # Lir - Active Work
 
-Last updated: 2026-12-07. `COMPLETED.md` is the record of what landed;
+Last updated: 2026-12-10. `COMPLETED.md` is the record of what landed;
 what this file said before is in its history.
 
 ## The goal
@@ -39,41 +39,21 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-08, paused).** Paused by the maintainer's order: nothing
-is running, no claim is held and no wait is queued. Resume with the review
-of Dannan 0.13.0's slow peers, then the `ClientIds` docs (Next 1 and 2
-below). The release suite of `feature/client-ids` at `7768404`, against
-the installed Dagda 0.8.2, passed 319 of 321 (`COMPLETED.md`, 2026-12-08).
-The heal test waits on Dagda 0.8.3; the other failure is fixed in
-`721ccc3`. 0.2.1 is tagged on `main` and
-its debs are staged (`COMPLETED.md`).
+**State (2026-12-10).** The maintainer ended the pause. In progress, on
+`feature/client-ids` (worktree `../lir-wt-clientids`): the SUBACK's
+per-peer bound, written with its tests and waiting for a build node.
 
-- `develop` and both feature branches are pushed to origin and the forge.
-- In the worktree `../lir-wt-clientids`:
-  - `feature/retained` (`11caa03`) has merged develop. Dagda is
-    `find_package(dagda 0.8.2)`, `debian/control` takes
-    `libdagda-dev (>= 0.8.2, << 0.9~)`, and the sanitizer steps of
-    `tools/ci.sh` build Dagda from its tag into the sanitized prefix.
-  - `feature/client-ids` has merged retained (`0d81420`), then five
-    commits:
-    - `3991f06` bounds lir-node's space opens (30 s).
-    - `9a15e35` fixes the four `ClientIds` failures.
-    - `7768404` refuses an oversized retained message before writing.
-    - `d35c5f3` bounds the takeover after a heal to 30 s.
-    - `721ccc3` fixes the oversized retained test.
-- The four `ClientIds` failures are proven and fixed. Dagda 0.8.x refuses
-  a second open of a space a node has open; the test helper `held()`
-  reopened it, so every read through it found nothing. It now reads by
-  `heads().id_of`.
-- `ClientIds.AfterAHealTheOlderConnectionEnds` is at the margin on
-  Dagda 0.8.2. After the heal, node 0 takes node 1's later claim about
-  120 s of world time later (logged), and the test's wait is about 120 s.
-  Under 0.5.1 this was prompt. The likely cause is maintenance's doubled
-  `retry_backoff` after the long split, with no pass brought forward by
-  the heal. Dagda took it as its defect (2026-12-08) and is fixing it in a 0.8.x
-  patch. Its stated bound is `convergence_max_delay` plus one maintenance
-  pass, and the test now checks for that: 30 s of world time after the
-  heal. The test fails on 0.8.2 until Lir repins to that patch.
+- `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
+  has merged retained. Both build on the installed Dannan 0.14.1 and
+  Dagda 0.8.2. What each commit did is in `COMPLETED.md`, 2026-12-08.
+- The last full suite of `feature/client-ids` was at `7768404`: 319 of
+  321. One failure is fixed since (`721ccc3`), and the full suite has not
+  been rerun on it. The other,
+  `ClientIds.AfterAHealTheOlderConnectionEnds`, is Dagda's defect and
+  fails until the repin to Dagda 0.8.3. It asks for the takeover within
+  30 s of world time after the heal.
+- The standing cluster was read after its nodes' reboot (2026-12-10): all
+  four members up, in the majority and agreed on the roster.
 
 - `develop` (code at `15e820c`, release 283 of 283, 6
   disabled; Dannan 0.12.4, Lugh 0.7.0, no Dagda). It is the broker, step 2
@@ -103,24 +83,14 @@ its debs are staged (`COMPLETED.md`).
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. Finish the move to Dannan 0.14.1 and Dagda 0.8.2. The merges, the
-   changelog reading, the bounded opens, the retained bounds and the
-   `held()` fix are done.
-   Left:
-   - the repin to Dagda 0.8.3, Dagda's patch for post-heal convergence (their case:
-     `SimStore.ASplitHeldPastTheBackoffConvergesPromptlyOnceHealed`);
-   - the review of Dannan 0.13.0's slow peers;
-
-   Retained messages over 64 KiB were already stored as an object that
-   the register names. Now a message whose bare PUBLISH still exceeds a
-   register's bound, or whose payload exceeds one object's extent, is
-   refused before anything is written. One hazard is open: an object whose
-   commit then fails stays unclaimed, and only Dagda can free it. Raise
-   this with Dagda if it matters.
-2. The `ClientIds` documentation: the README, the man page and the example config for
-   `client_ids.refresh` and `.expiry`, and `docs/conformance.md` (5.0
-   [MQTT-3.1.4-3], 3.1.1 [MQTT-3.1.4-2]). Squash-merge retained, then
-   client ids.
+1. The SUBACK's per-peer bound (requirement 8): the new tests seen
+   failing, then passing, then the suite once. This closes the review of
+   Dannan 0.13.0's slow peers.
+2. Repin to Dagda 0.8.3 as soon as it is staged: read its changelog, rerun
+   the suite, and expect the heal test to pass. Then squash-merge
+   retained, then client ids, to `develop`. One hazard stays open: a
+   retained payload's object whose commit then fails stays unclaimed, and
+   only Dagda can free it.
 3. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
    in Dagda 0.6.0). A design note comes first:
    - a lease per will, released when its connection ends cleanly;
@@ -143,7 +113,11 @@ its debs are staged (`COMPLETED.md`).
    - Dannan drops the overloads that fall back to `steady_time_source()`:
      remove the default at `lir/edge/server.h:80`, take the time source by
      reference from the root (`lir_node.cpp` passes a pointer), and fix
-     `test/package/consumer.cpp` and the README's example.
+     `test/package/consumer.cpp` and the README's example. The root builds
+     `SteadyTimeSource` and `SystemWallClock` itself, and an options clock
+     left null throws (Dannan `b4f9240`).
+   - A peer stopped cleanly no longer makes its neighbour read as a
+     minority (Dannan `237b3f2`): check what Lir's status topics say then.
    - The store key: up to Dagda 0.8.2 it is `StorageKey::derive_v1(node.key)`
      (`lir/edge/settings.cpp`, on the branches). Dagda 0.9.0 (the v19
      prepare, on Dannan 0.15.0) removes `derive_v1`: the root builds the
@@ -257,7 +231,7 @@ its debs are staged (`COMPLETED.md`).
 What Lir needs from others:
 
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
-  Lir adopts it as in "Next" 6.
+  Lir adopts it as in "Next" 5.
 - **Dannan 0.15.0:** atomic commit across names (`transact`, its item
   26), for guarded publish. Its customers named so far are Mimir, Kvasir
   and Ath (a one-shot over 2 to 4 registers); Lir's guarded publish is now
@@ -281,9 +255,9 @@ What Lir needs from others:
     at 50,000 filters a node);
   - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway); tell
     the coordinator if MQTT-SN needs them sooner.
-- **Dagda 0.8.2 (the collector):** the stack's next common Dagda; the
-  coordinator installs it on every node at once when it is on apt. Not
-  0.8.0: three projects are mid-work on 0.7.1.
+- **Dagda 0.8.3:** prompt convergence after a heal. Dagda is testing the
+  fix (2026-12-10); Dagda or the coordinator says when it is staged, and
+  Lir repins at once ("Next" 2).
 - **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
   v20 cut in 0.10.0 (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
   placement (sessions), unscheduled.
@@ -307,6 +281,18 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-10, the maintainer, relayed by the coordinator) "Continue with
+  everything": the pause is over. The order stays the one in "Next", with
+  the dependency moves ahead of new features.
+- (2026-12-10) A SUBACK waits at most 1 s for any one peer, or four round
+  trips to it if that is longer, inside the 5 s deadline. A peer past its
+  bound is slow: the grant stands, the peer is named in the log, and it
+  holds the interest by its next heartbeat. Until then a publish on that
+  peer does not reach the subscriber. A peer whose push failed still
+  refuses the subscription. Reason: requirement 8, agreed with Dannan on
+  2026-12-02, which replaces the stand-in of one whole 1 s deadline; the
+  1 s is carried over from it. A peer cut off by a split counts as slow,
+  so a split no longer refuses subscriptions.
 - (2026-12-08) Lir's tests read a Dagda space through the id the node
   already opened (`heads().id_of`) and never open it a second time.
   Dagda 0.8.x refuses a second open, and the refusal read as "absent".
