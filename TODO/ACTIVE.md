@@ -39,11 +39,14 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the heal test, 10 times on
-Dagda `1d9ab558` with `feature/client-bounds` at `ddbbcbf`; Dagda 0.8.4's tag
-waits for it. It runs on a build node under the claim `bounds`
-(`/root/lir-work/simclock/heal084.log`, ends "FINISHED"); at a failure, send
-its log to Dagda and the coordinator and do not run it again. 0.3.0 is held for wills (Decisions).
+**State (2026-12-10).** In progress: `feature/client-bounds`
+(`8ec3989`) on Dagda `1d9ab558`, the commit to be tagged 0.8.4: its first
+build with the whole fix for the crash on stop, then the suite once and the
+stops under load. It runs on a build node under the claim `bounds` (2 cores,
+until 00:57Z on the 11th; release it at the end), in
+`/root/lir-work/simclock`, logs `bounds084.log` (ends "FINISHED") and
+`suite084.log`. A failure goes to Dagda's session if it is Dagda's.
+0.3.0 is held for wills (Decisions).
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
@@ -102,16 +105,10 @@ to both servers; each is cut from the one before:
     checking the code (the order for the file asks for it);
   - `manifest` on Dannan, Dagda, Lugh and Louhi, once each gives its own.
   Name or link only projects whose repository is public on GitHub.
-- The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
-  0.8.4). Each run converged about 24 s after the heal (worked out from run
-  times), against the test's 30 s and Dagda's bound of 10 s. Dagda has
-  reproduced it (2026-12-10): a split that starts while the space is being
-  founded takes 25 to 26 s to agree after the heal, the same split after
-  founding 0.3 to 4.8 s. Dagda and Dannan both wait up to 30 s on calls to
-  the peer that was cut off; which wait holds it back is not settled. The
-  heal is to end the wait, no bound is stretched, and Lir's 30 s stays.
-  Dagda sends the cause and the fix before it tags 0.8.4, and the repin
-  waits for both.
+- The heal test passes 10 of 10 on Dagda `1d9ab558`, each heal in under
+  0.3 s (`COMPLETED.md`, 2026-12-10). Dagda and the coordinator have the
+  times; nothing from Lir holds the 0.8.4 tag. No Lir test looks for objects
+  missing after a heal, or stops a node during a merge.
 - The suite's segfault came with Dannan's `b6377f0` and is gone with Dannan's
   locked simulated clock, which goes into 0.15.0. With both, all four
   slow-peer tests pass, so `feature/suback-bound` waits only for that tag.
@@ -126,8 +123,9 @@ to both servers; each is cut from the one before:
   first.
 - Intel packages (the maintainer, 2026-12-10): amd64 versions of all
   packages, built by `.github/workflows/deb.yml`, started by hand
-  (`docs/packaging.md`). 0.2.1's are built and staged beside its arm64 ones,
-  for the maintainer to sign. Every release from now on gets its amd64
+  (`docs/packaging.md`). 0.2.1's are signed but not
+  served yet (checked 2026-12-10: the amd64 index has 0.2.0 only); the
+  coordinator says when they are. Every release from now on gets its amd64
   packages straight after its tag. Whether 0.1.0 is published at all is with
   the maintainer.
 - Long jobs on a build node run detached with a log file there, so that
@@ -135,7 +133,7 @@ to both servers; each is cut from the one before:
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
   four members up, in the majority and agreed on the roster.
 
-- `develop` (code at `fbd37b6`, release 286 of 286, 6
+- `develop` (code at `a7ac823`, release 287 of 287, 6
   disabled; no Dagda). It is the broker, step 2
   of the design:
   - one client's protocol (`lir::broker::Link`) over Dannan's streams

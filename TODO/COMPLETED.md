@@ -11,6 +11,24 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (end of the night): the heal test on the commit to be Dagda 0.8.4
+
+`ClientIds.AfterAHealTheOlderConnectionEnds`, 10 of 10 on Dagda `1d9ab558`
+and Dannan 0.14.1, with `feature/client-bounds` at `ddbbcbf`: two simulated
+nodes, its 30 s bound unchanged.
+
+- From the heal to the takeover, in ms of world time: 281, 281, 275, 275,
+  287, 281, 281, 281, 268, 261.
+- The same commit of Lir failed it on Dagda 0.8.2, not over at 30 s. On
+  Dagda `dd8c200` it took about 24 s, with an older commit of Lir and the
+  same test.
+- Dagda's cause, from its changelog: one thread did convergence and the rest
+  of maintenance, which waits up to 30 s for a peer cut off. Convergence now
+  has a thread of its own.
+
+`LLMS.yaml` was read against `develop` the same night: its checker passes,
+every path exists, and nothing in it needed correcting.
+
 ## 2026-12-10 (end of the night): a stop waits for the last link however the drain ends
 
 `feature/stop-waits-always`, tip `b20d371`, merged `--no-ff` into `develop`.
