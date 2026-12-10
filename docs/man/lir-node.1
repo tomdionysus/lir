@@ -73,9 +73,16 @@ and
 (8080) when given a port. Also
 .BR mqtt.advertise ,
 .BR mqtt.client_certificates ,
-.B mqtt.maximum_packet_size
-and
-.BR mqtt.topic_alias_maximum .
+.BR mqtt.maximum_packet_size ,
+.BR mqtt.topic_alias_maximum ,
+.B mqtt.connections
+(10000), the most clients served at once over every listener,
+.B mqtt.subscriptions
+(1000), the most topic filters one client may hold, and
+.B mqtt.connect_deadline
+(10), the seconds a connection may take to be accepted. Each connection is a
+file descriptor: the limit on those must be above
+.BR mqtt.connections .
 .TP
 .B anonymous.*
 Clients that sign in with nothing are refused unless

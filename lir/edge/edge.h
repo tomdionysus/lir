@@ -22,6 +22,7 @@
 #include "lir/broker/seats.h"
 #include "lir/contract/authenticator.h"
 #include "lir/contract/connection.h"
+#include "lir/edge/websocket.h"
 #include "lir/system/views.h"
 
 // The MQTT edge of one node (the rewrite's design, "Connection"): each stream
@@ -74,7 +75,7 @@ class Edge {
   dannan::listen::StreamListener::Accepted accepted();
   void serve(std::shared_ptr<dannan::listen::Stream> stream);
   // The same for a listener of MQTT over WebSocket (edge/websocket.h).
-  dannan::listen::StreamListener::Accepted accepted_websocket();
+  dannan::listen::StreamListener::Accepted accepted_websocket(WebSocketLimits limits = {});
 
  private:
   broker::Delivery& _delivery;

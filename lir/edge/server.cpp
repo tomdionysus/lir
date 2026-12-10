@@ -7,6 +7,7 @@
 
 #include "lir/edge/server.h"
 
+#include <algorithm>
 #include <boost/asio/ip/address.hpp>
 #include <boost/asio/post.hpp>
 #include <stdexcept>
@@ -19,14 +20,19 @@ namespace lir::edge {
 
 namespace {
 
+// A slow reader is closed past the design's 4 MiB a client.
+constexpr size_t outbound_bound = 4u << 20;
+
 dannan::listen::ListenerConfig listener_config(const ServerConfig& config, std::string name, const Endpoint& endpoint) {
   dannan::listen::ListenerConfig out;
   out.name = std::move(name);
   out.host = endpoint.address;
   out.port = endpoint.port;
   out.close_bound = config.close_bound;
-  // A slow reader is closed past the design's 4 MiB a client.
-  out.outbound_bound = 4u << 20;
+  out.outbound_bound = outbound_bound;
+  // Above the clients served, so one too many is still told why; past it a
+  // connection is closed unread, as those that never send a CONNECT must be.
+  out.max_connections = config.connections + std::max<size_t>(config.connections / 10, 64);
   return out;
 }
 
@@ -90,7 +96,8 @@ void Server::start() {
   const auto host = advertised_host();
   for (auto& [transport, listener] : _listeners) {
     const bool websocket = transport == "ws" || transport == "wss";
-    listener->start(_io.get_executor(), websocket ? _edge.accepted_websocket() : _edge.accepted());
+    listener->start(_io.get_executor(),
+                    websocket ? _edge.accepted_websocket({_config.limits.connect_deadline, _config.close_bound, outbound_bound}) : _edge.accepted());
     endpoints[transport] = host_port(host, listener->port());
   }
   _started = true;
@@ -103,6 +110,8 @@ void Server::start() {
 void Server::tick() {
   dannan::json::object limits;
   limits["maximum_packet_size"] = static_cast<uint64_t>(_config.limits.maximum_packet_size);
+  limits["connections"] = static_cast<uint64_t>(_config.connections);
+  limits["subscriptions"] = static_cast<uint64_t>(_config.limits.subscriptions);
   limits["maximum_qos"] = static_cast<uint64_t>(0);
   limits["retain_available"] = false;
   limits["session_expiry"] = static_cast<uint64_t>(0);

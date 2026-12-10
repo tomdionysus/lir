@@ -88,6 +88,16 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   secure WebSocket (subprotocols `mqtt`, `mqttv3.1`). MQTT-SN 1.2 over UDP
   and DTLS. What "supports MQTT" means is
   [`conformance.md`](conformance.md).
+- **Limits**, each a node's setting and each in its `$lir/nodes/<id>`
+  (`limits`): `connections`, the clients served at once over all its
+  listeners, past which a CONNECT is answered 0x97 (3.x: return code 3), a
+  client reconnecting while its old connection still counts included;
+  `subscriptions`, the topic filters one client holds, past which a filter is
+  answered 0x97 (3.1.1: 0x80; 3.1 has no failure code, so the connection is
+  closed) and replacing one already held is not; `maximum_packet_size`. A
+  connection not accepted within the connect deadline (10 s, and as long
+  before it for a WebSocket handshake) is closed, and so is a reader with
+  more than 4 MiB waiting for it, over every transport.
 - **Signing in:** a Lugh access token as the CONNECT password, or by the
   MQTT 5 authentication method, when the Lugh plugin is on; anonymous
   clients refused unless a node allows them, then held to configured

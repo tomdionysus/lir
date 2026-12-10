@@ -52,8 +52,9 @@ class Link : public std::enable_shared_from_this<Link> {
     // The most topic aliases a 5.0 client may set on its connection, told
     // to it in CONNACK; 0: none.
     uint16_t topic_alias_maximum = 64;
-    // How long a connection may take to be accepted, from its opening to the
-    // end of its CONNECT and any authentication exchange, before it is closed.
+    // How long a link waits for its CONNECT and any authentication exchange
+    // before it closes the connection. A WebSocket handshake, which comes
+    // before the link, has as long again.
     std::chrono::milliseconds connect_deadline{10000};
     // The most filters one client may hold; one past them is refused.
     size_t subscriptions = 1000;

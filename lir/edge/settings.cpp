@@ -62,6 +62,9 @@ void add_settings(config::Reader& reader) {
            setting("mqtt.client_certificates", Kind::value, "never, optional or required, on mqtts and wss"),
            setting("mqtt.maximum_packet_size", Kind::value, "bytes, 128 to 268435455"),
            setting("mqtt.topic_alias_maximum", Kind::value, "the most topic aliases a client may set, 0 to 65535"),
+           setting("mqtt.connections", Kind::value, "the most clients served at once, over every listener"),
+           setting("mqtt.subscriptions", Kind::value, "the most topic filters one client may hold"),
+           setting("mqtt.connect_deadline", Kind::value, "seconds a connection may take to send its CONNECT and be authenticated"),
            setting("anonymous.allow", Kind::toggle, "whether clients with no credential are served"),
            setting("anonymous.publish", Kind::list, "topic filters an anonymous client may publish to"),
            setting("anonymous.retain", Kind::list, "topic filters an anonymous client may retain on"),
@@ -117,6 +120,9 @@ LirSettings lir_settings(const config::Settings& settings) {
   server.limits.maximum_packet_size =
       static_cast<uint32_t>(settings.number("mqtt.maximum_packet_size", 128, 268435455).value_or(server.limits.maximum_packet_size));
   server.limits.topic_alias_maximum = static_cast<uint16_t>(settings.number("mqtt.topic_alias_maximum", 0, 65535).value_or(server.limits.topic_alias_maximum));
+  server.connections = static_cast<size_t>(settings.number("mqtt.connections", 1, 1'000'000).value_or(server.connections));
+  server.limits.subscriptions = static_cast<size_t>(settings.number("mqtt.subscriptions", 1, 1'000'000).value_or(server.limits.subscriptions));
+  if (const auto deadline = settings.number("mqtt.connect_deadline", 1, 3600)) server.limits.connect_deadline = std::chrono::seconds(*deadline);
 
   auth::Filters filters;
   filters.publish = settings.list("anonymous.publish");

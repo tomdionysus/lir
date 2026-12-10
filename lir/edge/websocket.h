@@ -7,9 +7,13 @@
 
 #pragma once
 
+#include <chrono>
+#include <cstddef>
+#include <functional>
 #include <memory>
 #include <string_view>
 
+#include "dannan/context.h"
 #include "dannan/listen/stream.h"
 #include "lir/broker/link.h"
 
@@ -25,10 +29,21 @@ namespace lir::edge {
 inline constexpr std::string_view mqtt_subprotocol = "mqtt";
 inline constexpr std::string_view mqtt31_subprotocol = "mqttv3.1";
 
+// What one connection may take. The stream's own bounds do not cover it:
+// Beast writes past Stream::send().
+struct WebSocketLimits {
+  // From the stream's start to the end of the handshake.
+  std::chrono::milliseconds handshake_deadline{10000};
+  // For what is queued and the closing handshake, once the link has closed.
+  std::chrono::milliseconds close_bound{2000};
+  // Bytes held for a slow reader before it is closed at once.
+  size_t outbound_bound = 4u << 20;
+};
+
 // Takes the WebSocket handshake on `stream`, then makes its link with
 // `make` (given the connection to answer through) and serves it. On the
-// stream's strand, which becomes the link's.
+// stream's strand, which becomes the link's. `time` outlives the stream.
 using MakeLink = std::function<std::shared_ptr<broker::Link>(std::shared_ptr<contract::Connection>)>;
-void serve_websocket(std::shared_ptr<dannan::listen::Stream> stream, MakeLink make);
+void serve_websocket(std::shared_ptr<dannan::listen::Stream> stream, dannan::Time& time, WebSocketLimits limits, MakeLink make);
 
 }  // namespace lir::edge

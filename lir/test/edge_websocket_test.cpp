@@ -344,5 +344,20 @@ TEST(EdgeWebSocket, ASlowReaderIsClosed) {
   EXPECT_TRUE(cluster.world.run_until([&] { return server.listener_of("ws")->counters().open == 0; }, max_steps));
 }
 
+// A client that stops reading cannot hold its connection open once its link
+// has closed it: here at one and a half keep-alives [MQTT-3.1.2-22].
+TEST(EdgeWebSocket, AStalledClientIsClosedWithinTheBound) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  WsClient client(cluster, 0);
+  ASSERT_TRUE(client.handshaken());
+  mqtt::Connect connect;
+  connect.keep_alive = 1;
+  client.send(connect);
+  client.expect<mqtt::Connack>();
+  client.link()->stall();
+  EXPECT_TRUE(cluster.world.run_until([&] { return cluster.servers[0]->listener_of("ws")->counters().open == 0; }, max_steps));
+}
+
 }  // namespace
 }  // namespace lir::edge
