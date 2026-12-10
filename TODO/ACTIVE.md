@@ -39,11 +39,13 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** The maintainer ended the pause. The SUBACK's
-per-peer bound is written and proven. In progress: the
-simulated-clock check, running on a build node. The next step after it waits
-for Dagda to settle 0.8.3. The branches, each cut from the one before, all in
-the worktree `../lir-wt-clientids`:
+**State (2026-12-10).** In progress: ten runs of the heal test on Dagda's
+fixed simulation fixture, on a build node. Then, as cores come free and in
+this order: prove the hosted CI job in a container, commit it with
+`CONTRIBUTING.md` and watch its first run; build and test
+`feature/client-bounds`. The repin, the merges and wills wait on Dagda. The
+branches, each cut from the one before, all in the worktree
+`../lir-wt-clientids` except the last:
 
 - `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
   has merged retained. Both build on the installed Dannan 0.14.1 and
@@ -62,6 +64,8 @@ the worktree `../lir-wt-clientids`:
 
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
+- `feature/client-bounds` (`f2f8155`, cut from client-ids, worktree
+  `../lir-wt-bounds`): the client limits, never compiled ("Next" item 3).
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
@@ -435,6 +439,15 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-10, the maintainer; relayed, then confirmed here) "we need intel
+  versions of all the packages - and all the versions of all the packages."
+  They are built on GitHub's runners by a workflow started by hand, as no
+  build node is amd64; the maintainer signs and publishes them as before.
+  This replaces "arm64 only", in the decision below and in that of
+  2026-12-07, for packages.
+- (2026-12-10, the maintainer) On wills, Lir waits for Dagda: a limit on
+  leases that only fills is for Dagda to justify or fix, not for Lir to
+  design round. Dagda fixes it.
 - (2026-12-10, the maintainer; relayed, then confirmed here) "There absolutely
   should be Github CI. But it should work properly." Every project has CI on
   `develop` and `main` only, and it passes. It is not a release gate:
