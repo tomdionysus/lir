@@ -31,6 +31,9 @@
 //     (8443) when given their pair; ws (8080) when given a port.
 //   mqtt.advertise, mqtt.client_certificates (never, optional, required),
 //     mqtt.maximum_packet_size, mqtt.topic_alias_maximum
+//   mqtt.connections, mqtt.subscriptions, mqtt.connect_deadline: the most
+//     clients served at once, the most filters one may hold, and the seconds
+//     a connection has to be accepted.
 //   anonymous.allow, anonymous.publish, anonymous.retain, anonymous.subscribe
 //   lugh.issuers, lugh.audience, lugh.ca (with the Lugh plugin)
 //   storage.data.path, storage.data.limit, storage.data.reserve_free: the
