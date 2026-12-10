@@ -110,10 +110,12 @@ the worktree `../lir-wt-clientids`:
   `build/ci/container-test.sh <checkout>`. An x86-64 job can follow once the
   arm64 one passes (the coordinator: `libdannan-dev` 0.14.1 is on apt for
   amd64); it cannot be proven on a build node first.
-- Intel packages (the maintainer, relayed 2026-12-10): all packages are to
-  have amd64 versions too, Lir 0.2.1 in the first batch. Not built yet: the
-  coordinator is asking him where those builds run, and whether 0.1.0,
-  staged but never published, is included.
+- Intel packages (the maintainer, relayed 2026-12-10): amd64 versions of
+  all packages, built on GitHub's runners by a workflow started by hand. Lir
+  owes 0.2.1; whether 0.1.0 is published at all is with the maintainer. The
+  draft is `build/ci/deb.yml`, git-ignored, not run. Steps: commit it to
+  `develop`, start it for 0.2.1, stage only `*_amd64.deb`, send the
+  coordinator the run and the sha256s.
 - Done while the cores are busy (the maintainer, relayed 2026-12-10: get on
   with whatever can be done while waiting on the cluster): the client limits
   are written on `feature/client-bounds`, never compiled ("Next" item 3),
@@ -162,8 +164,9 @@ the worktree `../lir-wt-clientids`:
    only Dagda can free it.
 2. Wills: the design is `TODO/2026-12-10-wills.md`, not built. It
    recommends one lease per node with the wills in a register space, in
-   place of a lease per will; three questions there are the maintainer's
-   and two are Dagda's.
+   place of a lease per will. Four questions there are the maintainer's.
+   It waits on Dagda for a register put that answers that another node
+   holds it, without a majority.
 3. Bound what one client, or many, can take from a node; for 0.3.0 (the
    coordinator's finding, 2026-12-10: `docs/contract.md`, section 6, says no
    limit is set, and a node may admit anonymous clients). Tests first:
