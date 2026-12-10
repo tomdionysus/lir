@@ -11,6 +11,23 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (later that night): the client limits tested
+
+- `feature/client-bounds` at `682907a`, built with warnings as errors on
+  Dannan 0.14.1 and Dagda 0.8.2: 334 run, 333 passed, 1 failed
+  (`ClientIds.AfterAHealTheOlderConnectionEnds`, expected on this Dagda),
+  6 disabled.
+- `EdgeWebSocket.ASlowReaderIsClosed` had failed with and without the limits
+  for a fault of the test client's: two writes at once on one connection
+  interleaved. With writes in order it passes, and fails when the WebSocket
+  bound is taken out.
+- Memory, one node, 5000 idle plain MQTT clients: 2.8 MiB to 125.9 MiB, 25.2
+  KiB each (RssAnon, settled). The run also showed that a node loses client
+  id changes under load (`ACTIVE.md`, "Resume here").
+- Branches: the forge had lacked one commit of the dependabot branch and the
+  commits of closed pull requests 1 and 2, now kept there as `github-pull/1`
+  (`c8ce371`) and `github-pull/2` (`3994c2a`).
+
 ## 2026-12-10 (late night): the client limits written, the wills designed
 
 Nothing here has been compiled or run; the gate counts stay those of

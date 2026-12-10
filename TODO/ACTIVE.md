@@ -39,7 +39,8 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: `feature/client-bounds`,
+**State (2026-12-10).** In progress: a lost takeover on
+`feature/client-ids` (the next bullet), then `feature/client-bounds`,
 built and tested on a build node, then memory per connection and
 subscription measured to settle its defaults. 0.3.0 is held for wills
 (Decisions). The repin, the merges and wills wait on Dagda. The
@@ -63,19 +64,43 @@ branches, each cut from the one before, all in the worktree
 
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
-- `feature/client-bounds` (`682907a`, cut from client-ids, worktree
-  `../lir-wt-bounds`): the client limits ("Next" item 3). On the commit
-  with the tests alone (`28dd2f3`) 11 of its 12 new tests fail and the
-  twelfth guards an accepted client and passes. One of the 11,
-  `EdgeWebSocket.ASlowReaderIsClosed`, failed for a fault of the test
-  client's, not for want of the bound: it wrote two packets at once, and a
-  512 KiB PUBLISH and the PINGREQ after it interleaved. `682907a` writes
-  them in order and the test passes. Running, detached: the suite on
-  `682907a`, then that test with the bound taken out, which must fail, in
-  `lir-work/bounds/run3.log` (1 core claimed as `bounds`; ends on a line
-  starting `FINISHED`). The suite on `f2f8155`: 332 passed, 2 failed (that
-  test and the heal test), 6 disabled. Then the memory measurement,
-  `build/ci/memory.py`.
+- A lost takeover, found by the memory measurement (5000 connects on one
+  node: 4735 of the client ids' changes were not read). A notice's heads are
+  held only "when it is told" (Dagda's `Context::Heads::changed`); a node
+  busy enough to read it later finds them gone, and
+  `ClientIdSpace::Inner::read_changes` logs a warning and drops the change.
+  A takeover in it is missed until the refresh, an hour
+  [MQTT-3.1.4-3]. The fix, in `lir/broker/client_ids.cpp`, not yet written:
+  - `moved()` merges a notice into the one already waiting (extends its
+    `after`), so at most two are kept;
+  - a change that cannot be read is followed by a read of every live
+    connection's register at the current view, one after another, through
+    `apply()`; what was waiting is dropped first, being older than those
+    reads. A read that does not finish is tried again after a wait on the
+    node's time, never dropped.
+  The test is written, not yet built, uncommitted in `../lir-wt-bounds`
+  (switched to `feature/client-ids` for this):
+  `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, with a
+  `slow_node` for `test::StoreCluster` whose client ids' executor is held.
+  Build it without the fix and see it fail; write the fix; run `ClientIds.*`
+  and the suite; commit on `feature/client-ids`; merge that into
+  `feature/client-bounds` and `feature/suback-bound`.
+- `feature/client-bounds` (its tip adds a comment to the tested `682907a`;
+  cut from client-ids): the client limits ("Next" item 3), tested. The suite:
+  333 passed, the heal test failed as expected, 6 disabled. With the
+  WebSocket bound taken out, `EdgeWebSocket.ASlowReaderIsClosed` fails.
+  Measured, one node, 5000 idle plain MQTT clients: 25.2 KiB each. Memory per
+  subscription comes last in `lir-work/bounds/memory.log` on the node
+  that built it (1 core claimed as `bounds`; release it after). Then settle
+  the three defaults and write them in the docs.
+- Found with it: connecting slows as clients are added, from about 60 a
+  second to 25 at 4000, on one core at nice 19. Not looked into; measure it
+  again once the lost changes are fixed.
+- Found with it: a node with a store needs its key custody made once
+  (`lir-node --init-custody`, with a passphrase or a credential), and no
+  Lir document or package script says so. Say it in `lir-node.1`,
+  `docs/packaging.md` and `config.yaml`, and settle what the package does,
+  before 0.3.0.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
