@@ -350,9 +350,9 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
             [weak, token, filter](const mqtt::Publish& publish, const std::string& publisher) {
               if (auto self = weak.lock()) self->deliver(token, filter, publish, publisher);
             },
-            _limits.subscribe_deadline, _strand,
+            _limits.subscribe_deadline, _limits.subscribe_peer_bound, _strand,
             [weak, token, filter](dannan::membership::Pushed pushed) {
-              if (auto self = weak.lock()) self->on_held(token, filter, !pushed.missed.empty(), pushed.slow.size());
+              if (auto self = weak.lock()) self->on_held(token, filter, pushed);
             });
       } catch (const std::invalid_argument&) {
         answer(suback, i, reason::topic_filter_invalid);
@@ -384,18 +384,19 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
   answer(suback, subscribe.subscriptions.size(), reason::granted_qos_0);
 }
 
-void Link::on_held(uint64_t token, const std::string& filter, bool missed, size_t slow) {
+void Link::on_held(uint64_t token, const std::string& filter, const dannan::membership::Pushed& pushed) {
   auto it = _filters.find(filter);
   if (it == _filters.end() || it->second.token != token) return;
-  if (missed) {
-    // Not every node holds it by the deadline: a publish made now might not
-    // reach it, so the SUBACK cannot say granted.
+  if (!pushed.missed.empty()) {
+    // A node did not take it: a publish made there now might not reach it, so the SUBACK cannot say granted.
     _logger.debug(_peer.address + ": subscription to " + filter + " not held in time");
     return drop(it, reason::unspecified_error);
   }
   // A slow peer (Dannan 0.13.0) was sent the interest and holds it once it
-  // lands; it is not waited for, and the grant stands.
-  if (slow > 0) _logger.debug(_peer.address + ": subscription to " + filter + " granted with " + std::to_string(slow) + " slow peer(s)");
+  // lands, or by its next heartbeat; it is not waited for, and the grant
+  // stands.
+  for (const auto& peer : pushed.slow)
+    _logger.debug(_peer.address + ": subscription to " + filter + " granted before slow node " + dannan::identity::to_string(peer) + " held it");
   it->second.held = true;
   auto waiting = std::move(it->second.waiting);
   it->second.waiting.clear();

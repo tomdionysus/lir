@@ -48,6 +48,9 @@ class Link : public std::enable_shared_from_this<Link> {
     uint32_t maximum_packet_size = 1024 * 1024;
     // How long a SUBACK waits for the cluster to hold a new subscription.
     std::chrono::milliseconds subscribe_deadline{5000};
+    // How long it waits for any one peer within that (requirement 8). Past
+    // it the peer is slow: the SUBACK goes without it.
+    dannan::net::PeerBound subscribe_peer_bound{.per_peer = std::chrono::milliseconds(1000)};
     // The most topic aliases a 5.0 client may set on its connection, told
     // to it in CONNACK; 0: none.
     uint16_t topic_alias_maximum = 64;
@@ -119,7 +122,7 @@ class Link : public std::enable_shared_from_this<Link> {
   void claimed(contract::ClientIds::Claim claim, std::shared_ptr<const contract::Grant> grant, std::optional<mqtt::Bytes> data);
   void refuse_connect(uint8_t reason);
   void on_subscribe(const mqtt::Subscribe& subscribe);
-  void on_held(uint64_t token, const std::string& filter, bool missed, size_t slow);
+  void on_held(uint64_t token, const std::string& filter, const dannan::membership::Pushed& pushed);
   void answer(uint64_t suback, size_t index, uint8_t reason);
   void on_unsubscribe(const mqtt::Unsubscribe& unsubscribe);
   void on_publish(const mqtt::Publish& publish);
