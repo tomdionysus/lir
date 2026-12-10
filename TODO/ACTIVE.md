@@ -39,8 +39,8 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the client limits'
-branch tested with the takeover fix merged in. 0.3.0 is held for wills
+**State (2026-12-10).** In progress: a node with
+3000 or more clients crashes as it stops (below). 0.3.0 is held for wills
 (Decisions). The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except `feature/client-ids` and
@@ -61,23 +61,24 @@ branches, each cut from the one before, all in the worktree
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-- A lost takeover, found by the memory measurement, is fixed on
-  `feature/client-ids` (`e921cfe`, `COMPLETED.md`) and merged into the other
-  two. Running: `feature/client-bounds` merged with it (`9f9e2c8`), by
-  `lir-work/bounds/merged.sh` on the node that built it (claim `bounds`, 1
-  core): the suite, where only the heal test may fail, then 5000 connects
-  measured again. Its log is `merged.log`.
-- `feature/client-bounds` (its tip adds a comment to the tested `682907a`;
-  cut from client-ids): the client limits ("Next" item 3), tested. The suite:
-  333 passed, the heal test failed as expected, 6 disabled. With the
-  WebSocket bound taken out, `EdgeWebSocket.ASlowReaderIsClosed` fails.
-  Measured, one node, 5000 idle plain MQTT clients: 25.2 KiB each,
-  and 1.2 KiB for each subscription (10 clients with
-  1000 each). The
-  defaults stay (Decisions), and the docs give them and the figures.
-- Found with it: connecting slows as clients are added, from about 60 a
-  second to 25 at 4000, on one core at nice 19. Not looked into; measure it
-  again once the lost changes are fixed.
+- **A crash on stop, not explained yet.** On `feature/client-bounds`
+  (`9f9e2c8`), SIGTERM to a node of one with idle clients: 100 and 1000 stop
+  cleanly in 0.3 s; 3000 and 5000 end in a segmentation fault within 0.4 s.
+  Once, on a busy machine, with 5000 clients and 10000 subscriptions, it did
+  not stop in 60 s and was killed. Not known: whether it is older than the
+  takeover fix or the client limits (the run before both stopped, its exit
+  code not recorded). To be read: `lir-work/bounds/stacks.txt` and
+  `crash.log` on the node that built it, from a core dump (`crash.sh`;
+  `memory.py LIR_NODE WORK_DIR CLIENTS 0 1` reproduces it and prints the
+  exit code). Suspects, from `tools/lir_node.cpp`'s `on_stop`: work still in
+  flight when the store is destroyed. `ClientIdSpace::Inner` outlives its
+  space through its own callbacks and holds the store by reference, and
+  `read_changes` and `apply` do not ask `stopping()`. Then: a failing test,
+  the fix on the oldest branch that has the fault, and merge down.
+- `feature/client-bounds` (`9f9e2c8`): the client limits ("Next" item 3)
+  with the takeover fix and key custody merged in. The suite: 334 passed, the
+  heal test failed as expected, 6 disabled. `feature/suback-bound`
+  (`3e6f2bf`) has the same merges and has not been built since.
 - Key custody, which a node with a store needs before its first start, is now
   loaded by the service from a sealed systemd credential, and `lir-node(1)`
   gives the command (`feature/retained`, `COMPLETED.md`). It is

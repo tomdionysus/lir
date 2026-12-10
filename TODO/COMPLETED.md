@@ -34,6 +34,11 @@ later one may supersede it. The first Lir's record (2026-11-03 to
     cannot be read is followed by a read of every live client id.
   - The suite with it: 322 run, 321 passed, 1 failed (the heal test, expected
     on this Dagda), 6 disabled.
+- The two merged, `feature/client-bounds` at `9f9e2c8`: 335 run, 334 passed,
+  1 failed (the heal test), 6 disabled. Measured again, memory is the same: 25.2
+  KiB a client, 1203 bytes a subscription. Connecting slowed with the
+  machine's other work, not with the fix: 4050 clients took 109 s before it,
+  then 156 s and 51 s with it.
 - Key custody (`feature/retained`): the unit has
   `ImportCredential=lir-custody`, the shipped `config.yaml` names it, and
   postinst, `docs/packaging.md` and `lir-node(1)` say how to make it. Tried on
