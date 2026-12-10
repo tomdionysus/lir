@@ -42,7 +42,7 @@ In short (the maintainer, 2026-11-19 and 20):
 **State (2026-12-10).** The maintainer ended the pause. The SUBACK's
 per-peer bound is written and proven. In progress: the
 simulated-clock check, running on a build node. The next step after it waits
-for Dagda 0.8.3. The branches, each cut from the one before, all in
+for Dagda to settle 0.8.3. The branches, each cut from the one before, all in
 the worktree `../lir-wt-clientids`:
 
 - `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
@@ -65,9 +65,11 @@ the worktree `../lir-wt-clientids`:
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
-- Dagda 0.8.3 is tagged and its debs are building; the coordinator says
-  when they are staged. Nobody installs it on a build node before then: Lir
-  unpacks it under its own work directory (the coordinator, 2026-12-10).
+- Dagda 0.8.3's fix for convergence after a heal is in doubt (the
+  coordinator, 2026-12-10): its own test of it failed in one package build
+  and passed in another. Lir does not repin or merge until Dagda reports; it
+  may become 0.8.4. Nobody installs it on a build node before the
+  coordinator lifts the hold.
 - `LLMS.yaml` is on `develop`, in the detail the maintainer asked for and
   for 0.3.0, the next tag. It refers and does not contain (his ruling,
   2026-12-10: "the file should REFER to other things"); its maximum is 1 MB. Three later edits are known: the merge
@@ -76,13 +78,14 @@ the worktree `../lir-wt-clientids`:
   test proves a client listener negotiates it (Lugh finds that 0.14.1 sets no
   groups, so OpenSSL's defaults apply; not checked in Lir); 0.3.0 adds the `lir` package
   and drops "no release holds the broker".
-- Running, detached, on a build node (2 cores claimed to 19:15Z):
-  `lir-work/simclock/run.sh`, which builds Dannan 0.14.1 with its
-  simulated-clock fix (`b6377f0`), Dagda 0.8.3 from its tag on that, and
-  `f6b7dea`, then runs the four slow-peer tests and the suite. `run.log` there
-  ends with a line starting `FINISHED`. A slow-peer failure goes to Dannan, a
-  heal-test failure to Dagda; then the claim is released and the result
-  recorded.
+- Running, detached, on a build node (2 cores claimed to 19:51Z):
+  `lir-work/simclock/run2.sh`: `f6b7dea` on Dannan 0.14.1 with its
+  simulated-clock fix (`b6377f0`) and Dagda 0.8.3 from its tag, built on
+  that Dannan. It runs the slow-peer tests, the suite, then the heal test ten
+  times. `run2.log` ends with a line starting `FINISHED`. The first run
+  (`run.log`) linked the installed Dagda 0.8.2 by mistake and counts for
+  nothing. The heal test's result goes to Dagda and the coordinator either
+  way, with its log if it fails.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -116,7 +119,9 @@ the worktree `../lir-wt-clientids`:
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. Repin to Dagda 0.8.3 as soon as it is staged: read its changelog, rerun
+1. Repin to Dagda 0.8.3, or 0.8.4, once Dagda has settled its heal and the
+   coordinator says it is staged. Lir asks for an exact version, so
+   `LIR_DAGDA_VERSION` moves too. Read its changelog, rerun
    the suite, and expect the heal test to pass. Then squash-merge
    retained, then client ids, to `develop`. The SUBACK bound is
    not merged then: it waits for Dannan 0.15.0 (item 5). One hazard stays open: a
@@ -138,7 +143,8 @@ the worktree `../lir-wt-clientids`:
      connections that never send a CONNECT.
    - Subscriptions per client: a setting with a default. Past it a SUBACK
      refuses that filter with 0x97 (3.1.1: 0x80). 3.1 has no failure code, so
-     it needs its own answer. Replacing a held filter is never refused.
+     the connection is closed, as it is now
+     for a filter not authorized. Replacing a held filter is never refused.
    - Found on 2026-12-10 by reading `develop`, not yet shown by a test:
      - A connection that never sends a CONNECT is kept for ever: the
        keep-alive starts only once one is accepted (`lir/broker/link.cpp:253`),
