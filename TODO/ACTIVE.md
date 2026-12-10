@@ -61,15 +61,9 @@ the worktree `../lir-wt-clientids`:
 
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
-- basemind 0.34.0 is installed (the coordinator, 2026-12-10), and the
-  session is reopened to use it. Its tools are now `code_grep`,
-  `code_symbols`, `code_refs`, `code_outline`, `code_read`, `git_log`,
-  `git_blame` and `git_diff`. With no index, the old daemon is still
-  running: wait, then run `basemind scan` once. Lir does not update
-  basemind itself.
-- To ask the maintainer once reopened: whether Lir may put the new tool
-  names in its CLAUDE files and `.claude` permissions. The coordinator
-  asked for it, but changing those files needs the maintainer's own word.
+- basemind stays at 0.26.0 with its present tool names (the coordinator,
+  2026-12-10): 0.34.0 has no build for this machine and was rolled back.
+  Nothing needs reopening or renaming. Lir does not update it itself.
 - Dagda 0.8.3 is tagged and its debs are building; the coordinator says
   when they are staged.
   Long jobs on a build node run detached with a log file there, so that
