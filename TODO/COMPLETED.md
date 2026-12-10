@@ -11,6 +11,233 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (end of the night): a crash on stop with many clients, fixed
+
+- A node of `develop` stopped with 3000 idle clients (twice) or 5000 (once)
+  ended in a segmentation fault each time. The server called its stop done
+  when its listeners had closed their streams, and a link learns of that from
+  a completion queued on its own strand; the node then destroyed what the
+  late links refer to. The edge now counts each stream until its link is
+  destroyed, and the stop waits for that count. It also replaces a plain
+  countdown that several listeners could change at once.
+- With the fix (`0b3647a`, merged as `fbd37b6`): the same three stops exit 0,
+  in 0.2 s at most. Release build, the suite: 286 run, 286 passed, 6 disabled.
+- `Edge.IsIdleOnlyOnceTheLastLinkIsGone` fails with the wait taken out. The
+  two `AStopIsDoneOnceNoLinkIsLeft` pass with and without the fix, for the
+  simulation's one thread never closes a link late: they hold the contract,
+  and the proof of the crash's fix is the node's stops.
+
+## 2026-12-10 (later that night): the client limits tested
+
+- `feature/client-bounds` at `682907a`, built with warnings as errors on
+  Dannan 0.14.1 and Dagda 0.8.2: 334 run, 333 passed, 1 failed
+  (`ClientIds.AfterAHealTheOlderConnectionEnds`, expected on this Dagda),
+  6 disabled.
+- `EdgeWebSocket.ASlowReaderIsClosed` had failed with and without the limits
+  for a fault of the test client's: two writes at once on one connection
+  interleaved. With writes in order it passes, and fails when the WebSocket
+  bound is taken out.
+- Memory, one node, 5000 idle plain MQTT clients: 2.8 MiB to 125.9 MiB, 25.2
+  KiB each (RssAnon, settled); then 10 of them with
+  1000 subscriptions each, 1196 bytes a subscription.
+- A takeover lost under load, on `feature/client-ids`. The measurement logged
+  4735 client id changes not read: a store holds the heads a notice names only
+  when it tells of them, and the change was dropped, so a takeover in it stood
+  until the hourly refresh [MQTT-3.1.4-3].
+  - The test (`4b6bd70`), `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`,
+    failed without the fix: the older connection stayed open.
+  - The fix (`e921cfe`): waiting notices are merged into one, and a change that
+    cannot be read is followed by a read of every live client id.
+  - The suite with it: 322 run, 321 passed, 1 failed (the heal test, expected
+    on this Dagda), 6 disabled.
+- The two merged, `feature/client-bounds` at `9f9e2c8`: 335 run, 334 passed,
+  1 failed (the heal test), 6 disabled. Measured again, memory is the same: 25.2
+  KiB a client, 1203 bytes a subscription. Connecting slowed with the
+  machine's other work, not with the fix: 4050 clients took 109 s before it,
+  then 156 s and 51 s with it.
+- Key custody (`feature/retained`): the unit has
+  `ImportCredential=lir-custody`, the shipped `config.yaml` names it, and
+  postinst, `docs/packaging.md` and `lir-node(1)` say how to make it. Tried on
+  a build node with the shipped configuration and a transient service: the
+  documented command seals the root, the node opens it and serves; without the
+  credential, or without custody, it says so and exits 1; a second
+  `--init-custody` is refused. Not tried: the installed package itself, which
+  0.3.0's package step is to do.
+- Branches: the forge had lacked one commit of the dependabot branch and the
+  commits of closed pull requests 1 and 2, now kept there as `github-pull/1`
+  (`c8ce371`) and `github-pull/2` (`3994c2a`).
+
+## 2026-12-10 (late night): the client limits written, the wills designed
+
+Nothing here has been compiled or run; the gate counts stay those of
+`f6b7dea` (322 passed, 3 failed, 6 disabled).
+
+- `feature/client-bounds`, cut from client-ids: limits on connections,
+  subscriptions, the time to CONNECT, what is kept before the CONNACK, and a
+  WebSocket client that stops reading. Tests and interface in `28dd2f3`, the
+  behaviour in `ed1d9d6`, then the service files' open-file limit and
+  `retain_available` in the figures. Two faults were found by reading
+  `websocket.cpp` and fixed with it: a stalled client could hold a closing
+  connection open for ever, and a read that succeeded after a failed write
+  dropped the link without `closed()`, leaving its subscriptions and client
+  id held.
+- `TODO/2026-12-10-wills.md`: the design of wills, with three questions for
+  the maintainer and two for Dagda.
+- The heal test on unmodified Dannan 0.14.1 and Dagda 0.8.3 fails 2 of 2, not
+  converged 30 s of world time after the heal. Dannan's clock change is
+  therefore not its cause.
+- 0.2.1's amd64 packages: run 48628927383 of `deb.yml`, from the tag on
+  Dannan 0.14.1, tests 150 of 150 (as on arm64), lintian clean. Staged, the
+  five sha256s the same in the run, the download and the staged files.
+- With six minutes allowed, the same build converges 115.2 s, 115.1 s and
+  116.3 s after the heal (121 to 122 s after the split; the third under a
+  debugger). In the traced run no node entered Dagda's
+  `Exchange::wait_call` for 118 s across the heal. A limit of two minutes
+  fits; which one is not shown.
+- On Dagda's fixed fixture (`dd8c200`) the heal test passes 10 of 10, 31.5 s
+  to 32.9 s of real time each, which puts convergence about 24 s after the
+  heal.
+- Branch deleted on origin, the forge and locally, fully merged into `main`
+  and `develop`: `release/0.2.1`, tip `566ac76`.
+- Hosted CI's commands in a clean `debian:trixie` container on a build node,
+  develop at `ce1bc12` on the published Dannan 0.14.1: 283 of 283, 6
+  disabled.
+- With Dannan's `b6377f0` the client-id test that crashed alone crashes 3 of
+  3; with Dannan's locked simulated clock added it passes 10 of 10, and the
+  suite runs through once: 325 run, 324 passed, 6 disabled. The failure is
+  the heal test, on Dagda 0.8.3's fixture. All four slow-peer tests pass.
+- The suite on unmodified Dannan 0.14.1 and Dagda 0.8.3 (`f6b7dea`): 325
+  run, 322 passed, 3 failed (the simulated slow-peer pair and the heal
+  test), 6 disabled, no segfault, one run. With `b6377f0` it crashed.
+
+## 2026-12-10 (night): the heal test on Dagda 0.8.3, and a race in the simulated clock
+
+`feature/suback-bound` at `f6b7dea`, on Dannan 0.14.1 plus `b6377f0` (for
+0.15.0) and Dagda 0.8.3 from its tag, the libraries checked by path. Not a
+gate: the suite did not finish.
+
+- The four slow-peer tests pass, the two in simulated time included.
+- `ClientIds.AfterAHealTheOlderConnectionEnds` failed 3 of 3: 30 s of world
+  time after the heal the older side had not been told. Cause unproven;
+  Dagda suspects its simulated transport.
+- `ClientIds.ADisconnectWritesNothingAndTheKeyExpires` segfaults in
+  `World::step`, once in the suite and 4 of 4 alone. In a debugger, a Dagda
+  worker thread cancels a deadline on the simulated clock, which since
+  `b6377f0` changes the world's events without a lock. That this is the
+  crash is inferred. Reported to Dannan and Dagda.
+- An earlier run linked the installed Dagda 0.8.2, because Lir asks for an
+  exact version. It counts for nothing.
+- GitHub: `develop` and `main` have no workflow. `ci.yml` was removed from
+  the one Dependabot branch that still had it; no run started.
+
+## 2026-12-10 (evening, later): the limits corrected, and their gaps planned
+
+- The entry below was wrong on one limit: a slow reader is closed past 4 MiB
+  only over TCP and TLS, not over WebSocket. `docs/contract.md` and
+  `LLMS.yaml` now say so, and that nothing limits connections, subscriptions
+  or the wait for a CONNECT.
+- Bounds for all four are planned for 0.3.0 (`ACTIVE.md`, "Next" 3), after the
+  coordinator's finding. Found by reading; no test was run.
+
+## 2026-12-10 (evening): LLMS.yaml in detail; delivery and limits written down
+
+- `docs/contract.md`, section 6, now says what a client may rely on between
+  nodes at QoS 0, and the broker's limits. No document did. Taken from the
+  code on `develop` and Dannan 0.14.1's delivery guide and source.
+- `LLMS.yaml` points to it, and gains Louhi, the access token's standard
+  (RFC 9068), the manual page and the plan. Dagda is a sister until Lir
+  links it. Post-quantum TLS is left out: nothing in Lir or in Dannan
+  0.14.1's documents shows it yet.
+- Checked: valid against the released version 1 schema; every path and both
+  new URLs resolve. Documents only; no code changed and no suite was run.
+
+## 2026-12-10 (later): LLMS.yaml
+
+- `LLMS.yaml` in the root, linked from the README, by the maintainer's
+  standing order. It describes `develop` as it is: the broker unreleased and
+  at QoS 0, the two libraries released. Documents and tests only; no code
+  changed and no suite was run.
+- Checked: valid against the released version 1 schema; all 25 paths exist,
+  every interface and standard named has its entry, and all 14 URLs answer.
+
+## 2026-12-10 (later): the SUBACK's per-peer bound, proven in real time
+
+- `feature/suback-bound`, cut from `feature/client-ids`, where the bound is
+  reverted (`797bb16`). `f6b7dea` adds `Delivery.ASlowPeerIsNamedInRealTime` and
+  `Link.ASlowPeerHoldsTheSubackOnlyToItsBoundInRealTime`, on the
+  simulated nodes held to real time by `test::run_in_real_time` (moved to
+  the shared cluster fixture).
+- Gate: one build node, -j2, incremental, Dannan 0.14.1 and Dagda 0.8.2,
+  release. With the bound removed both new tests fail: the peer is missed
+  at 5 s and the subscription refused. With it both pass, the peer named
+  slow after 1.0 s. The suite once: 322 passed, 3 failed, 6 disabled. The
+  failures are the two simulated-time tests and the heal test.
+- This fits the cause found by reading: the same bound takes effect once
+  world time is held to real time. Dannan agrees and fixes its simulated
+  clocks in 0.15.0.
+
+## 2026-12-10: the SUBACK's per-peer bound, written and not proven
+
+- `feature/client-ids`: `0796c91` documents client ids (man page,
+  `config.yaml`, README, conformance at 140 of 252 for 5.0 and 56 of 141
+  for 3.1.1). `4179a59` passes a `PeerBound` through `Delivery::subscribe`
+  (`Limits::subscribe_peer_bound`, 1 s or four round trips), logs each slow
+  node by id, and refuses only when a push failed.
+- `Link.ASubscriptionTheClusterCannotHoldInTimeIsRefused` now makes the
+  pushes fail (`stop_calling()`) where it used a partition: a silent peer is
+  slow, not failed.
+- Gate: one build node, -j2, incremental, Dannan 0.14.1 and Dagda 0.8.2,
+  release: 320 passed, 3 failed, 6 disabled. `721ccc3`'s fix passed in it.
+  - The two new tests fail the same way with the bound and without it:
+    node 4 is missed at 5000 ms of world time, not slow at 500 ms. The
+    changed file was rebuilt in both runs.
+  - Cause, from reading Dannan 0.14.1 and not proven by a run: its
+    simulated clocks do not implement `TimeSource::watch()`, so `TimeWait`
+    arms a real timer while world time jumps to the deadline. Sent to
+    Dannan. On the real clock Dannan's own test covers the bound.
+  - `ClientIds.AfterAHealTheOlderConnectionEnds` fails until Dagda 0.8.3.
+- The standing cluster was read after its nodes' reboot: four members up, in
+  the majority, agreed on the roster.
+
+## 2026-12-08: Next 1, the branches on Dannan 0.14.1 and Dagda 0.8.2
+
+- `feature/retained` (`11caa03`) merged `develop` (0.2.1's build: no
+  FetchContent, no workflows). Dagda is `find_package(dagda 0.8.2)` under
+  `LIR_BUILD_SERVER`. `debian/control` takes
+  `libdagda-dev (>= 0.8.2, << 0.9~)`. The sanitizer steps of `tools/ci.sh`
+  build Dagda from its tag into the sanitized prefix.
+- `feature/client-ids` merged it (`0d81420`), then:
+  - `3991f06`: lir-node waits at most 30 s for each space to open (the
+    old `promise.get()` had no deadline).
+  - `9a15e35`: the four `ClientIds` failures fixed by cause. One logged
+    run showed every open in `held()` refused with "head space
+    lir/clients is open already": Dagda 0.8.x refuses a second open on a
+    node. `held()` now reads through `heads().id_of`.
+  - `7768404`: a retained message whose bare PUBLISH exceeds a register's
+    64 KiB is refused before its object is written (the object would have
+    been orphaned). A payload past one object's extent (16 MiB) is
+    refused, not thrown uncaught. Two new tests cover these.
+  - `d35c5f3`: `ClientIds.AfterAHealTheOlderConnectionEnds` requires the
+    takeover within 30 s of world time after the heal.
+  - `721ccc3`: the oversized retained test is built from two user
+    properties, since one of 64 KiB is past an MQTT string's bound.
+- Changelogs read against Lir: Dannan 0.13.0 to 0.14.1 and Dagda 0.5.1 to
+  0.8.2 break nothing at compile time, and Lir runs no collector of its
+  own. Open: when a commit fails after its object was written, the object
+  stays unclaimed, and only Dagda can free it.
+- The post-heal defect is Dagda's. A logged run showed node 0 taking node
+  1's later claim about 120 s after the heal; it was prompt on 0.5.1.
+  Dagda took it as its own defect: it should converge within
+  `convergence_max_delay` plus one pass, and the fix is due as 0.8.3. Its
+  case is `SimStore.ASplitHeldPastTheBackoffConvergesPromptlyOnceHealed`.
+- Gate: one build node, -j2, cold, against the installed `libdagda-dev`
+  0.8.2, on `7768404`. `tools/ci.sh release`: 319 of 321, 6 disabled.
+  - `Retained.APublishPastARegistersBoundWithoutItsPayloadIsRefused`
+    failed: its own PUBLISH could not be encoded. Fixed by `721ccc3`, then
+    `Retained.*` 22 of 22.
+  - `ClientIds.AfterAHealTheOlderConnectionEnds`, Dagda's defect, fails
+    until Dagda 0.8.3.
+
 ## 2026-12-07 (evening): release 0.2.1, on the installed Dannan 0.14.1
 
 - `release/0.2.1` (`566ac76`) from `main`, merged `--no-ff` as `e08008f`
