@@ -11,6 +11,29 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10: the SUBACK's per-peer bound, written and not proven
+
+- `feature/client-ids`: `0796c91` documents client ids (man page,
+  `config.yaml`, README, conformance at 140 of 252 for 5.0 and 56 of 141
+  for 3.1.1). `4179a59` passes a `PeerBound` through `Delivery::subscribe`
+  (`Limits::subscribe_peer_bound`, 1 s or four round trips), logs each slow
+  node by id, and refuses only when a push failed.
+- `Link.ASubscriptionTheClusterCannotHoldInTimeIsRefused` now makes the
+  pushes fail (`stop_calling()`) where it used a partition: a silent peer is
+  slow, not failed.
+- Gate: one build node, -j2, incremental, Dannan 0.14.1 and Dagda 0.8.2,
+  release: 320 passed, 3 failed, 6 disabled. `721ccc3`'s fix passed in it.
+  - The two new tests fail the same way with the bound and without it:
+    node 4 is missed at 5000 ms of world time, not slow at 500 ms. The
+    changed file was rebuilt in both runs.
+  - Cause, from reading Dannan 0.14.1 and not proven by a run: its
+    simulated clocks do not implement `TimeSource::watch()`, so `TimeWait`
+    arms a real timer while world time jumps to the deadline. Sent to
+    Dannan. On the real clock Dannan's own test covers the bound.
+  - `ClientIds.AfterAHealTheOlderConnectionEnds` fails until Dagda 0.8.3.
+- The standing cluster was read after its nodes' reboot: four members up, in
+  the majority, agreed on the roster.
+
 ## 2026-12-08: Next 1, the branches on Dannan 0.14.1 and Dagda 0.8.2
 
 - `feature/retained` (`11caa03`) merged `develop` (0.2.1's build: no
