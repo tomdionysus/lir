@@ -11,6 +11,24 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (end of the night): the stop on the client limits, and what still crashes
+
+`feature/client-bounds` (`ddbbcbf`, with `develop`'s fix merged), release
+build on a build node: 338 run, 337 passed, 6 disabled. The one failure is
+`ClientIds.AfterAHealTheOlderConnectionEnds`, expected until Dagda 0.8.4.
+
+- 3000, 3000 and 5000 idle clients: exit 0, in 0.8 s at most. It crashed
+  before the fix.
+- 10000 subscriptions, on 10, 1000 and (twice) 5000 clients: the 30 s drain
+  ran out and the node crashed, 4 of 4, after 49 to 66 s.
+- A second signal 0.02 to 0.1 s after the first, with 5000 clients: crashed,
+  5 of 5. A sixth run ended before its stop.
+- The cause of both: the program's stop step destroyed the server with links
+  left. The cause of the slow close is in Dannan: every
+  `Fanout::unsubscribe` sorts and advertises all the prefixes left. Its
+  session was told.
+- The release 0.2.1 holds no broker, so it is not affected.
+
 ## 2026-12-10 (end of the night): LLMS.yaml in format 0.7.0
 
 - The four ways to connect are four interfaces, each with what it needs to be

@@ -39,8 +39,8 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the proof on `feature/client-bounds`
-of the fix for a crash on stop (below). 0.3.0 is held for wills (Decisions).
+**State (2026-12-10).** In progress: the second half of the fix for a
+crash on stop, under test on `feature/stop-waits-always` (below). 0.3.0 is held for wills (Decisions).
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
@@ -62,16 +62,10 @@ to both servers; each is cut from the one before:
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-- **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10)
-  and merged into the four branches. Its proof on client-bounds, `ddbbcbf`:
-  - Shown: a node stopped with 3000, 3000 and 5000 idle clients exits 0, in
-    0.8 s at most; it crashed with 3000 and with 5000 before.
-  - The suite there: 338 run, 337 passed, 6 disabled; only
-    `ClientIds.AfterAHealTheOlderConnectionEnds` failed, as expected.
-  - Shown: it still crashes when the drain is cut short. With 10000
-    subscriptions, on 10, 1000 or 5000 clients, the drain runs out at 30 s
-    and the node crashes (4 of 4); a second signal during the drain crashes
-    it too (5 of 5).
+- **The crash on stop is half fixed.** A stop whose clients all close within
+  the drain is safe, on `develop` and in the four branches. One whose drain
+  runs out (30 s) or is cut short by a second signal still crashes
+  (`COMPLETED.md`, 2026-12-10):
   - The fix is `feature/stop-waits-always` (`b20d371`, pushed): the stop step
     asks the server to stop again and waits up to 30 s more, and
     `Server::stop` tells each caller only once no link is left. Past that
@@ -90,11 +84,6 @@ to both servers; each is cut from the one before:
     ended early because a CONNECT was refused with 0x88 (after 746, 2790 and
     3240 clients): Dagda's commit of the client id passed its deadline. Look
     at it again on Dagda 0.8.4 before telling its session.
-  - The release 0.2.1 holds no broker, so it is not affected.
-- Key custody, which a node with a store needs before its first start, is now
-  loaded by the service from a sealed systemd credential, and `lir-node(1)`
-  gives the command (`feature/retained`, `COMPLETED.md`). It is
-  merged into all three branches cut from it.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
@@ -454,6 +443,10 @@ Not reopened without asking the maintainer.
   subscriptions and 10 s to the CONNECT. Reason, measured on one node: 10000
   idle clients take about 250 MiB, and one client at its limit 1.2 MiB. Not
   bounded by them: every client at its limit at once (about 11 GiB).
+- (2026-12-10) A stopping node waits up to 30 s past its drain for the last
+  link, then ends with exit 1 and destroys nothing. Reason: every link refers
+  to the server, so destroying it under one crashes, and a wait needs a
+  bound; 30 s of drain and 30 s more end within systemd's 90 s.
 - (2026-12-10, the maintainer, relayed by Dannan) The stack built on Dannan
   and Dagda is called the Tir stack. Only the name changes.
 - (2026-12-10, the maintainer, relayed by the coordinator) "Continue with
