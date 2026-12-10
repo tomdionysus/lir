@@ -191,8 +191,14 @@ the worktree `../lir-wt-clientids`:
      - What a client sends while its client id is claimed is kept without
        limit (`Link::receive` in state `claiming`).
    - The design (2026-12-10), on `feature/client-bounds`, cut from
-     `feature/client-ids`, in the worktree `../lir-wt-bounds`; nothing is
-     written yet:
+     `feature/client-ids`, in the worktree `../lir-wt-bounds`. Written
+     (`28dd2f3` the tests, `ed1d9d6` the code, then the units' descriptor
+     limit and `retain_available`), never built: build `28dd2f3` first and
+     see its tests fail, then the tip. The defaults (10000 connections, 1000
+     subscriptions, 10 s) are provisional until memory per connection and
+     per subscription is measured. Beyond the design below, the WebSocket
+     session also bounds its own closing (a stalled client held it open) and
+     tells the link when a write fails:
      - `broker::Seats`, a counter with its limit, owned by `edge::Edge` and
        handed to each `Link` by reference: one Edge serves all four
        listeners, so one count covers them. Taken in `Link::accept`, before
