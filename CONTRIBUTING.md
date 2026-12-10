@@ -52,6 +52,8 @@ which discipline it follows.
 - `0.1.0` is the codec alone; `0.2.0` adds `lir::client`. The broker that
   serves clients across nodes is the next minor, `0.3.0`. The release procedure is in
   `TODO/ACTIVE.md`, "How work is done"; packaging is `docs/packaging.md`.
+- No release, a patch included, is tagged before `LLMS.yaml` has been brought up
+  to date with it and rationalised.
 
 ## Commits
 

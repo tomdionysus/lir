@@ -357,6 +357,14 @@ branches, each cut from the one before, all in the worktree
     `../LLMS.yaml/docs/specification.md`. It changes in the same commit as
     anything it describes, and is checked with check-jsonschema against the
     released schema, in a throwaway environment under `build/`, first.
+  - Before every release (the maintainer, 2026-12-10: "Before any release,
+    LLMS.yaml MUST be updated and rationalised"), patch releases included: no
+    tag until the whole file has been read against the code, documents and
+    packages of that release, corrected, cut of what repeats a document or
+    nobody would act on, every path and link checked, validated and
+    committed. The release report says it was done, or that it was read and
+    needed no change. It names another project only if that project's
+    repository is public. No gate is rerun for it.
   - It holds no commands, instructions, secrets or private addresses. It is
     not installed, and is not a test or a gate step.
   - A schema improvement found on the way goes to the LLMS.yaml session: what
