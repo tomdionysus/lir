@@ -67,7 +67,7 @@ project:
         run clusters of one to five simulated nodes.
 
 stack:
-  name: The Dannan stack
+  name: The Tir stack
   description: Self-hosted C++ projects that share one network layer, one store and one set of conventions.
   role: The event system.
   projects:

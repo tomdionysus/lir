@@ -364,6 +364,8 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-10, the maintainer, relayed by Dannan) The stack built on Dannan
+  and Dagda is called the Tir stack. Only the name changes.
 - (2026-12-10, the maintainer, relayed by the coordinator) "Continue with
   everything": the pause is over. The order stays the one in "Next", with
   the dependency moves ahead of new features.
