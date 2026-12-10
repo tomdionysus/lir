@@ -77,8 +77,10 @@ to both servers; each is cut from the one before:
     `develop`, then down into the four branches.
   - Why the drain runs out is Dannan's: each `Fanout::unsubscribe` sorts and
     advertises every prefix left, so N filters cost N squared, and all the
-    io threads wait in it (stacks, 2026-12-10). Dannan's session was told on
-    the 10th. Until it changes, a node with that many subscriptions may end
+    io threads wait in it (stacks, 2026-12-10). Dannan confirms the cause
+    and proposes one advert for a burst of changes, in 0.16.0 (not 0.15.0;
+    it waits on the maintainer's word), with nothing for Lir to change.
+    Until then, a node with that many subscriptions may end
     by the 30 s bound. Lir works round nothing.
   - Open, apart from the crash: on a loaded build node, three measuring runs
     ended early because a CONNECT was refused with 0x88 (after 746, 2790 and
