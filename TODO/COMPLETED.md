@@ -41,6 +41,8 @@ Nothing here has been compiled or run; the gate counts stay those of
 - On Dagda's fixed fixture (`dd8c200`) the heal test passes 10 of 10, 31.5 s
   to 32.9 s of real time each, which puts convergence about 24 s after the
   heal.
+- Branch deleted on origin, the forge and locally, fully merged into `main`
+  and `develop`: `release/0.2.1`, tip `566ac76`.
 - Hosted CI's commands in a clean `debian:trixie` container on a build node,
   develop at `ce1bc12` on the published Dannan 0.14.1: 283 of 283, 6
   disabled.

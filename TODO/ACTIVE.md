@@ -39,9 +39,10 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: hosted CI's first run. Then, as
-cores come free, build and test
-`feature/client-bounds`. The repin, the merges and wills wait on Dagda. The
+**State (2026-12-10).** In progress: `feature/client-bounds`,
+built and tested on a build node, then memory per connection and
+subscription measured to settle its defaults. 0.3.0 is held for wills
+(Decisions). The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except the last:
 
@@ -63,7 +64,13 @@ branches, each cut from the one before, all in the worktree
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
 - `feature/client-bounds` (`f2f8155`, cut from client-ids, worktree
-  `../lir-wt-bounds`): the client limits, never compiled ("Next" item 3).
+  `../lir-wt-bounds`): the client limits ("Next" item 3). On the commit
+  with the tests alone (`28dd2f3`) 11 of its 12 new tests fail, each for want
+  of its limit; the twelfth guards an accepted client and passes. Running,
+  detached: the tip (`f2f8155`), warnings as errors, its tests then the
+  suite, in `lir-work/bounds/run2.log` (2 cores claimed as `bounds` to
+  21:23Z; ends on a line starting `FINISHED`; results in `green.log` and
+  `suite.log`).
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
@@ -93,10 +100,11 @@ branches, each cut from the one before, all in the worktree
 - Hosted CI (approved by the maintainer, 2026-12-10): `.github/workflows/ci.yml`,
   one job, arm64 in `debian:trixie`, on a push to `develop` or `main` that
   changes code. Its commands passed first in a clean container on a build
-  node. A failure is fixed the same day or the job is disabled. `main` gets
+  node, and its first run passed in 8 minutes (48633251109). A failure is
+  fixed the same day or the job is disabled. `main` gets
   it at the next release. `develop` now builds only on published packages,
   so the Dagda repin reaches it only once those are on apt. An x86-64 job
-  can follow once the arm64 one passes; it cannot be proven on a build node
+  can follow now; it cannot be proven on a build node
   first.
 - Intel packages (the maintainer, 2026-12-10): amd64 versions of all
   packages, built by `.github/workflows/deb.yml`, started by hand
@@ -104,11 +112,6 @@ branches, each cut from the one before, all in the worktree
   for the maintainer to sign. Every release from now on gets its amd64
   packages straight after its tag. Whether 0.1.0 is published at all is with
   the maintainer.
-- Done while the cores are busy (the maintainer, relayed 2026-12-10: get on
-  with whatever can be done while waiting on the cluster): the client limits
-  are written on `feature/client-bounds`, never compiled ("Next" item 3),
-  and the wills have a design note (item 2). Both now wait: the limits for
-  cores, the note for its questions.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -191,8 +194,7 @@ branches, each cut from the one before, all in the worktree
    - The design (2026-12-10), on `feature/client-bounds`, cut from
      `feature/client-ids`, in the worktree `../lir-wt-bounds`. Written
      (`28dd2f3` the tests, `ed1d9d6` the code, then the units' descriptor
-     limit and `retain_available`), never built: build `28dd2f3` first and
-     see its tests fail, then the tip. The defaults (10000 connections, 1000
+     limit and `retain_available`). The defaults (10000 connections, 1000
      subscriptions, 10 s) are provisional until memory per connection and
      per subscription is measured. Beyond the design below, the WebSocket
      session also bounds its own closing (a stalled client held it open) and
@@ -351,6 +353,14 @@ branches, each cut from the one before, all in the worktree
   - The arm64 packages are built on a build node from the tag
     (`tools/ci.sh deb`) and staged in `../tomcully-apt/incoming/lir/<tag>/`.
     Tell the coordinator, the projects that link Lir, and him.
+- Branches (standing order, the maintainer, relayed 2026-12-10: "ALL commits
+  that exist on github.com must be backed up on git.tomcully.com (forge)",
+  and agents "should clean out branches that are completely merged and
+  removed from both git servers"). With every merge: the forge first holds
+  every branch and tag origin has, never by force; then a branch whose tip
+  is an ancestor of `develop` or `main` on both servers is recorded with its
+  tip and deleted by name on both, and locally. A squash-merged branch is
+  not an ancestor: it stays until the maintainer answers.
 - `LLMS.yaml` (standing order, the maintainer, 2026-12-10: "direct every
   project to create a LLMS.yaml and commit it on the next release"):
   - It maps the project for outside readers, to the specification in
