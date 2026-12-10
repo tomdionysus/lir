@@ -93,8 +93,8 @@ the worktree `../lir-wt-clientids`:
   is released. The heal question closes on 10 of 10 with Dagda's corrected
   fixture (the coordinator, 2026-12-10). A failure of `run3` does not clear the clock race: Dagda
   suspects the simulated transport loses a call, in plain 0.14.1 too.
-- Next after those runs, and not before: hosted CI for Lir
-  (the maintainer's word, relayed; Decisions). The draft is
+- Next: hosted CI for Lir (approved by the maintainer in this session,
+  2026-12-10, with the correction of `CLAUDE.md`). The heal runs come first. The draft is
   `build/ci/ci.yml`, git-ignored. It is one job, on the arm64 runner in
   `debian:trixie`: `libdannan-dev` at the pin from the apt repository, then
   `tools/ci.sh release`. It runs on a push to `develop` or `main` that
@@ -103,8 +103,16 @@ the worktree `../lir-wt-clientids`:
   `CONTRIBUTING.md`, which says there is no hosted CI; push; watch the first
   run; report to the coordinator. `main` gets it at the next release.
   `develop` then builds only on published packages, so the Dagda repin
-  reaches it only once those packages are on apt. `CLAUDE.md` still says
-  there is no hosted CI, and that line is the maintainer's to change.
+  reaches it only once those packages are on apt. The same
+  commit corrects `CLAUDE.md`, which says there is no hosted CI: it builds
+  and tests `develop` and `main`, and every release gate, sanitizer run and
+  package build stays on the build nodes. An x86-64 job can follow once the
+  arm64 one passes (the coordinator: `libdannan-dev` 0.14.1 is on apt for
+  amd64); it cannot be proven on a build node first.
+- Intel packages (the maintainer, relayed 2026-12-10): all packages are to
+  have amd64 versions too, Lir 0.2.1 in the first batch. Not built yet: the
+  coordinator is asking him where those builds run, and whether 0.1.0,
+  staged but never published, is included.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -382,7 +390,7 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
-- (2026-12-10, the maintainer, relayed by the coordinator) "There absolutely
+- (2026-12-10, the maintainer; relayed, then confirmed here) "There absolutely
   should be Github CI. But it should work properly." Every project has CI on
   `develop` and `main` only, and it passes. It is not a release gate:
   sanitizers, fuzzing and the matrix stay on the build nodes. It replaces
