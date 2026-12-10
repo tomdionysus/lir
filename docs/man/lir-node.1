@@ -164,4 +164,5 @@ The node's state: its identity, Dannan's, and the store's under
 The sealed root of the node's key custody.
 .SH EXIT STATUS
 0 once drained and stopped by a signal, 1 when the node could not run or a
-second signal stopped it at once, 2 for a setting that cannot be used.
+second signal stopped it at once, or clients were still closing 30 s after the
+drain's bound, 2 for a setting that cannot be used.
