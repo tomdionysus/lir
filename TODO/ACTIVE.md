@@ -84,7 +84,8 @@ the worktree `../lir-wt-clientids`:
   `COMPLETED.md`. Dannan and Dagda have both findings.
 - Running, detached, on a build node (2 cores claimed to 20:24Z), in
   `lir-work/simclock/`: `run3.log`, the same on unmodified Dannan 0.14.1
-  (heal test twice, then the suite); then `run4.log`, the heal test with six
+  (the heal test, done: failed 2 of 2, so Dannan's clock change is not its
+  cause; then the suite, still going at 19:13Z); then `run4.log`, the heal test with six
   minutes of world time allowed: twice undisturbed for the time of
   convergence, once traced (`trace.log`: each call Dagda's history exchange
   waits on). Each ends with a line starting `FINISHED`. Convergence just
@@ -113,10 +114,11 @@ the worktree `../lir-wt-clientids`:
   have amd64 versions too, Lir 0.2.1 in the first batch. Not built yet: the
   coordinator is asking him where those builds run, and whether 0.1.0,
   staged but never published, is included.
-- While the cores are busy (the maintainer, relayed 2026-12-10: get on with
-  whatever can be done while waiting on the cluster): "Next" item 3, its
-  tests then its code, unbuilt until cores are free. Then item 2's design
-  note.
+- Done while the cores are busy (the maintainer, relayed 2026-12-10: get on
+  with whatever can be done while waiting on the cluster): the client limits
+  are written on `feature/client-bounds`, never compiled ("Next" item 3),
+  and the wills have a design note (item 2). Both now wait: the limits for
+  cores, the note for its questions.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -158,12 +160,10 @@ the worktree `../lir-wt-clientids`:
    not merged then: it waits for Dannan 0.15.0 (item 5). One hazard stays open: a
    retained payload's object whose commit then fails stays unclaimed, and
    only Dagda can free it.
-2. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
-   in Dagda 0.6.0). A design note comes first:
-   - a lease per will, released when its connection ends cleanly;
-   - taken over by the newcomer's node;
-   - taken after a silent holder, at Dannan's `dead_after` plus the window
-     Lir passes to `acquire`.
+2. Wills: the design is `TODO/2026-12-10-wills.md`, not built. It
+   recommends one lease per node with the wills in a register space, in
+   place of a lease per will; three questions there are the maintainer's
+   and two are Dagda's.
 3. Bound what one client, or many, can take from a node; for 0.3.0 (the
    coordinator's finding, 2026-12-10: `docs/contract.md`, section 6, says no
    limit is set, and a node may admit anonymous clients). Tests first:
