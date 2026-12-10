@@ -83,8 +83,12 @@ branches, each cut from the one before, all in the worktree
 - The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
   0.8.4). Each run converged about 24 s after the heal (worked out from run
   times), against the test's 30 s and Dagda's 10 s, as if waiting for a 30 s
-  limit on a lost call. Dagda is asked whether a real node could then take
-  two minutes; the repin waits for that answer and the tag.
+  limit on a lost call. Dagda takes the 24 s as its own fault
+  (2026-12-10): the heal is to end the wait, the 10 s bound stands, and
+  Lir's 30 s stays as it is. Which wait it is, and what a real node would
+  do, is not yet known. It may be that Lir's first commit into the space
+  comes after the split. Dagda sends the cause before it tags 0.8.4, and
+  the repin waits for both.
 - The suite's segfault has been seen only with Dannan's `b6377f0`. Dannan
   finds that it changes the simulated clock's map without a lock, and has a
   fix for 0.15.0. Running, detached, `lir-work/simclock/run6.log` (2 cores
