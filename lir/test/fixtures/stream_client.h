@@ -12,6 +12,7 @@
 #include <array>
 #include <boost/asio/buffer.hpp>
 #include <boost/asio/write.hpp>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <span>
@@ -56,10 +57,11 @@ class StreamClient {
   StreamClient& operator=(StreamClient&&) = delete;
 
   void send(const mqtt::Packet& packet) { raw(mqtt::encode(packet, _version)); }
-  // Bytes as they are, MQTT or not.
+  // Bytes as they are, MQTT or not; whole and in order, however few the link
+  // takes at once.
   void raw(mqtt::Bytes data) {
-    auto bytes = std::make_shared<mqtt::Bytes>(std::move(data));
-    boost::asio::async_write(*_state->carrier, boost::asio::buffer(*bytes), [bytes, state = _state](boost::system::error_code, std::size_t) {});
+    _state->output.push_back(std::move(data));
+    if (_state->output.size() == 1) write(_state);
   }
 
   // The next packet, running the world until one is whole; nothing once the
@@ -124,8 +126,17 @@ class StreamClient {
     std::shared_ptr<dannan::listen::Carrier> carrier;
     std::array<uint8_t, 4096> buffer{};
     mqtt::Bytes input;
+    // The first is being written.
+    std::deque<mqtt::Bytes> output;
     bool ended = false;
   };
+  static void write(std::shared_ptr<State> state) {
+    boost::asio::async_write(*state->carrier, boost::asio::buffer(state->output.front()), [state](boost::system::error_code error, std::size_t) {
+      if (error) return state->output.clear();
+      state->output.pop_front();
+      if (!state->output.empty()) write(state);
+    });
+  }
   static void read(std::shared_ptr<State> state) {
     state->carrier->async_read_some(boost::asio::buffer(state->buffer), [state](boost::system::error_code error, std::size_t bytes) {
       state->input.insert(state->input.end(), state->buffer.begin(), state->buffer.begin() + static_cast<std::ptrdiff_t>(bytes));
