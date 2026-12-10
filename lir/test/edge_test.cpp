@@ -110,10 +110,13 @@ TEST(Edge, IsIdleOnlyOnceTheLastLinkIsGone) {
   ASSERT_EQ(client->connect().reason, reason::success);
   std::optional<bool> link_left;
   edge.when_idle(cluster.world.io.get_executor(), [&] { link_left = !cluster.authenticator.granted.expired(); });
+  bool other = false;
+  edge.when_idle(cluster.world.io.get_executor(), [&] { other = true; });
   EXPECT_FALSE(cluster.world.run_until([&] { return link_left.has_value(); }, 20'000));
   client.reset();
   ASSERT_TRUE(cluster.world.run_until([&] { return link_left.has_value(); }, max_steps));
   EXPECT_FALSE(*link_left);
+  EXPECT_TRUE(cluster.world.run_until([&] { return other; }, max_steps)) << "every caller is told";
   // With nothing served it says so at once, posted and never inline.
   bool again = false;
   edge.when_idle(cluster.world.io.get_executor(), [&] { again = true; });

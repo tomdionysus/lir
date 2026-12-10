@@ -86,6 +86,23 @@ TEST(EdgeServer, AStopIsDoneOnceNoLinkIsLeft) {
   EXPECT_EQ(*held, 0u);
 }
 
+// A node whose drain ran out of time, or was cut short by a second signal,
+// asks again before it destroys the server: it is told no sooner.
+TEST(EdgeServer, AStopAskedForAgainIsDoneNoSooner) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  test::StreamClient client(cluster.world, cluster.servers[0]->listener());
+  mqtt::Connect connect;
+  connect.client_id = "client";
+  ASSERT_EQ(client.connect(connect).reason, mqtt::reason::success);
+  std::vector<size_t> held;
+  const auto done = [&] { held.push_back(cluster.authenticator.held()); };
+  cluster.servers[0]->stop(cluster.world.io.get_executor(), done);
+  cluster.servers[0]->stop(cluster.world.io.get_executor(), done);
+  ASSERT_TRUE(cluster.world.run_until([&] { return held.size() == 2; }, max_steps));
+  EXPECT_EQ(held, (std::vector<size_t>{0, 0}));
+}
+
 // A node that leaves the cluster leaves the list with it, and one that comes
 // back is found again at its new port.
 TEST(EdgeServer, ARestartedNodeIsFoundAgain) {
