@@ -98,6 +98,8 @@ to both servers; each is cut from the one before:
     OpenSSL's defaults apply; not checked in Lir);
   - at 0.3.0: the `lir` package, "no release holds the broker" dropped, and
     `checked_against` once the whole file is compared;
+  - a sentence on whether what Lir serves over TLS is post-quantum yet, after
+    checking the code (the order for the file asks for it);
   - `manifest` on Dannan, Dagda, Lugh and Louhi, once each gives its own.
   Name or link only projects whose repository is public on GitHub.
 - The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
