@@ -11,6 +11,24 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (end of the night): a stop waits for the last link however the drain ends
+
+`feature/stop-waits-always`, tip `b20d371`, merged `--no-ff` into `develop`.
+`Server::stop` tells every caller only once no link is left; the program's
+stop step asks again and waits up to 30 s, then ends with exit 1 and destroys
+nothing.
+
+- The suite, release build on a build node: 287 run, 287 passed, 6 disabled.
+- Without the fix the two tests written for it fail
+  (`EdgeServer.AStopAskedForAgainIsDoneNoSooner`,
+  `Edge.IsIdleOnlyOnceTheLastLinkIsGone`); with it they pass.
+- A second signal during the drain: crashed 3 of 3 without, exit 1 in 0.3 s at
+  most 3 of 3 with.
+- A node whose MQTT port is taken: crashed at its start without, exit 1 with
+  the reason with. This fault was not known before; one run each.
+- 5000 clients with 10000 subscriptions: exit 0 after 66.0 s, past the drain
+  and inside the bound. One run. The slowness is Dannan's (`ACTIVE.md`).
+
 ## 2026-12-10 (end of the night): the stop on the client limits, and what still crashes
 
 `feature/client-bounds` (`ddbbcbf`, with `develop`'s fix merged), release
