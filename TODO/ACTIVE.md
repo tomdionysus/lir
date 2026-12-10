@@ -258,6 +258,9 @@ What Lir needs from others:
 - **Dagda 0.8.3:** prompt convergence after a heal. Dagda is testing the
   fix (2026-12-10); Dagda or the coordinator says when it is staged, and
   Lir repins at once ("Next" 2).
+  Nobody installs 0.8.3 on a build node until the coordinator lifts the
+  hold: Lugh's and Ilmarinen's package builds need 0.8.2 there. Lir builds
+  against the 0.8.3 debs unpacked under its own work directory.
 - **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
   v20 cut in 0.10.0 (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
   placement (sessions), unscheduled.
