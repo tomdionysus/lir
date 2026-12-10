@@ -11,6 +11,22 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (later): the SUBACK's per-peer bound, proven in real time
+
+- `feature/suback-bound`, cut from `feature/client-ids`, where the bound is
+  reverted (`797bb16`). `f6b7dea` adds `Delivery.ASlowPeerIsNamedInRealTime` and
+  `Link.ASlowPeerHoldsTheSubackOnlyToItsBoundInRealTime`, on the
+  simulated nodes held to real time by `test::run_in_real_time` (moved to
+  the shared cluster fixture).
+- Gate: one build node, -j2, incremental, Dannan 0.14.1 and Dagda 0.8.2,
+  release. With the bound removed both new tests fail: the peer is missed
+  at 5 s and the subscription refused. With it both pass, the peer named
+  slow after 1.0 s. The suite once: 322 passed, 3 failed, 6 disabled. The
+  failures are the two simulated-time tests and the heal test.
+- This fits the cause found by reading: the same bound takes effect once
+  world time is held to real time. Dannan agrees and fixes its simulated
+  clocks in 0.15.0.
+
 ## 2026-12-10: the SUBACK's per-peer bound, written and not proven
 
 - `feature/client-ids`: `0796c91` documents client ids (man page,

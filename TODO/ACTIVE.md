@@ -40,20 +40,29 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **State (2026-12-10).** The maintainer ended the pause. The SUBACK's
-per-peer bound is written on `feature/client-ids` (`4179a59`, worktree
-`../lir-wt-clientids`) but not proven: its two tests fail, and wait on
-Dannan's simulation fixture ("What waits").
+per-peer bound is written and proven. Nothing is running; the next step
+waits for Dagda 0.8.3. The branches, each cut from the one before, all in
+the worktree `../lir-wt-clientids`:
 
 - `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
   has merged retained. Both build on the installed Dannan 0.14.1 and
   Dagda 0.8.2. What each commit did is in `COMPLETED.md`, 2026-12-08.
-- The last full suite of `feature/client-ids` ran on `4179a59`'s code: 320
-  passed, 3 failed, 6 disabled. The failures:
+- `feature/suback-bound` (`f6b7dea`): the bound, with a real-time test of it at
+  Delivery and one at the SUBACK, which pass, and the same two in simulated
+  time, which fail until Dannan 0.15.0. On client-ids itself the bound is
+  reverted (`797bb16`).
+- The last full suite ran on `f6b7dea`: 322 passed, 3 failed, 6 disabled. The
+  failures:
   - `Delivery.ASlowPeerIsNamed` and
-    `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, on Dannan's fixture;
+    `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, the simulated-time pair;
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, Dagda's defect, until
     the repin to Dagda 0.8.3. It asks for the takeover within 30 s of
     world time after the heal.
+
+  Client-ids has had no run of its own since the revert; the repin's suite
+  covers it.
+- Open, for the maintainer: whether the simulated-time pair moves to a
+  branch of its own, so the bound can merge before Dannan 0.15.0.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
   four members up, in the majority and agreed on the roster.
 
@@ -85,28 +94,24 @@ Dannan's simulation fixture ("What waits").
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. The SUBACK's per-peer bound (requirement 8): when Dannan's simulated
-   clocks fire a timed wait in world time, rerun the two tests and then the
-   suite once. If they still fail, the cause below is wrong or incomplete.
-   This closes the review of Dannan 0.13.0's slow peers. Item 2 does not
-   wait for it, except the merge to `develop`, which needs a green suite.
-2. Repin to Dagda 0.8.3 as soon as it is staged: read its changelog, rerun
+1. Repin to Dagda 0.8.3 as soon as it is staged: read its changelog, rerun
    the suite, and expect the heal test to pass. Then squash-merge
-   retained, then client ids, to `develop`. One hazard stays open: a
+   retained, then client ids, to `develop`. The SUBACK bound follows as
+   the open question above is answered. One hazard stays open: a
    retained payload's object whose commit then fails stays unclaimed, and
    only Dagda can free it.
-3. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
+2. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
    in Dagda 0.6.0). A design note comes first:
    - a lease per will, released when its connection ends cleanly;
    - taken over by the newcomer's node;
    - taken after a silent holder, at Dannan's `dead_after` plus the window
      Lir passes to `acquire`.
-4. AthenaSIP's liveness scenario passes
+3. AthenaSIP's liveness scenario passes
    (`lir/test/scenario_liveness_test.cpp`). Then release 0.3.0 (a minor:
    tagged when the full matrix passes once), with the Lugh plugin as its
    own package on `lugh-dev`, and tell Louhi,
    AthenaSIP and Lugh.
-5. Adopt the stack's post-quantum move (P0):
+4. Adopt the stack's post-quantum move (P0):
    - On Dannan 0.15.0: build `crypto::openssl::StandardSuite` once in the
      root and pass it to `run_node_program` (`tools/lir_node.cpp`); run
      `dannan-custody upgrade` on each node with the node stopped (it refuses
@@ -135,7 +140,7 @@ Dannan's simulation fixture ("What waits").
      2026-12-07; Manannan's Decision 46 is the same).
    - Also drop Lir's direct OpenSSL link (`lir/CMakeLists.txt`); no Lir
      source includes OpenSSL.
-6. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
+5. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
    the P0 work touches is fixed with it:
    - no IoC check test;
    - `edge::Server` builds its own `StreamListener` and `Certificates`;
@@ -146,10 +151,10 @@ Dannan's simulation fixture ("What waits").
    - tests run on the real `steady_clock` (`edge_server_test.cpp`,
      `client_test.cpp`, `interop_mosquitto_test.cpp`);
    - `lir_node.cpp` waits on a future without a deadline.
-7. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
+6. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
    core. Then move the standing cluster onto current code, with a plan for
    the board's claims brought to the coordinator before any restart.
-8. The later pieces:
+7. The later pieces:
    - shared subscriptions on Dannan's placement;
    - Server Reference;
    - MQTT-SN;
@@ -234,14 +239,12 @@ Dannan's simulation fixture ("What waits").
 
 What Lir needs from others:
 
-- **Dannan, release not named yet:** simulated clocks that fire a
-  `contract::TimeWait` in world time. `sim::NodeClock` and `sim::Time` do
-  not implement `TimeSource::watch()`, so the wait arms a real timer and a
-  `PeerBound` never takes effect on SimNodes. Found by reading, not yet
-  proven by a run. Sent to Dannan with the evidence, and to the coordinator
-  to place (2026-12-10).
+- **Dannan 0.15.0:** simulated clocks that fire a `contract::TimeWait` in
+  world time. In 0.14.1 a simulated node's `PeerBound` is timed on real
+  time. Dannan agrees and fixes it in 0.15.0 (2026-12-10), and says when it
+  lands on its `feature/crypto-ports`.
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
-  Lir adopts it as in "Next" 5.
+  Lir adopts it as in "Next" 4.
 - **Dannan 0.15.0:** atomic commit across names (`transact`, its item
   26), for guarded publish. Its customers named so far are Mimir, Kvasir
   and Ath (a one-shot over 2 to 4 registers); Lir's guarded publish is now
@@ -267,7 +270,7 @@ What Lir needs from others:
     the coordinator if MQTT-SN needs them sooner.
 - **Dagda 0.8.3:** prompt convergence after a heal. Dagda is testing the
   fix (2026-12-10); Dagda or the coordinator says when it is staged, and
-  Lir repins at once ("Next" 2).
+  Lir repins at once ("Next" 1).
   Nobody installs 0.8.3 on a build node until the coordinator lifts the
   hold: Lugh's and Ilmarinen's package builds need 0.8.2 there. Lir builds
   against the 0.8.3 debs unpacked under its own work directory.
@@ -297,6 +300,9 @@ Not reopened without asking the maintainer.
 - (2026-12-10, the maintainer, relayed by the coordinator) "Continue with
   everything": the pause is over. The order stays the one in "Next", with
   the dependency moves ahead of new features.
+- (2026-12-10, the coordinator) The SUBACK bound leaves `feature/client-ids`
+  for its own branch and is proven in real time now. Reason: client ids
+  then waits only on Dagda 0.8.3.
 - (2026-12-10) A SUBACK waits at most 1 s for any one peer, or four round
   trips to it if that is longer, inside the 5 s deadline. A peer past its
   bound is slow: the grant stands, the peer is named in the log, and it
@@ -305,8 +311,7 @@ Not reopened without asking the maintainer.
   refuses the subscription. Reason: requirement 8, agreed with Dannan on
   2026-12-02, which replaces the stand-in of one whole 1 s deadline; the
   1 s is carried over from it. A peer cut off by a split counts as slow,
-  so a split no longer refuses subscriptions. Written, not yet proven
-  ("Next" 1).
+  so a split no longer refuses subscriptions.
 - (2026-12-08) Lir's tests read a Dagda space through the id the node
   already opened (`heads().id_of`) and never open it a second time.
   Dagda 0.8.x refuses a second open, and the refusal read as "absent".
