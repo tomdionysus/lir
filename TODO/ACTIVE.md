@@ -66,23 +66,33 @@ to both servers; each is cut from the one before:
   and merged into the four branches. Its proof on client-bounds, `ddbbcbf`:
   - Shown: a node stopped with 3000, 3000 and 5000 idle clients exits 0, in
     0.8 s at most; it crashed with 3000 and with 5000 before.
+  - Shown on the 10th, twice of twice: with 5000 clients and 10000
+    subscriptions the stop takes 66.5 s and still crashes (exit -11). Two
+    faults:
+    - Slow: closing a link unsubscribes each filter (`Link::close`), and
+      Dannan's `Fanout::unsubscribe` copies and sorts every prefix left to
+      advertise them again, so N filters cost N squared. It is the same when
+      one client with many filters leaves a running node. From the source;
+      the stacks are to confirm it. Dannan's to fix: tell its session once
+      they do (one call for many, or interest kept up to date). Lir works
+      round nothing.
+    - Unsafe: the drain ends at `node.drain_ms` (30 s by default), and
+      `tools/lir_node.cpp` then destroys the server with links left. A
+      second signal skips the drain and should do the same (`twice.log` is
+      to show it).
+  - Fix for the second, on `develop` first, then merged down: the stop step
+    waits for the server's own stop, for a bounded time, before it destroys
+    it; begun there if no drain began it. The edge keeps one waiter
+    (`Edge::when_idle`), so the step shares the drain's answer. Open: what it
+    does past that bound, since a server with links left cannot be destroyed
+    safely.
   - Running on a build node under the claim `bounds` (1 core, until 00:00Z on
-    the 11th; release it at the end), in `/root/lir-work/bounds`: three stops
-    with 5000 clients and 10000 subscriptions, then the suite (`down.log`,
-    ends "ALL DONE"); then six stops with a second signal while the clients
-    are being closed (`twice.log`, ends "TWICE DONE"). The stacks of a stop
-    that takes over 5 s are in `memory-stop/stacks-*`.
-  - Expected: every stop exits 0 (1 for those a second signal ends), and the
-    suite fails only `ClientIds.AfterAHealTheOlderConnectionEnds`.
-  - Open: one stop with those subscriptions once took over 60 s. If it
-    repeats, the stacks say why.
-  - Open: a second signal skips the drain, and so would a drain past
-    `node.drain_ms` (30 s by default), so the server is destroyed with links
-    left. By reading only, not yet shown. If `twice.log` shows a crash: in
-    `tools/lir_node.cpp`, the stop step waits for the server's own stop, for
-    a bounded time, before it destroys it; begun there if no drain began it.
-    The edge keeps one waiter (`Edge::when_idle`), so the step shares the
-    drain's answer rather than asking twice. On `develop` first, then down.
+    the 11th; extend it if needed, release it at the end), in
+    `/root/lir-work/bounds`, one after the other: the suite (`down.log`, ends
+    "ALL DONE"; only `ClientIds.AfterAHealTheOlderConnectionEnds` should
+    fail); six stops with a second signal (`twice.log`, "TWICE DONE"); stops
+    with 10, 1000 and 5000 clients and 10000 subscriptions, stacks in
+    `memory-subs-*/stacks-*` (`subs.log`, "SUBS DONE").
   - The release 0.2.1 holds no broker, so it is not affected.
 - Key custody, which a node with a store needs before its first start, is now
   loaded by the service from a sealed systemd credential, and `lir-node(1)`
