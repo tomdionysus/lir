@@ -91,7 +91,8 @@ class Server {
   void start();
   // Withdraws the adverts and stops accepting, then closes every client
   // within the close bound; `done` is posted to `executor` once all have
-  // gone, their links with them. Once.
+  // gone, their links with them. Called again, it only waits for the same end:
+  // each `done` is told, and none before it. Not from two threads at once.
   void stop(boost::asio::any_io_executor executor, std::function<void()> done);
 
   uint16_t port() const noexcept { return port_of("tcp"); }

@@ -11,10 +11,16 @@
 // Lir's own, lir/edge/settings.h; `lir-node --help` lists them), the node,
 // signals and the drain. On SIGTERM or SIGINT it drains: it withdraws its
 // adverts and closes its clients within the close bound, then closes its
-// store and leaves the cluster.
+// store and leaves the cluster. A drain that runs out of time, or is cut short
+// by a second signal, is still waited for, up to stop_bound, before what the
+// clients use is destroyed.
 
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -32,6 +38,14 @@
 #include "lir/auth/lugh.h"
 #include "lugh/client/relying_party.h"
 #endif
+
+namespace {
+
+// How long after the drain the last client may take to go. The drain's own
+// 30 s and this end within systemd's 90 s.
+constexpr std::chrono::seconds stop_bound{30};
+
+}  // namespace
 
 int main(int argc, char** argv) {
   dannan::supervise::ProgramSpec spec;
@@ -60,6 +74,9 @@ int main(int argc, char** argv) {
   std::unique_ptr<lugh::client::RelyingParty> relying_party;
 #endif
   std::unique_ptr<lir::broker::RetainedSpace> retained;
+  // Guarded by `serving`: a drain step still queued when the program stops finds
+  // the server gone.
+  std::mutex serving;
   std::unique_ptr<lir::edge::Server> server;
 
   return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
@@ -67,9 +84,24 @@ int main(int argc, char** argv) {
     auto log = program.logger("lir.node");
     // In this order before the node stops: the server, whose links hold the
     // retained messages and whose views unwatch the node's roster, then the
-    // retained messages, then the store under them.
-    program.on_stop([&] {
-      server.reset();
+    // retained messages, then the store under them. Each client's link refers
+    // to the server, so it is destroyed only after them.
+    program.on_stop([&, log] {
+      if (server) {
+        auto gone = std::make_shared<std::promise<void>>();
+        {
+          std::lock_guard lock(serving);
+          server->stop(program.io().get_executor(), [gone] { gone->set_value(); });
+        }
+        if (gone->get_future().wait_for(stop_bound) != std::future_status::ready) {
+          // Destroying it now would crash in one of them.
+          log.error("clients are still closing after " + std::to_string(stop_bound.count()) + " s: ending without them");
+          std::fflush(nullptr);
+          std::_Exit(1);
+        }
+        std::lock_guard lock(serving);
+        server.reset();
+      }
       retained.reset();
       if (store) store->stop();
       store.reset();
@@ -107,6 +139,8 @@ int main(int argc, char** argv) {
     // The drain: the adverts withdrawn first, then every client closed within
     // the close bound.
     program.on_drain([&](dannan::contract::Deadline, std::function<void()> done) {
+      std::lock_guard lock(serving);
+      if (!server) return;
       context.readiness().set("lir.serving", dannan::status::Health::draining, "stopping");
       server->stop(program.io().get_executor(), std::move(done));
     });

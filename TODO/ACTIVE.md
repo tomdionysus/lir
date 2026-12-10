@@ -39,18 +39,21 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the fix
-for a crash on stop is being merged down (below). 0.3.0 is held for wills
-(Decisions). The repin, the merges and wills wait on Dagda. The
-branches, each cut from the one before, all in the worktree
-`../lir-wt-clientids` except `feature/client-ids` and
-`feature/client-bounds`, which take turns in `../lir-wt-bounds`:
+**State (2026-12-10).** In progress: the heal test, 10 times on Dagda `1d9ab558`, which Dagda 0.8.4's
+tag waits for, on a build node under the claim `bounds`
+(`/root/lir-work/simclock/heal084.log`, ends "FINISHED"); stop at a failure
+and send its log to Dagda and the coordinator (below). 0.3.0 is held for wills (Decisions).
+The repin, the squash merges and wills wait on Dagda. All branches are pushed
+to both servers; each is cut from the one before:
 
-- `feature/retained` has merged develop; `feature/client-ids`
-  has merged retained. Both build on the installed Dannan 0.14.1 and
-  Dagda 0.8.2. What each commit did is in `COMPLETED.md`, 2026-12-08.
-- `feature/suback-bound` (tested at `f6b7dea`; it has since merged
-  client ids): the bound, with a real-time test of it at
+- `feature/retained` (`6d0dccb`) and `feature/client-ids` (`4dabc7e`), on the
+  installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
+  (`ddbbcbf`) and `feature/suback-bound` (`314d84e`) are both cut from
+  client-ids. All four have merged `develop`'s fix. The first three take turns
+  in the worktree `../lir-wt-bounds`; suback-bound is in
+  `../lir-wt-clientids`.
+- `feature/suback-bound` (last tested at `f6b7dea`, not built since its
+  merges): the bound, with a real-time test of it at
   Delivery and one at the SUBACK, which pass, and the same two in simulated
   time, which fail until Dannan 0.15.0. On client-ids itself the bound is
   reverted (`797bb16`).
@@ -61,46 +64,40 @@ branches, each cut from the one before, all in the worktree
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-- **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10)
-  and is being merged down: retained, client ids, then
-  `feature/client-bounds` and `feature/suback-bound`. Then, on client-bounds:
-  the suite, and a node stopped with 3000 and 5000 clients
-  (`build/ci/memory.py`, without `BASE`; exit 0 each time).
-  - Open: what happens when the drain's bound passes with links left (the
-    server is then destroyed under them, as before).
-  - Open: one stop that took over 60 s, with 5000 clients and 10000
-    subscriptions, may be another fault: repeat `5000 10 1000` with
-    `STACKS=1`.
-  - The release 0.2.1 was not tried. If it has the same code, a 0.2.2 is
-    possible; it loses nothing but a clean exit, as nothing is stored there.
-- `feature/client-bounds` (`9f9e2c8`): the client limits ("Next" item 3)
-  with the takeover fix and key custody merged in. The suite: 334 passed, the
-  heal test failed as expected, 6 disabled. `feature/suback-bound`
-  (`3e6f2bf`) has the same merges and has not been built since.
-- Key custody, which a node with a store needs before its first start, is now
-  loaded by the service from a sealed systemd credential, and `lir-node(1)`
-  gives the command (`feature/retained`, `COMPLETED.md`). It is
-  merged into all three branches cut from it.
+- **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10).
+  To do: merge it down into `feature/retained`, `feature/client-ids`,
+  `feature/client-bounds` and `feature/suback-bound`, then build and test
+  `feature/client-bounds`.
+  - Why the drain runs out is Dannan's: each `Fanout::unsubscribe` sorts and
+    advertises every prefix left, so N filters cost N squared, and all the
+    io threads wait in it (stacks, 2026-12-10). Dannan confirms the cause
+    and proposes one advert for a burst of changes, in 0.16.0 (not 0.15.0;
+    it waits on the maintainer's word), with nothing for Lir to change.
+    Until then, a node with that many subscriptions may end
+    by the 30 s bound. Lir works round nothing.
+  - Open, apart from the crash: on a loaded build node, three measuring runs
+    ended early because a CONNECT was refused with 0x88 (after 746, 2790 and
+    3240 clients): Dagda's commit of the client id passed its deadline. Look
+    at it again on Dagda 0.8.4 before telling its session.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
 - The repin skips Dagda 0.8.3 for 0.8.4. Nobody installs either on a build
   node, and Lir does not repin or merge, before the coordinator lifts the
   hold.
-- `LLMS.yaml` is on `develop`, in the detail the maintainer asked for and
-  for 0.3.0, the next tag. It refers and does not contain (his ruling,
-  2026-12-10: "the file should REFER to other things"); its maximum is 1 MB. Three later edits are known: the merge
-  of retained messages adds Dagda to its dependencies and changes its
-  conformance notes; the move to Dannan 0.15.0 adds post-quantum TLS, once a
-  test proves a client listener negotiates it (Lugh finds that 0.14.1 sets no
-  groups, so OpenSSL's defaults apply; not checked in Lir); 0.3.0 adds the `lir` package
-  and drops "no release holds the broker".
-- `LLMS.yaml` also moves to format 0.7.0 at its next ordinary update, at the
-  latest before 0.3.0's tag: links between projects, `identifier` on
-  standards, `project.checked_against`, and its checker run. The seven points
-  end `../lir-develop-cluster/build/llms-yaml-order.md`; the format is
-  `../LLMS.yaml/docs/specification.md`, section 5.6. Name or link only
-  projects whose repository is public on GitHub.
+- `LLMS.yaml` is on `develop`, in format 0.7.0, and its checker passes. It
+  refers and does not contain (the maintainer, 2026-12-10: "the file should
+  REFER to other things"). Edits that are known:
+  - with the merge of retained messages: Dagda among the dependencies, and
+    the conformance notes;
+  - with `feature/client-bounds`: the limits under its `MQTT listener`;
+  - with Dannan 0.15.0: post-quantum TLS, once a test proves a client
+    listener negotiates it (Lugh finds that 0.14.1 sets no groups, so
+    OpenSSL's defaults apply; not checked in Lir);
+  - at 0.3.0: the `lir` package, "no release holds the broker" dropped, and
+    `checked_against` once the whole file is compared;
+  - `manifest` on Dannan, Dagda, Lugh and Louhi, once each gives its own.
+  Name or link only projects whose repository is public on GitHub.
 - The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
   0.8.4). Each run converged about 24 s after the heal (worked out from run
   times), against the test's 30 s and Dagda's bound of 10 s. Dagda has
@@ -134,8 +131,8 @@ branches, each cut from the one before, all in the worktree
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
   four members up, in the majority and agreed on the roster.
 
-- `develop` (code at `15e820c`, release 283 of 283, 6
-  disabled; Dannan 0.12.4, Lugh 0.7.0, no Dagda). It is the broker, step 2
+- `develop` (code at `fbd37b6`, release 286 of 286, 6
+  disabled; no Dagda). It is the broker, step 2
   of the design:
   - one client's protocol (`lir::broker::Link`) over Dannan's streams
     (`lir::edge`), with every node alike (`lir::edge::Server`);
@@ -188,65 +185,15 @@ branches, each cut from the one before, all in the worktree
    It waits on Dagda for a register put that answers that another node
    holds it, without a majority.
 3. Bound what one client, or many, can take from a node; for 0.3.0 (the
-   coordinator's finding, 2026-12-10: `docs/contract.md`, section 6, says no
-   limit is set, and a node may admit anonymous clients). Tests first:
-   - Connections per node: a setting with a default, counted across the four
-     listeners. Past it a CONNECT is answered 0x97, Quota exceeded (3.x:
-     return code 3, Server unavailable). Dannan's
-     `ListenerConfig::max_connections` is the backstop above it, for
-     connections that never send a CONNECT.
-   - Subscriptions per client: a setting with a default. Past it a SUBACK
-     refuses that filter with 0x97 (3.1.1: 0x80). 3.1 has no failure code, so
-     the connection is closed, as it is now
-     for a filter not authorized. Replacing a held filter is never refused.
-   - Found on 2026-12-10 by reading `develop`, not yet shown by a test:
-     - A connection that never sends a CONNECT is kept for ever: the
-       keep-alive starts only once one is accepted (`lir/broker/link.cpp:253`),
-       and the WebSocket handshake has no deadline
-       (`lir/edge/websocket.cpp:53`). It needs a deadline from accept to
-       CONNECT (MQTT 5.0 and 3.1.1, section 3.1.4, advise one).
-     - A slow WebSocket reader is not bounded: the session keeps its own queue
-       (`lir/edge/websocket.cpp:58`), which Dannan's 4 MiB
-       `outbound_bound` does not see. It needs the same bound.
-     - A WebSocket message is read whole before any of it is parsed
-       (`async_read`, Beast's default maximum of 16 MiB), so a client not yet
-       signed in can make a node hold 16 MiB.
-     - What a client sends while its client id is claimed is kept without
-       limit (`Link::receive` in state `claiming`).
-   - The design (2026-12-10), on `feature/client-bounds`, cut from
-     `feature/client-ids`, in the worktree `../lir-wt-bounds`. Written
-     (`28dd2f3` the tests, `ed1d9d6` the code, then the units' descriptor
-     limit and `retain_available`). Beyond the design below, the WebSocket
-     session also bounds its own closing (a stalled client held it open) and
-     tells the link when a write fails:
-     - `broker::Seats`, a counter with its limit, owned by `edge::Edge` and
-       handed to each `Link` by reference: one Edge serves all four
-       listeners, so one count covers them. Taken in `Link::accept`, before
-       the client id's claim; given back in `Link::close`; none left is
-       `refuse_connect(quota_exceeded)`. A client that reconnects to a full
-       node while its old connection still counts is refused too; say so in
-       the docs.
-     - `Link::Limits` gains `connect_deadline`, started in `Link::create`,
-       which closes a link still awaiting its CONNECT or authenticating; and
-       `subscriptions`, checked in `on_subscribe` after the branch that
-       replaces a held filter.
-     - Input kept while claiming: past the larger of `maximum_packet_size`
-       and 64 KiB, the CONNECT is refused with 0x97.
-     - The WebSocket session: its handshake within `connect_deadline` on the
-       node's time; `async_read_some`, feeding the link each piece; and an
-       outbound bound equal to the listener's, past which the stream is
-       aborted and the link told.
-     - Dannan's `max_connections` is set above the seats on each listener.
-     - Tests: in `broker_link_test.cpp` (deadline, also mid-authentication;
-       subscriptions in 5.0, 3.1.1 and 3.1; a held filter replaced at the
-       limit; input while claiming), `edge_server_test.cpp` (seats across
-       two listeners, given back on close), `edge_websocket_test.cpp` (a
-       silent handshake, a stalled reader, packets inside an unfinished
-       message) and `edge_settings_test.cpp`.
-   - Both figures join the limits in `$lir/nodes/<id>`, `lir-node.1`,
-     `config.yaml` and `docs/contract.md`.
-   - The defaults are chosen from measured memory per connection and per
-     subscription, and the process's descriptor limit.
+   coordinator's finding, 2026-12-10: a node may admit anonymous clients, and
+   `develop` sets no limit):
+   - Written and tested on `feature/client-bounds`: connections per node,
+     subscriptions per client, a deadline to the CONNECT, bounds on a slow
+     WebSocket reader, on an unread message and on what is kept while a
+     client id is claimed (`COMPLETED.md`, 2026-12-10). The figures are in
+     `$lir/nodes/<id>`, `lir-node(1)`, `config.yaml` and `docs/contract.md`
+     there.
+   - It merges after client ids, at the repin.
 4. AthenaSIP's liveness scenario passes
    (`lir/test/scenario_liveness_test.cpp`). Then release 0.3.0 (a minor:
    tagged when the full matrix passes once), with the Lugh plugin as its
@@ -491,6 +438,10 @@ Not reopened without asking the maintainer.
   subscriptions and 10 s to the CONNECT. Reason, measured on one node: 10000
   idle clients take about 250 MiB, and one client at its limit 1.2 MiB. Not
   bounded by them: every client at its limit at once (about 11 GiB).
+- (2026-12-10) A stopping node waits up to 30 s past its drain for the last
+  link, then ends with exit 1 and destroys nothing. Reason: every link refers
+  to the server, so destroying it under one crashes, and a wait needs a
+  bound; 30 s of drain and 30 s more end within systemd's 90 s.
 - (2026-12-10, the maintainer, relayed by Dannan) The stack built on Dannan
   and Dagda is called the Tir stack. Only the name changes.
 - (2026-12-10, the maintainer, relayed by the coordinator) "Continue with

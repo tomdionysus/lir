@@ -27,6 +27,7 @@ project:
   status: alpha
   license: GPL-3.0-only
   repository: https://github.com/tomdionysus/lir
+  manifest: https://raw.githubusercontent.com/tomdionysus/lir/HEAD/LLMS.yaml
   intent:
     goals:
       - All of MQTT 5.0 and 3.1.1, judged statement by statement against tests.
@@ -61,10 +62,8 @@ project:
         one node, and never replayed, so a node's death or a split loses what
         was on its way. docs/contract.md, section 6, says exactly what holds.
       - >-
-        A client's packet is at most 1 MiB by default and a topic 4096 bytes. A
-        client with 4 MiB waiting unread is disconnected, except over
-        WebSocket. Connections and subscriptions are not limited yet. The tests
-        run clusters of one to five simulated nodes.
+        Connections and subscriptions are not limited yet. The tests run
+        clusters of one to five simulated nodes.
 
 stack:
   name: The Tir stack
@@ -93,7 +92,7 @@ integration:
     name: MQTT client
     description: Connect any MQTT client to any node, and publish or subscribe there for the whole cluster.
     use_when: A cluster is running and your program, in any language, sends or receives events at QoS 0.
-    interfaces: [MQTT listener, System topics]
+    interfaces: [MQTT listener, MQTT over TLS, MQTT over WebSocket, MQTT over secure WebSocket, System topics]
     documentation: docs/contract.md
     requirements:
       - An MQTT 5.0, 3.1.1 or 3.1 client.
@@ -147,9 +146,60 @@ interfaces:
     kind: protocol
     direction: provides
     role: broker
-    description: Where clients reach a node. Every node serves the same thing.
+    description: Where clients reach a node, in plain text. Every node serves the same thing.
     versions: ["5.0", "3.1.1", "3.1"]
-    transports: [tcp, tls, websocket, secure websocket]
+    transports: [tcp]
+    authentication: >-
+      What the node is set to take: anonymous clients, within topic filters, or
+      an access token as the MQTT password where the Lugh plug-in is built in.
+    limits:
+      - name: Packet size
+        value: 1
+        unit: MiB
+        description: The default, which the node's settings can change. An MQTT 5.0 client is told it as it connects.
+      - name: Topic length
+        value: 4096
+        unit: bytes
+      - name: Waiting unread
+        value: 4
+        unit: MiB
+        description: A client with more than this waiting for it is disconnected. Not held to over WebSocket yet.
+    specification:
+      path: docs/contract.md
+      authority: normative
+    standards: [MQTT 5.0, MQTT 3.1.1, MQTT 3.1]
+  - name: MQTT over TLS
+    kind: protocol
+    direction: provides
+    role: broker
+    description: The MQTT listener inside TLS. A client may also present a certificate, where the node asks for one.
+    transports: [tls]
+    requirements:
+      - The operator has given the node a certificate and key, with no RSA in the chain.
+    specification:
+      path: docs/contract.md
+      authority: normative
+    standards: [MQTT 5.0, MQTT 3.1.1, MQTT 3.1, TLS 1.3, TLS 1.2]
+  - name: MQTT over WebSocket
+    kind: protocol
+    direction: provides
+    role: broker
+    description: The MQTT listener for clients that cannot open a plain connection.
+    transports: [websocket]
+    requirements:
+      - The operator has set the WebSocket listener.
+    specification:
+      path: docs/contract.md
+      authority: normative
+    standards: [MQTT 5.0, MQTT 3.1.1, MQTT 3.1, WebSocket]
+  - name: MQTT over secure WebSocket
+    kind: protocol
+    direction: provides
+    role: broker
+    description: MQTT over WebSocket, inside TLS.
+    transports: [tls, websocket]
+    requirements:
+      - The operator has set the secure WebSocket listener, with a certificate and key that have no RSA in the chain.
     specification:
       path: docs/contract.md
       authority: normative
@@ -209,6 +259,8 @@ interfaces:
   - name: Dannan node API
     kind: api
     direction: consumes
+    provided_by:
+      project: Dannan
     role: peer
     description: How a node joins the cluster, learns its members and delivers messages to the other nodes.
     specification: https://github.com/tomdionysus/dannan
@@ -311,17 +363,6 @@ dependencies:
     needed_for: [build, runtime]
     url: https://github.com/tomdionysus/lugh
     description: Its client library verifies access tokens for the optional Lugh plug-in. Lir builds and runs without it.
-  - name: GoogleTest
-    kind: library
-    relationship: requires
-    needed_for: [test]
-    url: https://github.com/google/googletest
-  - name: Mosquitto command-line clients
-    kind: tool
-    relationship: requires
-    needed_for: [test]
-    url: https://mosquitto.org/
-    description: An MQTT client written elsewhere, which the tests run against Lir.
 
 components:
   - name: Codec
@@ -339,7 +380,7 @@ components:
   - name: Edge
     description: The listeners, WebSocket and a node's settings.
     path: lir/edge/
-    interfaces: [MQTT listener, lir-node settings]
+    interfaces: [MQTT listener, MQTT over TLS, MQTT over WebSocket, MQTT over secure WebSocket, lir-node settings]
   - name: Authentication
     description: Anonymous clients by topic filter, and the optional Lugh plug-in.
     path: lir/auth/
