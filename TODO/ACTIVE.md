@@ -40,8 +40,9 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **State (2026-12-10).** The maintainer ended the pause. The SUBACK's
-per-peer bound is written and proven. Nothing is running; the next step
-waits for Dagda 0.8.3. The branches, each cut from the one before, all in
+per-peer bound is written and proven. In progress: `LLMS.yaml` in detail,
+and the simulated-clock check, running on a build node. The next step after
+them waits for Dagda 0.8.3. The branches, each cut from the one before, all in
 the worktree `../lir-wt-clientids`:
 
 - `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
@@ -65,14 +66,26 @@ the worktree `../lir-wt-clientids`:
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
 - Dagda 0.8.3 is tagged and its debs are building; the coordinator says
-  when they are staged.
-- `LLMS.yaml` is written and on `develop`, for 0.3.0, the next tag. Two edits
-  are already known: the merge of retained messages adds Dagda to its
-  dependencies and changes its conformance notes; 0.3.0 adds the `lir`
-  package and drops "no release holds the broker".
-- While Lir waits, when a build node has two cores: run the two simulated
-  slow-peer tests of `feature/suback-bound` against Dannan `b6377f0`, built
-  under Lir's own work directory there.
+  when they are staged. Nobody installs it on a build node before then: Lir
+  unpacks it under its own work directory (the coordinator, 2026-12-10).
+- `LLMS.yaml` is on `develop` (`f9cef9d`), and is being extended. The
+  maintainer, 2026-12-10: "I expect the LLMS.yaml for actual libraries and
+  core projects to be detailed." The measure is "How detailed" in
+  `../lir-develop-cluster/build/llms-yaml-order.md`. Still to add: the real
+  limits; what delivery between nodes guarantees at QoS 0; the sister
+  projects; JSON, YAML, Lugh's token format and post-quantum TLS among the
+  standards; the Roster endpoints in the C++ client's route; the documents
+  and checks not yet listed. It is done before the 0.3.0 tag and holds
+  nothing else. Two later edits are known: the merge of retained messages
+  adds Dagda to its dependencies and changes its conformance notes; 0.3.0
+  adds the `lir` package and drops "no release holds the broker".
+- Running, detached, on a build node (2 cores claimed to 19:15Z):
+  `lir-work/simclock/run.sh`, which builds Dannan 0.14.1 with its
+  simulated-clock fix (`b6377f0`), Dagda 0.8.3 from its tag on that, and
+  `f6b7dea`, then runs the four slow-peer tests and the suite. `run.log` there
+  ends with a line starting `FINISHED`. A slow-peer failure goes to Dannan, a
+  heal-test failure to Dagda; then the claim is released and the result
+  recorded.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -266,8 +279,8 @@ What Lir needs from others:
 
 - **Dannan 0.15.0:** the tag. Its simulated clocks now fire a
   `contract::TimeWait` in world time (`b6377f0` on `feature/crypto-ports`,
-  pushed 2026-12-10, its suite 1599 of 1599). Lir has not run its two
-  simulated slow-peer tests against it. If one still fails there, the
+  pushed 2026-12-10, its suite 1599 of 1599). Lir's run of its two
+  simulated slow-peer tests against it is under way (Resume here). If one still fails there, the
   failure goes to Dannan. `sim::Time` and `NodeClock` now take a `World&`
   that is not const.
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
