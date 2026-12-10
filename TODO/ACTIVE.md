@@ -61,30 +61,36 @@ branches, each cut from the one before, all in the worktree
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-- **A crash on stop; the cause is found, the fix not written.** SIGTERM to a
+- **A crash on stop; the fix is written, not built or tested.** SIGTERM to a
   node with 3000 idle clients or more ends in a segmentation fault (100 and
-  1000 stop cleanly, in 0.3 s). The core dump: `Link::close()`, called from a
-  stream's read completion on an io thread, while the main thread is already
-  in `on_stop`, in `dagda::Node::stop()`.
-  - Why, by reading: `edge::Server::stop` reports done when each listener's
-    `close_all` does, but a link learns of it only in the read completion
-    queued on its own strand (`edge.cpp`, `Reader::read`; `websocket.cpp`,
-    `Session::on_read`). `tools/lir_node.cpp` then destroys the server (and
-    its `Edge`'s `Seats`, `Delivery`, `Views`), the client ids and the
-    retained messages, which the late links still hold by reference. Not
-    ruled out: the drain's bound passing first.
-  - Probably older than the limits and the takeover fix: check `develop`
-    first, and fix it on the oldest branch that has it.
-  - The fix proposed: the `Edge` counts what it serves. Each `Reader` and
-    WebSocket `Session` holds a token, dropped when it is destroyed, after its
-    last completion; `Server::stop` calls done only when every listener has
-    closed and no token is left. What happens when the drain's bound passes
-    with links left is still to be settled.
-  - The test first, in `edge_server_test.cpp`: many clients connected, the
-    server stopped, and when done is called no link holds a client id or a
-    subscription. See it fail, then fix.
-  - Then confirm on a real node: `memory.py LIR_NODE WORK_DIR 3000 0 1` and
-    5000, several times, exit 0 each time (claim 1 core first). The one stop
+  1000 stop cleanly, in 0.3 s), seen on `feature/client-bounds`.
+  - Why: `edge::Server::stop` reported done when each listener's `close_all`
+    did, but a link learns of it only in a read completion queued on its own
+    strand. `tools/lir_node.cpp` then destroyed what the late links refer to.
+    The core dump shows such a link closing while the main thread is already
+    in `on_stop`. `develop` has the same code; whether it crashes in fact is
+    what the red run below tells.
+  - `feature/stop-waits-for-links`, from `develop`, local only until it
+    passes: `48708b5` the tests (`AStopIsDoneOnceNoLinkIsLeft`, over TCP in
+    `edge_server_test.cpp` and over WebSocket in `edge_websocket_test.cpp`),
+    `34e2909` the fix. `Edge::serving()` counts a stream until its link is
+    destroyed, and `Server::stop` waits for `Edge::when_idle`. It also
+    removes a countdown that several listeners could change at once.
+  - On the build node, `lir-work/bounds`, under the claim `stopwait` (1
+    core): `BASE=1 sh stopwait.sh red tests` runs the tests without the fix,
+    then stops a node with 3000, 3000 and 5000 clients; its log is
+    `stopwait-red.log`, ending in `== END`. If the tests pass without the
+    fix, the simulation's one thread hides the fault: the node's stops are
+    then the proof, and say so beside the tests.
+  - Then the fix: in `src-stop`, fetch `../stopwait-fix.bundle` `HEAD` and
+    check it out, then `BASE=1 sh stopwait.sh green suite`, log to
+    `stopwait-green.log`. Every stop must exit 0.
+  - Then merge into `develop`, and down: retained, client ids, then
+    `feature/client-bounds` and `feature/suback-bound`. The websocket and
+    `servers.h` fixture will conflict there. Build client-bounds and stop it
+    with 3000 and 5000 clients again, without `BASE`.
+  - Still open: what happens when the drain's bound passes with links left
+    (the server is then destroyed under them, as before). And the one stop
     that took over 60 s, with 5000 clients and 10000 subscriptions, may be
     another fault: repeat `5000 10 1000` with `STACKS=1`.
 - `feature/client-bounds` (`9f9e2c8`): the client limits ("Next" item 3)
