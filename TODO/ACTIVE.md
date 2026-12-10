@@ -70,11 +70,11 @@ the worktree `../lir-wt-clientids`:
   unpacks it under its own work directory (the coordinator, 2026-12-10).
 - `LLMS.yaml` is on `develop`, in the detail the maintainer asked for and
   for 0.3.0, the next tag. It refers and does not contain (his ruling,
-  2026-12-10: "the file should REFER to other things"); a maximum size is to
-  come, and no release waits for it. Three later edits are known: the merge
+  2026-12-10: "the file should REFER to other things"); its maximum is 1 MB. Three later edits are known: the merge
   of retained messages adds Dagda to its dependencies and changes its
   conformance notes; the move to Dannan 0.15.0 adds post-quantum TLS, once a
-  test proves a client listener negotiates it; 0.3.0 adds the `lir` package
+  test proves a client listener negotiates it (Lugh finds that 0.14.1 sets no
+  groups, so OpenSSL's defaults apply; not checked in Lir); 0.3.0 adds the `lir` package
   and drops "no release holds the broker".
 - Running, detached, on a build node (2 cores claimed to 19:15Z):
   `lir-work/simclock/run.sh`, which builds Dannan 0.14.1 with its
@@ -119,7 +119,7 @@ the worktree `../lir-wt-clientids`:
 1. Repin to Dagda 0.8.3 as soon as it is staged: read its changelog, rerun
    the suite, and expect the heal test to pass. Then squash-merge
    retained, then client ids, to `develop`. The SUBACK bound is
-   not merged then: it waits for Dannan 0.15.0 (item 4). One hazard stays open: a
+   not merged then: it waits for Dannan 0.15.0 (item 5). One hazard stays open: a
    retained payload's object whose commit then fails stays unclaimed, and
    only Dagda can free it.
 2. Wills on Dagda's leases (`release` and `take_over`, contract 6, shipped
@@ -128,12 +128,36 @@ the worktree `../lir-wt-clientids`:
    - taken over by the newcomer's node;
    - taken after a silent holder, at Dannan's `dead_after` plus the window
      Lir passes to `acquire`.
-3. AthenaSIP's liveness scenario passes
+3. Bound what one client, or many, can take from a node; for 0.3.0 (the
+   coordinator's finding, 2026-12-10: `docs/contract.md`, section 6, says no
+   limit is set, and a node may admit anonymous clients). Tests first:
+   - Connections per node: a setting with a default, counted across the four
+     listeners. Past it a CONNECT is answered 0x97, Quota exceeded (3.x:
+     return code 3, Server unavailable). Dannan's
+     `ListenerConfig::max_connections` is the backstop above it, for
+     connections that never send a CONNECT.
+   - Subscriptions per client: a setting with a default. Past it a SUBACK
+     refuses that filter with 0x97 (3.1.1: 0x80). 3.1 has no failure code, so
+     it needs its own answer. Replacing a held filter is never refused.
+   - Found on 2026-12-10 by reading `develop`, not yet shown by a test:
+     - A connection that never sends a CONNECT is kept for ever: the
+       keep-alive starts only once one is accepted (`lir/broker/link.cpp:253`),
+       and the WebSocket handshake has no deadline
+       (`lir/edge/websocket.cpp:53`). It needs a deadline from accept to
+       CONNECT (MQTT 5.0 and 3.1.1, section 3.1.4, advise one).
+     - A slow WebSocket reader is not bounded: the session keeps its own queue
+       (`lir/edge/websocket.cpp:58`), which Dannan's 4 MiB
+       `outbound_bound` does not see. It needs the same bound.
+   - Both figures join the limits in `$lir/nodes/<id>`, `lir-node.1`,
+     `config.yaml` and `docs/contract.md`.
+   - The defaults are chosen from measured memory per connection and per
+     subscription, and the process's descriptor limit.
+4. AthenaSIP's liveness scenario passes
    (`lir/test/scenario_liveness_test.cpp`). Then release 0.3.0 (a minor:
    tagged when the full matrix passes once), with the Lugh plugin as its
    own package on `lugh-dev`, and tell Louhi,
    AthenaSIP and Lugh.
-4. Adopt the stack's post-quantum move (P0):
+5. Adopt the stack's post-quantum move (P0):
    - On Dannan 0.15.0: merge `feature/suback-bound` once all four of its
      slow-peer tests pass.
    - On Dannan 0.15.0: build `crypto::openssl::StandardSuite` once in the
@@ -164,7 +188,7 @@ the worktree `../lir-wt-clientids`:
      2026-12-07; Manannan's Decision 46 is the same).
    - Also drop Lir's direct OpenSSL link (`lir/CMakeLists.txt`); no Lir
      source includes OpenSSL.
-5. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
+6. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
    the P0 work touches is fixed with it:
    - no IoC check test;
    - `edge::Server` builds its own `StreamListener` and `Certificates`;
@@ -175,10 +199,10 @@ the worktree `../lir-wt-clientids`:
    - tests run on the real `steady_clock` (`edge_server_test.cpp`,
      `client_test.cpp`, `interop_mosquitto_test.cpp`);
    - `lir_node.cpp` waits on a future without a deadline.
-6. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
+7. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
    core. Then move the standing cluster onto current code, with a plan for
    the board's claims brought to the coordinator before any restart.
-7. The later pieces:
+8. The later pieces:
    - shared subscriptions on Dannan's placement;
    - Server Reference;
    - MQTT-SN;
@@ -281,7 +305,7 @@ What Lir needs from others:
   failure goes to Dannan. `sim::Time` and `NodeClock` now take a `World&`
   that is not const.
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
-  Lir adopts it as in "Next" 4.
+  Lir adopts it as in "Next" 5.
 - **Dannan 0.15.0:** atomic commit across names (`transact`, its item
   26), for guarded publish. Its customers named so far are Mimir, Kvasir
   and Ath (a one-shot over 2 to 4 registers); Lir's guarded publish is now

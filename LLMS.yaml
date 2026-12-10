@@ -62,8 +62,9 @@ project:
         was on its way. docs/contract.md, section 6, says exactly what holds.
       - >-
         A client's packet is at most 1 MiB by default and a topic 4096 bytes. A
-        client with 4 MiB waiting unread is disconnected. The tests run
-        clusters of one to five simulated nodes.
+        client with 4 MiB waiting unread is disconnected, except over
+        WebSocket. Connections and subscriptions are not limited yet. The tests
+        run clusters of one to five simulated nodes.
 
 stack:
   name: The Dannan stack

@@ -11,6 +11,15 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (evening, later): the limits corrected, and their gaps planned
+
+- The entry below was wrong on one limit: a slow reader is closed past 4 MiB
+  only over TCP and TLS, not over WebSocket. `docs/contract.md` and
+  `LLMS.yaml` now say so, and that nothing limits connections, subscriptions
+  or the wait for a CONNECT.
+- Bounds for all four are planned for 0.3.0 (`ACTIVE.md`, "Next" 3), after the
+  coordinator's finding. Found by reading; no test was run.
+
 ## 2026-12-10 (evening): LLMS.yaml in detail; delivery and limits written down
 
 - `docs/contract.md`, section 6, now says what a client may rely on between

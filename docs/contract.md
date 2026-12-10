@@ -125,10 +125,12 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   - a packet from a client, 1 MiB (`mqtt.maximum_packet_size`);
   - topic aliases on a connection, 64 (`mqtt.topic_alias_maximum`);
   - a topic name, 4096 bytes (Dannan's bound); past it the connection ends;
-  - bytes waiting for a slow reader, 4 MiB; past it the connection is closed;
+  - bytes waiting for a slow reader over TCP or TLS, 4 MiB; past it the
+    connection is closed. Over WebSocket there is no such bound yet;
   - a SUBACK waits up to 5 s for the other nodes, then refuses the filter.
 
-  No limit is set on connections or subscriptions. The tests run clusters of
+  No limit is set on connections or subscriptions, nor on how long a
+  connection may stay open without sending a CONNECT. The tests run clusters of
   one to five simulated nodes.
 - **The operator's side** (the `lir-node` command line, `config.yaml`, the
   HTTP API, the rules engine, MQTT-SN's predefined topics as retained
