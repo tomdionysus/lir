@@ -51,7 +51,7 @@ project:
       Dannan. The broker is being rewritten and is not in a release yet; the
       releases so far hold the codec and the client library.
     environment:
-      - Debian 13 on arm64 is what the packages are built and tested on.
+      - Debian 13 on arm64 and amd64 is what the packages are built and tested on.
     assumptions:
       - The nodes of a cluster trust one another and share the cluster's key or certificates.
     constraints:
@@ -103,7 +103,7 @@ integration:
     name: C++ client
     description: Link lir::client to publish and subscribe from a C++ program, with reconnects and subscriptions kept for you.
     use_when: Your program is C++ and already uses Dannan, or wants Lir's nodes found in Dannan's roster.
-    interfaces: [lir::client, Roster endpoints]
+    interfaces: ["lir::client", Roster endpoints]
     entry_point: lir/client/client.h
     documentation: README.md
     requirements:
@@ -113,7 +113,7 @@ integration:
     name: MQTT codec
     description: Link lir::mqtt to encode and decode MQTT packets and to check and match topics. It opens no connection.
     use_when: You are writing your own MQTT endpoint, or need only the topic grammar.
-    interfaces: [lir::mqtt]
+    interfaces: ["lir::mqtt"]
     entry_point: lir/mqtt/packet.h
     documentation: README.md
     requirements:
@@ -122,8 +122,8 @@ integration:
   - kind: package
     name: Development package
     description: Install both C++ libraries, their headers and their CMake package from the apt repository.
-    use_when: You build on Debian 13 on arm64. This is the normal route to either library.
-    interfaces: [lir::client, lir::mqtt]
+    use_when: You build on Debian 13 on arm64 or amd64. This is the normal route to either library.
+    interfaces: ["lir::client", "lir::mqtt"]
     documentation: [README.md, docs/packaging.md]
     examples: test/package/
   - kind: source
@@ -290,7 +290,7 @@ distribution:
       manager: apt
       registry: https://tomcully.com/apt/tomcully.sources
       platforms: [debian-13]
-      architectures: [arm64]
+      architectures: [arm64, amd64]
       description: >-
         Headers and the CMake package for lir::mqtt and lir::client. It brings
         in the two shared libraries, whose package names carry the minor
@@ -327,11 +327,11 @@ components:
   - name: Codec
     description: MQTT packets, properties and the topic grammar.
     path: lir/mqtt/
-    interfaces: [lir::mqtt]
+    interfaces: ["lir::mqtt"]
   - name: Client
     description: The MQTT client library.
     path: lir/client/
-    interfaces: [lir::client, Roster endpoints]
+    interfaces: ["lir::client", Roster endpoints]
   - name: Broker
     description: One client's protocol, and delivery of what it publishes to every node.
     path: lir/broker/
