@@ -11,6 +11,22 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (end of the night): a crash on stop with many clients, fixed
+
+- A node of `develop` stopped with 3000 idle clients (twice) or 5000 (once)
+  ended in a segmentation fault each time. The server called its stop done
+  when its listeners had closed their streams, and a link learns of that from
+  a completion queued on its own strand; the node then destroyed what the
+  late links refer to. The edge now counts each stream until its link is
+  destroyed, and the stop waits for that count. It also replaces a plain
+  countdown that several listeners could change at once.
+- With the fix (`0b3647a`, merged as `fbd37b6`): the same three stops exit 0,
+  in 0.2 s at most. Release build, the suite: 286 run, 286 passed, 6 disabled.
+- `Edge.IsIdleOnlyOnceTheLastLinkIsGone` fails with the wait taken out. The
+  two `AStopIsDoneOnceNoLinkIsLeft` pass with and without the fix, for the
+  simulation's one thread never closes a link late: they hold the contract,
+  and the proof of the crash's fix is the node's stops.
+
 ## 2026-12-10 (later that night): the client limits tested
 
 - `feature/client-bounds` at `682907a`, built with warnings as errors on

@@ -39,8 +39,8 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: a node with
-3000 or more clients crashes as it stops (below). 0.3.0 is held for wills
+**State (2026-12-10).** In progress: the fix
+for a crash on stop is being merged down (below). 0.3.0 is held for wills
 (Decisions). The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except `feature/client-ids` and
@@ -61,38 +61,18 @@ branches, each cut from the one before, all in the worktree
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-- **A crash on stop; the fix is written, not built or tested.** SIGTERM to a
-  node with 3000 idle clients or more ends in a segmentation fault (100 and
-  1000 stop cleanly, in 0.3 s), seen on `feature/client-bounds`.
-  - Why: `edge::Server::stop` reported done when each listener's `close_all`
-    did, but a link learns of it only in a read completion queued on its own
-    strand. `tools/lir_node.cpp` then destroyed what the late links refer to.
-    The core dump shows such a link closing while the main thread is already
-    in `on_stop`. `develop` has the same code; whether it crashes in fact is
-    what the red run below tells.
-  - `feature/stop-waits-for-links`, from `develop`, local only until it
-    passes: `48708b5` the tests (`AStopIsDoneOnceNoLinkIsLeft`, over TCP in
-    `edge_server_test.cpp` and over WebSocket in `edge_websocket_test.cpp`),
-    `34e2909` the fix. `Edge::serving()` counts a stream until its link is
-    destroyed, and `Server::stop` waits for `Edge::when_idle`. It also
-    removes a countdown that several listeners could change at once.
-  - On the build node, `lir-work/bounds`, under the claim `stopwait` (1
-    core): `BASE=1 sh stopwait.sh red tests` runs the tests without the fix,
-    then stops a node with 3000, 3000 and 5000 clients; its log is
-    `stopwait-red.log`, ending in `== END`. If the tests pass without the
-    fix, the simulation's one thread hides the fault: the node's stops are
-    then the proof, and say so beside the tests.
-  - Then the fix: in `src-stop`, fetch `../stopwait-fix.bundle` `HEAD` and
-    check it out, then `BASE=1 sh stopwait.sh green suite`, log to
-    `stopwait-green.log`. Every stop must exit 0.
-  - Then merge into `develop`, and down: retained, client ids, then
-    `feature/client-bounds` and `feature/suback-bound`. The websocket and
-    `servers.h` fixture will conflict there. Build client-bounds and stop it
-    with 3000 and 5000 clients again, without `BASE`.
-  - Still open: what happens when the drain's bound passes with links left
-    (the server is then destroyed under them, as before). And the one stop
-    that took over 60 s, with 5000 clients and 10000 subscriptions, may be
-    another fault: repeat `5000 10 1000` with `STACKS=1`.
+- **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10)
+  and is being merged down: retained, client ids, then
+  `feature/client-bounds` and `feature/suback-bound`. Then, on client-bounds:
+  the suite, and a node stopped with 3000 and 5000 clients
+  (`build/ci/memory.py`, without `BASE`; exit 0 each time).
+  - Open: what happens when the drain's bound passes with links left (the
+    server is then destroyed under them, as before).
+  - Open: one stop that took over 60 s, with 5000 clients and 10000
+    subscriptions, may be another fault: repeat `5000 10 1000` with
+    `STACKS=1`.
+  - The release 0.2.1 was not tried. If it has the same code, a 0.2.2 is
+    possible; it loses nothing but a clean exit, as nothing is stored there.
 - `feature/client-bounds` (`9f9e2c8`): the client limits ("Next" item 3)
   with the takeover fix and key custody merged in. The suite: 334 passed, the
   heal test failed as expected, 6 disabled. `feature/suback-bound`
