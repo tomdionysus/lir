@@ -61,20 +61,32 @@ branches, each cut from the one before, all in the worktree
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-- **A crash on stop, not explained yet.** On `feature/client-bounds`
-  (`9f9e2c8`), SIGTERM to a node of one with idle clients: 100 and 1000 stop
-  cleanly in 0.3 s; 3000 and 5000 end in a segmentation fault within 0.4 s.
-  Once, on a busy machine, with 5000 clients and 10000 subscriptions, it did
-  not stop in 60 s and was killed. Not known: whether it is older than the
-  takeover fix or the client limits (the run before both stopped, its exit
-  code not recorded). To be read: `lir-work/bounds/stacks.txt` and
-  `crash.log` on the node that built it, from a core dump (`crash.sh`;
-  `memory.py LIR_NODE WORK_DIR CLIENTS 0 1` reproduces it and prints the
-  exit code). Suspects, from `tools/lir_node.cpp`'s `on_stop`: work still in
-  flight when the store is destroyed. `ClientIdSpace::Inner` outlives its
-  space through its own callbacks and holds the store by reference, and
-  `read_changes` and `apply` do not ask `stopping()`. Then: a failing test,
-  the fix on the oldest branch that has the fault, and merge down.
+- **A crash on stop; the cause is found, the fix not written.** SIGTERM to a
+  node with 3000 idle clients or more ends in a segmentation fault (100 and
+  1000 stop cleanly, in 0.3 s). The core dump: `Link::close()`, called from a
+  stream's read completion on an io thread, while the main thread is already
+  in `on_stop`, in `dagda::Node::stop()`.
+  - Why, by reading: `edge::Server::stop` reports done when each listener's
+    `close_all` does, but a link learns of it only in the read completion
+    queued on its own strand (`edge.cpp`, `Reader::read`; `websocket.cpp`,
+    `Session::on_read`). `tools/lir_node.cpp` then destroys the server (and
+    its `Edge`'s `Seats`, `Delivery`, `Views`), the client ids and the
+    retained messages, which the late links still hold by reference. Not
+    ruled out: the drain's bound passing first.
+  - Probably older than the limits and the takeover fix: check `develop`
+    first, and fix it on the oldest branch that has it.
+  - The fix proposed: the `Edge` counts what it serves. Each `Reader` and
+    WebSocket `Session` holds a token, dropped when it is destroyed, after its
+    last completion; `Server::stop` calls done only when every listener has
+    closed and no token is left. What happens when the drain's bound passes
+    with links left is still to be settled.
+  - The test first, in `edge_server_test.cpp`: many clients connected, the
+    server stopped, and when done is called no link holds a client id or a
+    subscription. See it fail, then fix.
+  - Then confirm on a real node: `memory.py LIR_NODE WORK_DIR 3000 0 1` and
+    5000, several times, exit 0 each time (claim 1 core first). The one stop
+    that took over 60 s, with 5000 clients and 10000 subscriptions, may be
+    another fault: repeat `5000 10 1000` with `STACKS=1`.
 - `feature/client-bounds` (`9f9e2c8`): the client limits ("Next" item 3)
   with the takeover fix and key custody merged in. The suite: 334 passed, the
   heal test failed as expected, 6 disabled. `feature/suback-bound`
