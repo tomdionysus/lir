@@ -95,12 +95,12 @@ branches, each cut from the one before, all in the worktree
   test proves a client listener negotiates it (Lugh finds that 0.14.1 sets no
   groups, so OpenSSL's defaults apply; not checked in Lir); 0.3.0 adds the `lir` package
   and drops "no release holds the broker".
-- `LLMS.yaml` also moves to format 0.7.0 at its next ordinary update, at the
-  latest before 0.3.0's tag: links between projects, `identifier` on
-  standards, `project.checked_against`, and its checker run. The seven points
-  end `../lir-develop-cluster/build/llms-yaml-order.md`; the format is
-  `../LLMS.yaml/docs/specification.md`, section 5.6. Name or link only
-  projects whose repository is public on GitHub.
+- `LLMS.yaml` is in format 0.7.0 (2026-12-10), and its checker passes. Left
+  for later: `checked_against`, set at 0.3.0's tag after the whole file is
+  compared; `manifest` on Dannan, Dagda, Lugh and Louhi, once each has its
+  own file to copy the link from; and `feature/client-bounds`, which changes
+  the limits given under its `MQTT listener`. Name or link only projects
+  whose repository is public on GitHub.
 - The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
   0.8.4). Each run converged about 24 s after the heal (worked out from run
   times), against the test's 30 s and Dagda's bound of 10 s. Dagda has

@@ -11,6 +11,13 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (end of the night): LLMS.yaml in format 0.7.0
+
+- The four ways to connect are four interfaces, each with what it needs to be
+  there; limits and sign-in moved from the project's constraints to the
+  listener they belong to; the file gives its own link; what only the tests
+  need is no longer listed. The format's checker passes.
+
 ## 2026-12-10 (end of the night): a crash on stop with many clients, fixed
 
 - A node of `develop` stopped with 3000 idle clients (twice) or 5000 (once)
