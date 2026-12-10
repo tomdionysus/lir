@@ -32,6 +32,11 @@ RestartSec=5s
 StateDirectory=lir
 StateDirectoryMode=0700
 
+# The root that opens the node's key custody (cluster.custody.credential),
+# sealed in /etc/credstore.encrypted/lir-custody. Without it the node says so
+# and does not start.
+ImportCredential=lir-custody
+
 # MQTT's ports (1883, 8883) need no privilege; nothing else is granted.
 CapabilityBoundingSet=
 AmbientCapabilities=
