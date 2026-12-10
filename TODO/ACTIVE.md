@@ -47,7 +47,7 @@ branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except `feature/client-ids` and
 `feature/client-bounds`, which take turns in `../lir-wt-bounds`:
 
-- `feature/retained` (`11caa03`) has merged develop; `feature/client-ids`
+- `feature/retained` has merged develop; `feature/client-ids`
   has merged retained. Both build on the installed Dannan 0.14.1 and
   Dagda 0.8.2. What each commit did is in `COMPLETED.md`, 2026-12-08.
 - `feature/suback-bound` (`f6b7dea`): the bound, with a real-time test of it at
@@ -92,16 +92,14 @@ branches, each cut from the one before, all in the worktree
   Measured, one node, 5000 idle plain MQTT clients: 25.2 KiB each,
   and 1.2 KiB for each subscription (10 clients with
   1000 each). The
-  defaults stay (Decisions). Left: write them and the figures in
-  `docs/contract.md`, `config.yaml` and `lir-node.1`.
+  defaults stay (Decisions), and the docs give them and the figures.
 - Found with it: connecting slows as clients are added, from about 60 a
   second to 25 at 4000, on one core at nice 19. Not looked into; measure it
   again once the lost changes are fixed.
-- Found with it: a node with a store needs its key custody made once
-  (`lir-node --init-custody`, with a passphrase or a credential), and no
-  Lir document or package script says so. Say it in `lir-node.1`,
-  `docs/packaging.md` and `config.yaml`, and settle what the package does,
-  before 0.3.0.
+- Key custody, which a node with a store needs before its first start, is now
+  loaded by the service from a sealed systemd credential, and `lir-node(1)`
+  gives the command (`feature/retained`, `COMPLETED.md`). Merge retained into
+  client-ids, and that into the other two, once the takeover run has passed.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.

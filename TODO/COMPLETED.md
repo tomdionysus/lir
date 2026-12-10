@@ -25,6 +25,14 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   KiB each (RssAnon, settled); then 10 of them with
   1000 subscriptions each, 1196 bytes a subscription. The run also showed that a node loses client
   id changes under load (`ACTIVE.md`, "Resume here").
+- Key custody (`feature/retained`): the unit has
+  `ImportCredential=lir-custody`, the shipped `config.yaml` names it, and
+  postinst, `docs/packaging.md` and `lir-node(1)` say how to make it. Tried on
+  a build node with the shipped configuration and a transient service: the
+  documented command seals the root, the node opens it and serves; without the
+  credential, or without custody, it says so and exits 1; a second
+  `--init-custody` is refused. Not tried: the installed package itself, which
+  0.3.0's package step is to do.
 - Branches: the forge had lacked one commit of the dependabot branch and the
   commits of closed pull requests 1 and 2, now kept there as `github-pull/1`
   (`c8ce371`) and `github-pull/2` (`3994c2a`).
