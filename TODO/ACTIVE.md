@@ -93,6 +93,18 @@ the worktree `../lir-wt-clientids`:
   is released. The heal question closes on 10 of 10 with Dagda's corrected
   fixture (the coordinator, 2026-12-10). A failure of `run3` does not clear the clock race: Dagda
   suspects the simulated transport loses a call, in plain 0.14.1 too.
+- Next after those runs, and not before: hosted CI for Lir
+  (the maintainer's word, relayed; Decisions). The draft is
+  `build/ci/ci.yml`, git-ignored. It is one job, on the arm64 runner in
+  `debian:trixie`: `libdannan-dev` at the pin from the apt repository, then
+  `tools/ci.sh release`. It runs on a push to `develop` or `main` that
+  changes code, and on nothing else. Steps: run the job's own commands in a
+  `debian:trixie` container on a claimed build node; commit the workflow with
+  `CONTRIBUTING.md`, which says there is no hosted CI; push; watch the first
+  run; report to the coordinator. `main` gets it at the next release.
+  `develop` then builds only on published packages, so the Dagda repin
+  reaches it only once those packages are on apt. `CLAUDE.md` still says
+  there is no hosted CI, and that line is the maintainer's to change.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -251,8 +263,7 @@ the worktree `../lir-wt-clientids`:
     tolerated.
   - Gates run cold.
   - A branch, a merge and a patch release get a release build and the test
-    suite on the build nodes. There is no hosted CI (the maintainer,
-    2026-12-07): arm64 only, everything on the build nodes.
+    suite on the build nodes: arm64 only, every gate on the build nodes.
   - The full matrix (ASan and UBSan, TSan, fuzzing, coverage, tidy,
     packages) runs once, for an `x.y.0` release. A finding there is rerun
     by the configuration that found it until it is fixed.
@@ -371,6 +382,12 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-10, the maintainer, relayed by the coordinator) "There absolutely
+  should be Github CI. But it should work properly." Every project has CI on
+  `develop` and `main` only, and it passes. It is not a release gate:
+  sanitizers, fuzzing and the matrix stay on the build nodes. It replaces
+  "no hosted CI" of 2026-12-07; arm64 only and linked packages stand.
+  Reason: failing runs were mailing him, and he wants working ones.
 - (2026-12-10, the maintainer, relayed by Dannan) The stack built on Dannan
   and Dagda is called the Tir stack. Only the name changes.
 - (2026-12-10, the maintainer, relayed by the coordinator) "Continue with
@@ -430,7 +447,8 @@ Not reopened without asking the maintainer.
   tag go to origin and the forge, the debs to `tomcully-apt/incoming`,
   and the coordinator and the dependent projects are told. A major bump
   still needs his word. Reason: releases were waiting on him for nothing.
-- (2026-12-07, the maintainer) No hosted CI and arm64 only: the GitHub
+- (2026-12-07, the maintainer; the first part replaced 2026-12-10) No hosted
+  CI and arm64 only: the GitHub
   workflows that cloned Dannan and Dagda are deleted, and the debs are
   built on a build node. Reason: the stack ships arm64, and the hosted
   jobs copied dependencies in.
