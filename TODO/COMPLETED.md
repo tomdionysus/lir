@@ -30,6 +30,9 @@ Nothing here has been compiled or run; the gate counts stay those of
 - The heal test on unmodified Dannan 0.14.1 and Dagda 0.8.3 fails 2 of 2, not
   converged 30 s of world time after the heal. Dannan's clock change is
   therefore not its cause.
+- 0.2.1's amd64 packages: run 48628927383 of `deb.yml`, from the tag on
+  Dannan 0.14.1, tests 150 of 150 (as on arm64), lintian clean. Staged, the
+  five sha256s the same in the run, the download and the staged files.
 - With six minutes allowed, the same build converges 115.2 s, 115.1 s and
   116.3 s after the heal (121 to 122 s after the split; the third under a
   debugger). In the traced run no node entered Dagda's

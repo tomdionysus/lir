@@ -105,12 +105,12 @@ the worktree `../lir-wt-clientids`:
   `build/ci/container-test.sh <checkout>`. An x86-64 job can follow once the
   arm64 one passes (the coordinator: `libdannan-dev` 0.14.1 is on apt for
   amd64); it cannot be proven on a build node first.
-- Intel packages (the maintainer, relayed 2026-12-10, and confirmed here
-  the same day): amd64 versions of all packages, built on GitHub's runners
-  by `.github/workflows/deb.yml`, started by hand (`docs/packaging.md`).
-  The run for 0.2.1 is started (48628927383). When it passes: stage only
-  `*_amd64.deb`, and send the coordinator the run and the sha256s. Whether
-  0.1.0 is published at all is with the maintainer.
+- Intel packages (the maintainer, 2026-12-10): amd64 versions of all
+  packages, built by `.github/workflows/deb.yml`, started by hand
+  (`docs/packaging.md`). 0.2.1's are built and staged beside its arm64 ones,
+  for the maintainer to sign. Every release from now on gets its amd64
+  packages straight after its tag. Whether 0.1.0 is published at all is with
+  the maintainer.
 - Done while the cores are busy (the maintainer, relayed 2026-12-10: get on
   with whatever can be done while waiting on the cluster): the client limits
   are written on `feature/client-bounds`, never compiled ("Next" item 3),
