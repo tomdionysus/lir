@@ -11,6 +11,26 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-10 (late night): the client limits written, the wills designed
+
+Nothing here has been compiled or run; the gate counts stay those of
+`f6b7dea` (322 passed, 3 failed, 6 disabled).
+
+- `feature/client-bounds`, cut from client-ids: limits on connections,
+  subscriptions, the time to CONNECT, what is kept before the CONNACK, and a
+  WebSocket client that stops reading. Tests and interface in `28dd2f3`, the
+  behaviour in `ed1d9d6`, then the service files' open-file limit and
+  `retain_available` in the figures. Two faults were found by reading
+  `websocket.cpp` and fixed with it: a stalled client could hold a closing
+  connection open for ever, and a read that succeeded after a failed write
+  dropped the link without `closed()`, leaving its subscriptions and client
+  id held.
+- `TODO/2026-12-10-wills.md`: the design of wills, with three questions for
+  the maintainer and two for Dagda.
+- The heal test on unmodified Dannan 0.14.1 and Dagda 0.8.3 fails 2 of 2, not
+  converged 30 s of world time after the heal. Dannan's clock change is
+  therefore not its cause.
+
 ## 2026-12-10 (night): the heal test on Dagda 0.8.3, and a race in the simulated clock
 
 `feature/suback-bound` at `f6b7dea`, on Dannan 0.14.1 plus `b6377f0` (for
