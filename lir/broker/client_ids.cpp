@@ -149,10 +149,20 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     connections.erase(it);
   }
 
-  // The watch's notices, read one at a time, in order.
+  // The watch's notices: one being read, and one waiting that covers every
+  // head since.
   void moved(dagda::heads::HeadMoved notice) {
+    if (notices.size() > 1) {
+      notices.back().after = notice.after;
+      return;
+    }
     notices.push_back(notice);
     if (notices.size() == 1) read_changes({});
+  }
+
+  void next_change() {
+    notices.pop_front();
+    if (!notices.empty()) read_changes({});
   }
 
   void read_changes(dannan::sched::Cursor<std::string> from) {
@@ -161,18 +171,51 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     store.registers().changed(*space, notice.before, notice.after, "", std::move(from), limits.page, limits.deadline, strand,
                               [self](dagda::RegisterChanges changes) {
                                 if (!changes.finished) {
-                                  self->logger.warn("the client ids' changes were not read: " + changes.why);
-                                } else {
-                                  for (const auto& change : changes.page.items) {
-                                    const auto ids = self->live_by_id.find(change.key);
-                                    if (ids == self->live_by_id.end()) continue;
-                                    for (const auto token : std::set<uint64_t>(ids->second)) self->apply(token, change.after);
-                                  }
-                                  if (!changes.page.complete()) return self->read_changes(changes.page.next);
+                                  self->logger.debug("the client ids' changes were not read, so each is: " + changes.why);
+                                  return self->check_all();
                                 }
-                                self->notices.pop_front();
-                                if (!self->notices.empty()) self->read_changes({});
+                                for (const auto& change : changes.page.items) {
+                                  const auto ids = self->live_by_id.find(change.key);
+                                  if (ids == self->live_by_id.end()) continue;
+                                  for (const auto token : std::set<uint64_t>(ids->second)) self->apply(token, change.after);
+                                }
+                                if (!changes.page.complete()) return self->read_changes(changes.page.next);
+                                self->next_change();
                               });
+  }
+
+  // A store holds a notice's heads when it tells of them and may have dropped
+  // them when they are read. Then every live connection's client id is read
+  // at the current view, which is later than any notice waiting.
+  void check_all() {
+    notices.resize(1);
+    std::vector<uint64_t> tokens;
+    for (const auto& [token, live] : connections) tokens.push_back(token);
+    check_next(std::move(tokens));
+  }
+
+  // The last of `tokens`, then the rest. One not read is read again after a
+  // while: a takeover missed here would stand until the refresh.
+  void check_next(std::vector<uint64_t> tokens) {
+    if (stopping()) return;
+    while (!tokens.empty() && !connections.contains(tokens.back())) tokens.pop_back();
+    if (tokens.empty()) return next_change();
+    const auto client_id = connections.at(tokens.back()).client_id;
+    auto self = shared_from_this();
+    store.registers().get_register(*space, client_id, limits.deadline, strand, [self, tokens = std::move(tokens)](dagda::RegisterRead read) mutable {
+      if (!read.finished) {
+        self->logger.warn("a client id was not read, and is again: " + read.why);
+        std::weak_ptr<Inner> weak = self;
+        return self->time.after(self->limits.retry, [weak, tokens = std::move(tokens)]() mutable {
+          if (auto later = weak.lock())
+            boost::asio::post(later->strand, [later, tokens = std::move(tokens)]() mutable { later->check_next(std::move(tokens)); });
+        });
+      }
+      const auto token = tokens.back();
+      tokens.pop_back();
+      self->apply(token, read.value);
+      self->check_next(std::move(tokens));
+    });
   }
 
   void arm_refresh() {
