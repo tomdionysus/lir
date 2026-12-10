@@ -13,7 +13,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "dannan/test/fixtures/child_process.h"
@@ -92,23 +91,6 @@ TEST(EdgeServer, WssWithoutTlsIsRefusedAndAnUnservedTransportHasNoListener) {
   EXPECT_EQ(cluster.servers[0]->tls_port(), 0);
 }
 
-// Runs the world no faster than real time, for a real client in a process of
-// its own to keep pace with, until `done` holds or `patience` of real time has
-// passed: real sockets are served whenever the world's io is polled.
-template <class Done>
-bool run_in_real_time(dannan::test::sim::World& world, Done&& done, std::chrono::milliseconds patience) {
-  const auto start = steady_clock::now();
-  const auto simulated = world.now_ms();
-  while (steady_clock::now() - start < patience) {
-    if (done()) return true;
-    const auto real = std::chrono::duration_cast<std::chrono::milliseconds>(steady_clock::now() - start).count();
-    if (world.now_ms() - simulated <= static_cast<uint64_t>(real) && world.step()) continue;
-    world.io.restart();
-    if (world.io.poll() == 0) std::this_thread::sleep_for(1ms);
-  }
-  return done();
-}
-
 // On a terminal, a client writes each line as it goes; into a pipe it holds
 // them until it exits.
 dannan::test::ChildOptions terminal() {
@@ -143,7 +125,7 @@ TEST(EdgeServer, RealClientsOnDifferentNodesReachEachOther) {
     bool received = false;
     auto next_publish = steady_clock::now();
     auto next_look = steady_clock::now();
-    run_in_real_time(
+    test::run_in_real_time(
         cluster.world,
         [&] {
           // Lines are looked for every 50 ms, with 2 ms to arrive in: a read

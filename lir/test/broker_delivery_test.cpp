@@ -95,6 +95,24 @@ TEST(Delivery, ASlowPeerIsNamed) {
   EXPECT_TRUE(held->missed.empty());
 }
 
+// The same with the world held to real time, on which Dannan 0.14.1's
+// simulated nodes time a peer's bound: the peer is named well inside the
+// deadline, which alone would call it missed.
+TEST(Delivery, ASlowPeerIsNamedInRealTime) {
+  Cluster cluster(5);
+  ASSERT_TRUE(cluster.joined);
+  cluster.nodes.network().block(0, 4);
+  std::optional<dannan::membership::Pushed> held;
+  const auto executor = cluster.world.io.get_executor();
+  (void)cluster.deliveries[0]->subscribe(
+      "a/b", executor, [](const mqtt::Publish&, const std::string&) {}, 5s, {.per_peer = 1s}, executor,
+      [&held](dannan::membership::Pushed pushed) { held = std::move(pushed); });
+  ASSERT_TRUE(test::run_in_real_time(cluster.world, [&] { return held.has_value(); }, 10s));
+  EXPECT_EQ(held->slow, std::vector{cluster.nodes.id(4)});
+  EXPECT_EQ(held->held.size(), 3u);
+  EXPECT_TRUE(held->missed.empty());
+}
+
 TEST(Delivery, ASubscriberOnThePublishingNodeGetsItToo) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
