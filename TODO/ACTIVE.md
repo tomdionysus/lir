@@ -165,10 +165,12 @@ branches, each cut from the one before, all in the worktree
    recommends one lease per node with the wills in a register space, in
    place of a lease per will. The maintainer sent three of its questions
    to Dagda (2026-12-10). Answered: no base rule allows the limit on leases;
-   it is Dagda's fault and Dagda fixes it. Still owed by Dagda: what a node
-   does at a heal when its wills were published, whether a will no other
-   node holds is accepted, and whether both sides of a split may take a
-   lease, as they can today. Then the questions go back to the maintainer.
+   it is Dagda's fault and Dagda fixes it. Also
+   answered: both sides of a split can take a lease once `dead_after` has
+   passed, on purpose, so the design's section on splits is wrong and is to
+   be redone. Still owed by Dagda: the design of its fix, what a node sees
+   at a heal, and whether a commit can tell "no other node" from "none
+   answered". Then the questions go back to the maintainer.
    It waits on Dagda for a register put that answers that another node
    holds it, without a majority.
 3. Bound what one client, or many, can take from a node; for 0.3.0 (the
