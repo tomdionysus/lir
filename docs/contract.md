@@ -90,9 +90,10 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   [`conformance.md`](conformance.md).
 - **Limits**, each a node's setting and each in its `$lir/nodes/<id>`
   (`limits`): `connections`, the clients served at once over all its
-  listeners, past which a CONNECT is answered 0x97 (3.x: return code 3), a
+  listeners (10000 unless set), past which a CONNECT is answered 0x97 (3.x: return code 3), a
   client reconnecting while its old connection still counts included;
-  `subscriptions`, the topic filters one client holds, past which a filter is
+  `subscriptions`, the topic filters one client holds (1000 unless set), past
+  which a filter is
   answered 0x97 (3.1.1: 0x80; 3.1 has no failure code, so the connection is
   closed) and replacing one already held is not; `maximum_packet_size`. A
   connection not accepted within the connect deadline (10 s, and as long

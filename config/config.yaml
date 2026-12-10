@@ -23,6 +23,12 @@ mqtt:
   listen:
     address: 0.0.0.0
     port: 1883
+  # What one node serves at most, over every listener, and the topic filters
+  # one client may hold. An idle client takes about 25 KiB and a
+  # subscription about 1.2 KiB. Each client is a file descriptor, of which
+  # the service allows 65536.
+  # connections: 10000
+  # subscriptions: 1000
 # MQTT over TLS, and over WebSocket on TLS, each served when given its pair:
 # mqtts:
 #   listen: {port: 8883}

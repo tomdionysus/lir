@@ -80,7 +80,8 @@ and
 .B mqtt.subscriptions
 (1000), the most topic filters one client may hold, and
 .B mqtt.connect_deadline
-(10), the seconds a connection may take to be accepted. Each connection is a
+(10), the seconds a connection may take to be accepted. An idle client takes
+about 25 KiB of memory and a subscription about 1.2 KiB. Each connection is a
 file descriptor: the limit on those must be above
 .BR mqtt.connections .
 .TP
