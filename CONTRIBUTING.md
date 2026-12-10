@@ -82,15 +82,20 @@ format), `release`, `client` (the codec alone), `clang`, `asan`, `tsan`
 (both with Dannan instrumented through `DANNAN_SANITIZE`), `coverage`,
 `fuzz`, `tidy`, `package` (install and link a consumer) and `deb`. The
 sanitizer and fuzz steps build Dannan from its tag, instrumented, into a
-prefix under `build-ci/`. There is no hosted CI: every step runs on the
-build nodes, on arm64, the only architecture the stack ships.
+prefix under `build-ci/`. Every gate runs on the build nodes, on arm64.
+
+Hosted CI (`.github/workflows/ci.yml`) runs the `release` step on an arm64
+runner, in a Debian 13 container with Dannan from the apt repository, for a
+push to `develop` or `main` that changes code. It is no release gate. The
+version `CMakeLists.txt` pins must be published on apt before the pin reaches
+`develop`, or the job cannot install it.
 
 The project's own sessions build and test on the shared build servers
 only, never on the workstation (the maintainer, 2026-11-14): claim cores on the board
 (`deploy/test-cluster/README.md`), run `tools/ci.sh <step>` with `LIR_CI_JOBS`
 no more than the cores claimed, under `nice 19`, and release the claim when
 the job ends. Branches, merges and patch releases get a release build and
-the test suite there, with their sanitizers on hosted CI. The full matrix
+the test suite there. The full matrix
 (sanitizers, fuzzing, coverage, tidy, packages) runs once, for an `x.y.0`
 release, a finding rerun by the configuration that found it until fixed;
 sanitizers otherwise only to hunt a bug that cannot be pinned any other way

@@ -39,9 +39,8 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the hosted CI job, proven in a
-container on a build node; then commit it with `CONTRIBUTING.md` and watch
-its first run. Then, as cores come free, build and test
+**State (2026-12-10).** In progress: hosted CI's first run. Then, as
+cores come free, build and test
 `feature/client-bounds`. The repin, the merges and wills wait on Dagda. The
 branches, each cut from the one before, all in the worktree
 `../lir-wt-clientids` except the last:
@@ -91,25 +90,14 @@ branches, each cut from the one before, all in the worktree
 - The suite's segfault came with Dannan's `b6377f0` and is gone with Dannan's
   locked simulated clock, which goes into 0.15.0. With both, all four
   slow-peer tests pass, so `feature/suback-bound` waits only for that tag.
-- Running, detached, on a build node (2 cores claimed as `ci` to 20:38Z):
-  the hosted CI container test, `lir-work/ci-proof/run1.log`, which ends on
-  a line starting `FINISHED`.
-- Next: hosted CI for Lir (approved by the maintainer in this session,
-  2026-12-10, with the correction of `CLAUDE.md`). The draft is
-  `build/ci/ci.yml`, git-ignored. It is one job, on the arm64 runner in
-  `debian:trixie`: `libdannan-dev` at the pin from the apt repository, then
-  `tools/ci.sh release`. It runs on a push to `develop` or `main` that
-  changes code, and on nothing else. Steps: run the job's own commands in a
-  `debian:trixie` container on a claimed build node; commit the workflow with
-  `CONTRIBUTING.md`, which says there is no hosted CI; push; watch the first
-  run; report to the coordinator. `main` gets it at the next release.
-  `develop` then builds only on published packages, so the Dagda repin
-  reaches it only once those packages are on apt. `CLAUDE.md`
-  (not tracked) is already corrected; `CONTRIBUTING.md`'s change waits,
-  uncommitted, for the workflow. The container test is
-  `build/ci/container-test.sh <checkout>`. An x86-64 job can follow once the
-  arm64 one passes (the coordinator: `libdannan-dev` 0.14.1 is on apt for
-  amd64); it cannot be proven on a build node first.
+- Hosted CI (approved by the maintainer, 2026-12-10): `.github/workflows/ci.yml`,
+  one job, arm64 in `debian:trixie`, on a push to `develop` or `main` that
+  changes code. Its commands passed first in a clean container on a build
+  node. A failure is fixed the same day or the job is disabled. `main` gets
+  it at the next release. `develop` now builds only on published packages,
+  so the Dagda repin reaches it only once those are on apt. An x86-64 job
+  can follow once the arm64 one passes; it cannot be proven on a build node
+  first.
 - Intel packages (the maintainer, 2026-12-10): amd64 versions of all
   packages, built by `.github/workflows/deb.yml`, started by hand
   (`docs/packaging.md`). 0.2.1's are built and staged beside its arm64 ones,
