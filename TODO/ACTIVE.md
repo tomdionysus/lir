@@ -58,9 +58,9 @@ branches, each cut from the one before, all in the worktree
   failures:
   - `Delivery.ASlowPeerIsNamed` and
     `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, the simulated-time pair;
-  - `ClientIds.AfterAHealTheOlderConnectionEnds`, Dagda's defect, until
-    the repin to Dagda 0.8.3. It asks for the takeover within 30 s of
-    world time after the heal.
+  - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
+    fixture; it passes on the fixed one (below). It asks for the takeover
+    within 30 s of world time after the heal.
 
   Client-ids has had no run of its own since the revert; the repin's suite
   covers it.
@@ -69,11 +69,9 @@ branches, each cut from the one before, all in the worktree
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
-- Dagda 0.8.3's fix for convergence after a heal is in doubt (the
-  coordinator, 2026-12-10): its own test of it failed in one package build
-  and passed in another. Lir does not repin or merge until Dagda reports; it
-  may become 0.8.4. Nobody installs it on a build node before the
-  coordinator lifts the hold.
+- The repin skips Dagda 0.8.3 for 0.8.4. Nobody installs either on a build
+  node, and Lir does not repin or merge, before the coordinator lifts the
+  hold.
 - `LLMS.yaml` is on `develop`, in the detail the maintainer asked for and
   for 0.3.0, the next tag. It refers and does not contain (his ruling,
   2026-12-10: "the file should REFER to other things"); its maximum is 1 MB. Three later edits are known: the merge
@@ -95,7 +93,7 @@ branches, each cut from the one before, all in the worktree
   the suite under gdb. The result goes to Dannan, then the claim is
   released.
 - Next: hosted CI for Lir (approved by the maintainer in this session,
-  2026-12-10, with the correction of `CLAUDE.md`). The heal runs come first. The draft is
+  2026-12-10, with the correction of `CLAUDE.md`). The draft is
   `build/ci/ci.yml`, git-ignored. It is one job, on the arm64 runner in
   `debian:trixie`: `libdannan-dev` at the pin from the apt repository, then
   `tools/ci.sh release`. It runs on a push to `develop` or `main` that
@@ -154,7 +152,7 @@ branches, each cut from the one before, all in the worktree
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. Repin to Dagda 0.8.3, or 0.8.4, once Dagda has settled its heal and the
+1. Repin to Dagda 0.8.4, once Dagda has tagged it and the
    coordinator says it is staged. Lir asks for an exact version, so
    `LIR_DAGDA_VERSION` moves too. Read its changelog, rerun
    the suite, and expect the heal test to pass. Then squash-merge
