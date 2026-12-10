@@ -95,7 +95,7 @@ class Server {
   void start();
   // Withdraws the adverts and stops accepting, then closes every client
   // within the close bound; `done` is posted to `executor` once all have
-  // gone. Once.
+  // gone, their links with them. Once.
   void stop(boost::asio::any_io_executor executor, std::function<void()> done);
 
   uint16_t port() const noexcept { return port_of("tcp"); }

@@ -155,14 +155,11 @@ void Server::stop(boost::asio::any_io_executor executor, std::function<void()> d
   _context.nodes().withdraw(std::string(contract::lir_advert));
   _context.nodes().withdraw(std::string(contract::endpoints_advert_key));
   for (auto& [transport, listener] : _listeners) listener->stop_accepting();
-  // Each listener's clients closed, then done once all have gone.
-  auto left = std::make_shared<size_t>(_listeners.size());
-  auto finished = std::make_shared<std::function<void()>>(std::move(done));
-  for (auto& [transport, listener] : _listeners) {
-    listener->close_all(executor, [left, finished] {
-      if (--*left == 0) (*finished)();
-    });
-  }
+  const auto serving = _edge.serving();
+  // Each listener's clients closed, and counted as served until it says so:
+  // done once every listener has and every link is gone.
+  _edge.when_idle(executor, std::move(done));
+  for (auto& [transport, listener] : _listeners) listener->close_all(executor, [serving = serving] {});
 }
 
 uint16_t Server::port_of(std::string_view transport) const noexcept {

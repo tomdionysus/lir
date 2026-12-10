@@ -8,8 +8,11 @@
 #pragma once
 
 #include <atomic>
+#include <boost/asio/any_io_executor.hpp>
 #include <cstddef>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -77,7 +80,24 @@ class Edge {
   // The same for a listener of MQTT over WebSocket (edge/websocket.h).
   dannan::listen::StreamListener::Accepted accepted_websocket(WebSocketLimits limits = {});
 
+  // Counts as a stream served until the last copy is destroyed. What serves
+  // a stream holds one and destroys it after its link. May outlive the edge.
+  std::shared_ptr<void> serving();
+  // `done` posted to `executor` once nothing is served: the last link is
+  // closed and gone, so what they all refer to may go too. A listener says
+  // only that its streams have closed, which a link learns from a completion
+  // that may still be queued. Once; from any thread.
+  void when_idle(boost::asio::any_io_executor executor, std::function<void()> done);
+
  private:
+  // Shared with every serving(), so one may outlive the edge.
+  struct Serving {
+    void left();
+    std::mutex mutex;
+    size_t streams = 0;
+    std::function<void()> idle;
+  };
+
   broker::Delivery& _delivery;
   contract::Retained& _retained;
   contract::ClientIds& _client_ids;
@@ -87,6 +107,7 @@ class Edge {
   broker::Link::Limits _limits;
   broker::Seats _seats;
   system::Views* _views;
+  std::shared_ptr<Serving> _serving = std::make_shared<Serving>();
 };
 
 }  // namespace lir::edge

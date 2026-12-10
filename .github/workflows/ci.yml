@@ -1,0 +1,48 @@
+#
+# Lir - The Message Broker
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+# The release build, warnings as errors, and lir_tests on Debian 13 arm64, as
+# the release gates are. Dannan is linked from its package in the
+# tomcully.com apt repository, at the release CMakeLists.txt pins. Not a
+# release gate: those, the sanitizers and the fuzzing run on the build nodes.
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+    paths-ignore: ['TODO/**', 'docs/**', '**/*.md', 'LLMS.yaml']
+
+# A newer push to the same branch cancels the run it makes stale.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: gcc (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    container:
+      image: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl ca-certificates
+          curl -fsSLo /etc/apt/sources.list.d/tomcully.sources https://tomcully.com/apt/tomcully.sources
+          apt-get update
+          # The pinned release exactly: apt would otherwise take the newest.
+          dannan=$(sed -n 's/^set(LIR_DANNAN_VERSION "\([0-9.]*\)".*/\1/p' CMakeLists.txt)
+          apt-get install -y --no-install-recommends \
+            g++ cmake ninja-build openssl mosquitto-clients libgtest-dev "libdannan-dev=$dannan"
+
+      - name: Build and test
+        run: tools/ci.sh release

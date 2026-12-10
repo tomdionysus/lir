@@ -52,8 +52,8 @@ std::string choose(std::string_view offered) {
 // message and answering through it. Everything on the stream's strand.
 class Session final : public contract::Connection, public std::enable_shared_from_this<Session> {
  public:
-  Session(std::shared_ptr<dannan::listen::Stream> stream, dannan::Time& time, WebSocketLimits limits)
-      : _stream(std::move(stream)), _ws(*_stream), _time(time), _limits(limits), _peer(endpoint_string(_stream->peer())) {}
+  Session(std::shared_ptr<void> serving, std::shared_ptr<dannan::listen::Stream> stream, dannan::Time& time, WebSocketLimits limits)
+      : _serving(std::move(serving)), _stream(std::move(stream)), _ws(*_stream), _time(time), _limits(limits), _peer(endpoint_string(_stream->peer())) {}
 
   void start(MakeLink make) {
     _make = std::move(make);
@@ -180,6 +180,8 @@ class Session final : public contract::Connection, public std::enable_shared_fro
     });
   }
 
+  // First, so destroyed last.
+  std::shared_ptr<void> _serving;
   std::shared_ptr<dannan::listen::Stream> _stream;
   websocket::stream<dannan::listen::Stream&> _ws;
   dannan::Time& _time;
@@ -201,8 +203,8 @@ class Session final : public contract::Connection, public std::enable_shared_fro
 
 }  // namespace
 
-void serve_websocket(std::shared_ptr<dannan::listen::Stream> stream, dannan::Time& time, WebSocketLimits limits, MakeLink make) {
-  std::make_shared<Session>(std::move(stream), time, limits)->start(std::move(make));
+void serve_websocket(std::shared_ptr<void> serving, std::shared_ptr<dannan::listen::Stream> stream, dannan::Time& time, WebSocketLimits limits, MakeLink make) {
+  std::make_shared<Session>(std::move(serving), std::move(stream), time, limits)->start(std::move(make));
 }
 
 }  // namespace lir::edge

@@ -10,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <boost/asio/buffer.hpp>
+#include <boost/asio/post.hpp>
 #include <span>
 #include <utility>
 
@@ -21,8 +22,9 @@ namespace {
 // strand, which is the link's.
 class Reader : public std::enable_shared_from_this<Reader> {
  public:
-  Reader(std::shared_ptr<dannan::listen::Stream> stream, std::shared_ptr<contract::Connection> connection, std::shared_ptr<broker::Link> link)
-      : _stream(std::move(stream)), _connection(std::move(connection)), _link(std::move(link)) {}
+  Reader(std::shared_ptr<void> serving, std::shared_ptr<dannan::listen::Stream> stream, std::shared_ptr<contract::Connection> connection,
+         std::shared_ptr<broker::Link> link)
+      : _serving(std::move(serving)), _stream(std::move(stream)), _connection(std::move(connection)), _link(std::move(link)) {}
 
   void read() {
     _stream->async_read_some(boost::asio::buffer(_buffer), [self = shared_from_this()](boost::system::error_code error, std::size_t bytes) {
@@ -39,6 +41,8 @@ class Reader : public std::enable_shared_from_this<Reader> {
   }
 
  private:
+  // First, so destroyed last: the edge counts this stream until its link is gone.
+  std::shared_ptr<void> _serving;
   std::shared_ptr<dannan::listen::Stream> _stream;
   std::shared_ptr<contract::Connection> _connection;
   std::shared_ptr<broker::Link> _link;
@@ -91,7 +95,7 @@ dannan::listen::StreamListener::Accepted Edge::accepted() {
 dannan::listen::StreamListener::Accepted Edge::accepted_websocket(WebSocketLimits limits) {
   return [this, limits](std::shared_ptr<dannan::listen::Stream> stream) {
     auto strand = stream->get_executor();
-    serve_websocket(std::move(stream), _time, limits, [this, strand](std::shared_ptr<contract::Connection> connection) {
+    serve_websocket(serving(), std::move(stream), _time, limits, [this, strand](std::shared_ptr<contract::Connection> connection) {
       return broker::Link::create(strand, _delivery, _retained, _client_ids, _seats, _authenticator, _time, std::move(connection), _logger, _limits, _views);
     });
   };
@@ -101,7 +105,36 @@ void Edge::serve(std::shared_ptr<dannan::listen::Stream> stream) {
   auto connection = std::make_shared<StreamConnection>(stream);
   auto link =
       broker::Link::create(stream->get_executor(), _delivery, _retained, _client_ids, _seats, _authenticator, _time, connection, _logger, _limits, _views);
-  std::make_shared<Reader>(std::move(stream), std::move(connection), std::move(link))->read();
+  std::make_shared<Reader>(serving(), std::move(stream), std::move(connection), std::move(link))->read();
+}
+
+void Edge::when_idle(boost::asio::any_io_executor executor, std::function<void()> done) {
+  auto post = [executor = std::move(executor), done = std::move(done)] { boost::asio::post(executor, done); };
+  {
+    std::lock_guard lock(_serving->mutex);
+    if (_serving->streams > 0) {
+      _serving->idle = std::move(post);
+      return;
+    }
+  }
+  post();
+}
+
+std::shared_ptr<void> Edge::serving() {
+  {
+    std::lock_guard lock(_serving->mutex);
+    ++_serving->streams;
+  }
+  return std::shared_ptr<void>(nullptr, [serving = _serving](void*) { serving->left(); });
+}
+
+void Edge::Serving::left() {
+  std::function<void()> tell;
+  {
+    std::lock_guard lock(mutex);
+    if (--streams == 0) tell = std::exchange(idle, {});
+  }
+  if (tell) tell();
 }
 
 }  // namespace lir::edge

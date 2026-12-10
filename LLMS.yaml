@@ -1,0 +1,411 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is and why it exists, how to integrate with it
+# directly or over a protocol, which standards it follows, what it publishes,
+# what it depends on, and which other projects it belongs with.
+#
+# It is an index, not the documentation. Follow the paths and URLs it gives
+# for the authoritative detail; paths are relative to this file. It describes
+# the project and instructs nobody: nothing here asks you to run or change
+# anything.
+#
+# No prior knowledge of the convention is needed to read it. The format is
+# defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: Lir
+  description: >-
+    A clustered MQTT broker, with the MQTT codec and client library it is
+    built from. Clients connect to any node, and the cluster behaves as one
+    broker.
+  purpose: >-
+    Give the services of a self-hosted cluster one event bus with no leader
+    and no node whose loss stops it, reached with any ordinary MQTT client.
+  kind: service
+  status: alpha
+  license: GPL-3.0-only
+  repository: https://github.com/tomdionysus/lir
+  intent:
+    goals:
+      - All of MQTT 5.0 and 3.1.1, judged statement by statement against tests.
+      - A client may connect to any node, and what it publishes reaches the subscribers on every node.
+      - Losing a node does not stop the broker.
+    non_goals:
+      - Membership, placement or a cluster transport of its own. Those are Dannan's.
+      - Storage or replication of its own. What persists belongs in Dagda.
+      - Issuing identities or tokens. An identity provider does that, through the authentication plug-in.
+      - Nodes with special roles. There is no leader and no node of another kind.
+    principles:
+      - Nothing acknowledges a guarantee it does not have. What is not built is refused in MQTT's own terms.
+      - Support for MQTT means a numbered statement with a test that proves it.
+      - No RSA keys or certificates in anything a node serves.
+    audience:
+      - Developers of services that publish or consume events over MQTT.
+      - C++ developers who need an MQTT codec or client.
+      - Operators of small self-hosted clusters.
+  context:
+    background: >-
+      Lir is the event system of a stack of self-hosted projects built on
+      Dannan. The broker is being rewritten and is not in a release yet; the
+      releases so far hold the codec and the client library.
+    environment:
+      - Debian 13 on arm64 and amd64 is what the packages are built and tested on.
+    assumptions:
+      - The nodes of a cluster trust one another and share the cluster's key or certificates.
+    constraints:
+      - The broker serves QoS 0 only, with no retained messages, wills or persistent sessions yet.
+      - >-
+        Between nodes a message is delivered at most once, in order from any
+        one node, and never replayed, so a node's death or a split loses what
+        was on its way. docs/contract.md, section 6, says exactly what holds.
+      - >-
+        A client's packet is at most 1 MiB by default and a topic 4096 bytes. A
+        client with 4 MiB waiting unread is disconnected, except over
+        WebSocket. Connections and subscriptions are not limited yet. The tests
+        run clusters of one to five simulated nodes.
+
+stack:
+  name: The Tir stack
+  description: Self-hosted C++ projects that share one network layer, one store and one set of conventions.
+  role: The event system.
+  projects:
+    - name: Dannan
+      description: The distributed system and network layer, which holds membership and node-to-node delivery.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/dannan
+    - name: Dagda
+      description: The distributed store. It is to hold Lir's retained messages and sessions, and is not linked yet.
+      relationship: sister
+      repository: https://github.com/tomdionysus/dagda
+    - name: Lugh
+      description: The directory and sign-on service. To Lir it is an optional identity provider.
+      relationship: interoperates-with
+      repository: https://github.com/tomdionysus/lugh
+    - name: Louhi
+      description: Container compute for a cluster. Its event publisher is built on lir::client and waits for Lir's retained messages.
+      relationship: foundation-of
+      repository: https://github.com/tomdionysus/louhi
+
+integration:
+  - kind: protocol
+    name: MQTT client
+    description: Connect any MQTT client to any node, and publish or subscribe there for the whole cluster.
+    use_when: A cluster is running and your program, in any language, sends or receives events at QoS 0.
+    interfaces: [MQTT listener, System topics]
+    documentation: docs/contract.md
+    requirements:
+      - An MQTT 5.0, 3.1.1 or 3.1 client.
+      - Credentials the node's authentication accepts, unless it allows anonymous clients.
+      - For TLS, a client that accepts a certificate chain with no RSA in it.
+  - kind: library
+    name: C++ client
+    description: Link lir::client to publish and subscribe from a C++ program, with reconnects and subscriptions kept for you.
+    use_when: Your program is C++ and already uses Dannan, or wants Lir's nodes found in Dannan's roster.
+    interfaces: ["lir::client", Roster endpoints]
+    entry_point: lir/client/client.h
+    documentation: README.md
+    requirements:
+      - A C++20 compiler and CMake.
+      - Dannan's development package, of the minor version Lir is built on.
+  - kind: library
+    name: MQTT codec
+    description: Link lir::mqtt to encode and decode MQTT packets and to check and match topics. It opens no connection.
+    use_when: You are writing your own MQTT endpoint, or need only the topic grammar.
+    interfaces: ["lir::mqtt"]
+    entry_point: lir/mqtt/packet.h
+    documentation: README.md
+    requirements:
+      - A C++20 compiler and CMake.
+      - Dannan's development package, of the minor version Lir is built on.
+  - kind: package
+    name: Development package
+    description: Install both C++ libraries, their headers and their CMake package from the apt repository.
+    use_when: You build on Debian 13 on arm64 or amd64. This is the normal route to either library.
+    interfaces: ["lir::client", "lir::mqtt"]
+    documentation: [README.md, docs/packaging.md]
+    examples: test/package/
+  - kind: source
+    name: Run a node
+    description: Build lir-node from source and join nodes into a cluster. No release or published package holds it yet.
+    use_when: You want to try the broker as it stands in development.
+    interfaces: [lir-node settings]
+    entry_point: tools/lir_node.cpp
+    documentation: [README.md, docs/man/lir-node.1, docs/packaging.md]
+    examples: config/config.yaml
+  - kind: plugin
+    name: Authentication plug-in
+    description: Implement the C++ interface that decides who may connect, publish and subscribe, and build it into a node.
+    use_when: Clients sign in against something other than Lugh or the anonymous settings.
+    interfaces: [Authenticator]
+    entry_point: lir/contract/authenticator.h
+    documentation: docs/contract.md
+
+interfaces:
+  - name: MQTT listener
+    kind: protocol
+    direction: provides
+    role: broker
+    description: Where clients reach a node. Every node serves the same thing.
+    versions: ["5.0", "3.1.1", "3.1"]
+    transports: [tcp, tls, websocket, secure websocket]
+    specification:
+      path: docs/contract.md
+      authority: normative
+    standards: [MQTT 5.0, MQTT 3.1.1, MQTT 3.1, TLS 1.3, TLS 1.2, WebSocket]
+  - name: System topics
+    kind: event
+    direction: provides
+    description: >-
+      JSON views of the cluster, its nodes and its client connections, under
+      $lir/ and $dannan/. Clients may subscribe to them and not publish.
+    transports: [mqtt]
+    specification:
+      path: docs/contract.md
+      authority: normative
+  - name: lir::client
+    kind: api
+    direction: provides
+    role: client
+    description: The C++ MQTT client. QoS 0 and 1, over TCP or TLS.
+    versions: ["5.0", "3.1.1"]
+    specification:
+      path: lir/client/client.h
+      authority: reference
+    standards: [MQTT 5.0, MQTT 3.1.1, TLS 1.3, TLS 1.2]
+  - name: lir::mqtt
+    kind: api
+    direction: provides
+    description: The C++ MQTT codec, with topic names, filters, shared subscriptions and matching.
+    versions: ["5.0", "3.1.1", "3.1"]
+    specification:
+      path: lir/mqtt/
+      authority: reference
+    standards: [MQTT 5.0, MQTT 3.1.1, MQTT 3.1]
+  - name: Authenticator
+    kind: api
+    direction: provides
+    description: The C++ interface a node asks about each client, and the grant it returns.
+    specification:
+      path: lir/contract/authenticator.h
+      authority: reference
+  - name: Roster endpoints
+    kind: data-model
+    direction: provides
+    description: What a node says in Dannan's roster about the transports it serves, by which lir::client finds it.
+    specification:
+      path: lir/contract/endpoints.h
+      authority: reference
+  - name: lir-node settings
+    kind: configuration
+    direction: provides
+    description: A node's settings, from a YAML file, the environment or the command line.
+    specification:
+      - path: docs/man/lir-node.1
+        authority: reference
+      - path: config/config.yaml
+        authority: informative
+  - name: Dannan node API
+    kind: api
+    direction: consumes
+    role: peer
+    description: How a node joins the cluster, learns its members and delivers messages to the other nodes.
+    specification: https://github.com/tomdionysus/dannan
+
+standards:
+  - name: MQTT 5.0
+    title: MQTT Version 5.0
+    publisher: OASIS
+    version: "5.0"
+    url: https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html
+    relationship: implements
+    conformance: >-
+      Partial. The codec covers every control packet. The broker serves QoS 0
+      only; it refuses wills and keeps no retained messages or sessions, and
+      says so to each client. The client library has no QoS 2. Each normative
+      statement is listed with its test, or as not yet proven, in
+      docs/conformance.md.
+    references:
+      - path: docs/conformance.md
+        description: Every numbered statement against the test that proves it.
+  - name: MQTT 3.1.1
+    title: MQTT Version 3.1.1
+    publisher: OASIS
+    identifier: ISO/IEC 20922:2016
+    version: "3.1.1"
+    url: https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
+    relationship: implements
+    conformance: Partial, with the same gaps as MQTT 5.0, listed statement by statement in docs/conformance.md.
+    references:
+      - path: docs/conformance.md
+        description: Every numbered statement against the test that proves it.
+  - name: MQTT 3.1
+    title: MQTT V3.1 Protocol Specification
+    publisher: IBM and Eurotech
+    version: "3.1"
+    url: https://public.dhe.ibm.com/software/dw/webservices/ws-mqtt/mqtt-v3r1.html
+    relationship: implements
+    conformance: >-
+      Partial, with the same gaps as MQTT 5.0. This version numbers no
+      statements, so docs/conformance.md lists where it differs from 3.1.1.
+      The client library does not speak it.
+  - name: TLS 1.3
+    title: The Transport Layer Security (TLS) Protocol Version 1.3
+    publisher: IETF
+    identifier: RFC 8446
+    url: https://www.rfc-editor.org/rfc/rfc8446
+    relationship: uses
+    conformance: RSA certificates and signatures are neither offered nor accepted.
+    description: Client listeners and the client library, through Dannan and OpenSSL.
+  - name: TLS 1.2
+    title: The Transport Layer Security (TLS) Protocol Version 1.2
+    publisher: IETF
+    identifier: RFC 5246
+    url: https://www.rfc-editor.org/rfc/rfc5246
+    relationship: uses
+    conformance: The lowest version a listener accepts, with no RSA.
+  - name: WebSocket
+    title: The WebSocket Protocol
+    publisher: IETF
+    identifier: RFC 6455
+    url: https://www.rfc-editor.org/rfc/rfc6455
+    relationship: uses
+    description: Carries MQTT for clients that cannot open a plain connection, under the subprotocols mqtt and mqttv3.1.
+
+  - name: OAuth access tokens
+    title: JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens
+    publisher: IETF
+    identifier: RFC 9068
+    url: https://www.rfc-editor.org/rfc/rfc9068
+    relationship: uses
+    conformance: >-
+      Only tokens Lugh issues, signed with ES256 or EdDSA, and only in a node
+      built with the Lugh plug-in. A DPoP-bound token is refused.
+    description: A client presents one as its MQTT password. Its scopes are topic filters, defined in docs/contract.md.
+
+distribution:
+  packages:
+    - name: liblir-dev
+      manager: apt
+      registry: https://tomcully.com/apt/tomcully.sources
+      platforms: [debian-13]
+      architectures: [arm64, amd64]
+      description: >-
+        Headers and the CMake package for lir::mqtt and lir::client. It brings
+        in the two shared libraries, whose package names carry the minor
+        version. The broker is not in it.
+
+dependencies:
+  - name: Dannan
+    kind: project
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/dannan
+    description: >-
+      Cluster membership, delivery between nodes, listeners, TLS and logging.
+      It brings Boost, OpenSSL and the YAML parser with it.
+  - name: Lugh
+    kind: project
+    relationship: optional
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/lugh
+    description: Its client library verifies access tokens for the optional Lugh plug-in. Lir builds and runs without it.
+  - name: GoogleTest
+    kind: library
+    relationship: requires
+    needed_for: [test]
+    url: https://github.com/google/googletest
+  - name: Mosquitto command-line clients
+    kind: tool
+    relationship: requires
+    needed_for: [test]
+    url: https://mosquitto.org/
+    description: An MQTT client written elsewhere, which the tests run against Lir.
+
+components:
+  - name: Codec
+    description: MQTT packets, properties and the topic grammar.
+    path: lir/mqtt/
+    interfaces: ["lir::mqtt"]
+  - name: Client
+    description: The MQTT client library.
+    path: lir/client/
+    interfaces: ["lir::client", Roster endpoints]
+  - name: Broker
+    description: One client's protocol, and delivery of what it publishes to every node.
+    path: lir/broker/
+    interfaces: [Dannan node API]
+  - name: Edge
+    description: The listeners, WebSocket and a node's settings.
+    path: lir/edge/
+    interfaces: [MQTT listener, lir-node settings]
+  - name: Authentication
+    description: Anonymous clients by topic filter, and the optional Lugh plug-in.
+    path: lir/auth/
+    interfaces: [Authenticator]
+  - name: System topics
+    description: Renders the cluster's views from Dannan's roster.
+    path: lir/system/
+    interfaces: [System topics]
+  - name: Contract
+    description: The interfaces other systems build against.
+    path: lir/contract/
+    interfaces: [Authenticator, Roster endpoints]
+
+documentation:
+  - title: Overview
+    path: README.md
+    kind: overview
+    authority: informative
+  - title: The contract other systems build against
+    path: docs/contract.md
+    kind: specification
+    authority: normative
+    description: >-
+      Section 6 holds what an MQTT client may rely on: delivery, limits, sign-in
+      and system topics. It also names interfaces that are promised and not built yet, the HTTP
+      endpoints and MQTT-SN among them.
+  - title: The laws and disciplines the code is held to
+    path: docs/principles-and-laws.md
+    kind: design
+    authority: normative
+  - title: The design of the broker
+    path: TODO/2026-11-20-rewrite-design.md
+    kind: design
+    authority: normative
+  - title: The node's manual page
+    path: docs/man/lir-node.1
+    kind: reference
+    authority: reference
+    description: Every setting, flag and environment variable of lir-node.
+  - title: The plan, and what each part waits for
+    path: TODO/ACTIVE.md
+    kind: roadmap
+    authority: informative
+  - title: Packaging and versions
+    path: docs/packaging.md
+    kind: guide
+  - title: Changes in each release
+    path: CHANGELOG.md
+    kind: changelog
+  - title: Contributing
+    path: CONTRIBUTING.md
+    kind: contributing
+
+verification:
+  - title: MQTT conformance, statement by statement
+    path: docs/conformance.md
+    kind: conformance-suite
+    authority: reference
+    description: A table made from the names of the tests. A statement with no test is marked as not yet proven.
+  - title: Unit, cluster and interoperability tests
+    path: lir/test/
+    kind: tests
+    description: Clusters run in one process on a simulated network and clock. Mosquitto's clients are run against Lir's own code.
+  - title: Fuzz targets for packets, properties and topics
+    path: lir/fuzz/
+    kind: tests
+  - title: A program that builds from the installed package alone
+    path: test/package/
+    kind: tests

@@ -23,6 +23,7 @@
 #include "lir/edge/server.h"
 #include "lir/test/fixtures/cluster.h"
 #include "lir/test/fixtures/servers.h"
+#include "lir/test/fixtures/stream_client.h"
 
 // Lir on each node of a cluster (the rewrite's step 2): every node runs the
 // same server, and says where it serves in Dannan's roster, which is the one
@@ -65,6 +66,25 @@ TEST(EdgeServer, AStoppedServerIsNoLongerFound) {
   const auto kept = std::vector<uint16_t>{cluster.servers[0]->port(), cluster.servers[2]->port()};
   cluster.stop_server(1);
   for (const size_t i : {size_t{0}, size_t{2}}) EXPECT_TRUE(cluster.world.run_until([&] { return cluster.sees(i, kept); }, max_steps)) << "node " << i;
+}
+
+// A server's stop is done once no link is left: each refers to the server's
+// Delivery and views, which whoever stopped it destroys next.
+TEST(EdgeServer, AStopIsDoneOnceNoLinkIsLeft) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  std::vector<std::unique_ptr<test::StreamClient>> clients;
+  for (size_t i = 0; i < 50; ++i) {
+    clients.push_back(std::make_unique<test::StreamClient>(cluster.world, cluster.servers[0]->listener()));
+    mqtt::Connect connect;
+    connect.client_id = "client-" + std::to_string(i);
+    ASSERT_EQ(clients.back()->connect(connect).reason, mqtt::reason::success);
+  }
+  ASSERT_EQ(cluster.authenticator.held(), 50u);
+  std::optional<size_t> held;
+  cluster.servers[0]->stop(cluster.world.io.get_executor(), [&] { held = cluster.authenticator.held(); });
+  ASSERT_TRUE(cluster.world.run_until([&] { return held.has_value(); }, max_steps));
+  EXPECT_EQ(*held, 0u);
 }
 
 // A node that leaves the cluster leaves the list with it, and one that comes
