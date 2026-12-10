@@ -7,10 +7,13 @@
 
 #pragma once
 
+#include <boost/asio/executor_work_guard.hpp>
+#include <boost/asio/io_context.hpp>
 #include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "dagda/test/fixtures/sim_nodes.h"
@@ -30,7 +33,7 @@ namespace lir::test {
 
 struct StoreCluster {
   explicit StoreCluster(size_t size, dagda::test::SimStoreOptions options = {}, uint64_t seed = 1, dannan::test::sim::NetworkFaults network = Cluster::faults(),
-                        broker::ClientIdSpace::Limits client_id_limits = {})
+                        broker::ClientIdSpace::Limits client_id_limits = {}, std::optional<size_t> slow_node = {})
       : world(seed), nodes(world, size, network, 0, 0, false) {
     // Each store runs its maintenance passes, as a real node does
     // (MaintenanceOptions::automatic): they take peers' commits, and the
@@ -43,12 +46,13 @@ struct StoreCluster {
     claiming.assign(size, false);
     // Set before the stores hook in, so a store is open before Lir's host
     // runs on it, and Lir's part is gone before the store closes.
-    nodes.host = [this, client_id_limits](size_t i, dannan::Node& node, bool) {
+    nodes.host = [this, client_id_limits, slow_node](size_t i, dannan::Node& node, bool) {
       deliveries[i] = std::make_unique<broker::Delivery>(node.context().channels());
       retained[i] = std::make_unique<broker::RetainedSpace>(stores->api(i), world.io.get_executor(), node.context().logger("lir.retained"));
       retained[i]->open([this, i](dagda::SpaceOpened space) { opened[i] = space.opened; });
-      client_ids[i] = std::make_unique<broker::ClientIdSpace>(stores->api(i), node.context().time(), world.io.get_executor(),
-                                                              node.context().logger("lir.clients"), client_id_limits);
+      client_ids[i] =
+          std::make_unique<broker::ClientIdSpace>(stores->api(i), node.context().time(), i == slow_node ? slow.get_executor() : world.io.get_executor(),
+                                                  node.context().logger("lir.clients"), client_id_limits);
       client_ids[i]->open([this, i](dagda::SpaceOpened space) { claiming[i] = space.opened; });
     };
     nodes.stopping.push_back([this](size_t i) {
@@ -69,6 +73,7 @@ struct StoreCluster {
   // What is in flight runs out first; then Lir's part goes, the stores
   // close, and the nodes after them reach back for nothing.
   ~StoreCluster() {
+    slow_held = false;
     settle();
     client_ids.clear();
     retained.clear();
@@ -81,7 +86,15 @@ struct StoreCluster {
 
   // Steps the world, paced, until `done` holds or `bound` of real time
   // passes.
-  bool run(const std::function<bool()>& done, std::chrono::milliseconds bound = std::chrono::seconds(60)) { return dagda::test::run_paced(world, done, bound); }
+  bool run(const std::function<bool()>& done, std::chrono::milliseconds bound = std::chrono::seconds(60)) {
+    return dagda::test::run_paced(
+        world,
+        [&] {
+          if (!slow_held) slow.poll();
+          return done();
+        },
+        bound);
+  }
   // Steps the world, paced, for a while: what is in flight lands.
   void settle(std::chrono::milliseconds bound = std::chrono::milliseconds(500)) {
     (void)run([] { return false; }, bound);
@@ -90,6 +103,11 @@ struct StoreCluster {
     return {[this](std::function<bool()> done) { return run(done); }, [this] { settle(); }};
   }
 
+  // What the slow node's client ids run on: while held, nothing they asked
+  // for or are told of is read.
+  boost::asio::io_context slow;
+  boost::asio::executor_work_guard<boost::asio::io_context::executor_type> slow_work = boost::asio::make_work_guard(slow);
+  bool slow_held = false;
   dannan::test::sim::World world;
   dannan::test::sim::SimNodes nodes;
   std::vector<std::unique_ptr<broker::Delivery>> deliveries;

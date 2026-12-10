@@ -28,7 +28,8 @@ using test::publish_of;
 namespace reason = mqtt::reason;
 
 struct Cluster : test::StoreCluster {
-  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}) : test::StoreCluster(size, {}, 1, test::Cluster::faults(), limits) {}
+  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}, std::optional<size_t> slow_node = {})
+      : test::StoreCluster(size, {}, 1, test::Cluster::faults(), limits, slow_node) {}
   contract::AllowAll authenticator;
 };
 
@@ -101,6 +102,49 @@ TEST(ClientIds, ASecondConnectOnAnotherNodeEndsTheFirst) {
   ASSERT_EQ(second.connect_as("c").reason, reason::success);
   EXPECT_EQ(first.expect<mqtt::Disconnect>().reason, reason::session_taken_over);
   EXPECT_TRUE(first.closes());
+  EXPECT_TRUE(second.quiet());
+  EXPECT_TRUE(second.open());
+}
+
+// A node too busy to read a change before its store has dropped the heads the
+// notice named still ends the connection that was taken over [MQTT-3.1.4-3].
+TEST(ClientIds, ATakeoverInAChangeNoLongerHeldEndsTheFirst) {
+  Cluster cluster(2, {}, 0);
+  ASSERT_TRUE(cluster.joined);
+  Client first(cluster, 0);
+  ASSERT_EQ(first.connect_as("c").reason, reason::success);
+  cluster.settle();
+  auto& api = cluster.stores->api(0);
+  const auto space = api.heads().id_of(client_id_space);
+  std::optional<dagda::heads::HeadMoved> notice;
+  const auto watch = api.heads().watch(space, cluster.world.io.get_executor(), [&](dagda::heads::HeadMoved moved) {
+    if (!notice) notice = moved;
+  });
+  ASSERT_TRUE(watch.watching) << watch.why;
+  cluster.slow_held = true;
+  Client second(cluster, 1);
+  ASSERT_EQ(second.connect_as("c").reason, reason::success);
+  ASSERT_TRUE(cluster.run([&] { return notice.has_value(); }));
+  const auto readable = [&] {
+    std::optional<dagda::RegisterChanges> read;
+    api.registers().changed(space, notice->before, notice->after, "", {}, 100, 10s, cluster.world.io.get_executor(),
+                            [&](dagda::RegisterChanges changes) { read = std::move(changes); });
+    EXPECT_TRUE(cluster.run([&] { return read.has_value(); }));
+    return read && read->finished;
+  };
+  for (int i = 0; i < 500 && readable(); ++i) {
+    std::optional<dagda::RegisterEvidence> written;
+    cluster.stores->api(1).registers().commit(space, {dagda::heads::RegisterOp::put("other-" + std::to_string(i), {1})}, 10s, cluster.world.io.get_executor(),
+                                              [&](dagda::RegisterEvidence evidence) { written = std::move(evidence); });
+    ASSERT_TRUE(cluster.run([&] { return written.has_value(); }));
+    ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
+  }
+  ASSERT_FALSE(readable());
+  api.heads().unwatch(space, watch.token);
+  EXPECT_TRUE(first.open());
+  cluster.slow_held = false;
+  EXPECT_TRUE(cluster.run([&] { return !first.open(); }, 10s));
+  EXPECT_EQ(cluster.client_ids[0]->taken(), 1u);
   EXPECT_TRUE(second.quiet());
   EXPECT_TRUE(second.open());
 }
