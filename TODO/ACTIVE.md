@@ -103,16 +103,20 @@ the worktree `../lir-wt-clientids`:
   `CONTRIBUTING.md`, which says there is no hosted CI; push; watch the first
   run; report to the coordinator. `main` gets it at the next release.
   `develop` then builds only on published packages, so the Dagda repin
-  reaches it only once those packages are on apt. The same
-  commit corrects `CLAUDE.md`, which says there is no hosted CI: it builds
-  and tests `develop` and `main`, and every release gate, sanitizer run and
-  package build stays on the build nodes. An x86-64 job can follow once the
+  reaches it only once those packages are on apt. `CLAUDE.md`
+  (not tracked) is already corrected; `CONTRIBUTING.md`'s change waits,
+  uncommitted, for the workflow. The container test is
+  `build/ci/container-test.sh <checkout>`. An x86-64 job can follow once the
   arm64 one passes (the coordinator: `libdannan-dev` 0.14.1 is on apt for
   amd64); it cannot be proven on a build node first.
 - Intel packages (the maintainer, relayed 2026-12-10): all packages are to
   have amd64 versions too, Lir 0.2.1 in the first batch. Not built yet: the
   coordinator is asking him where those builds run, and whether 0.1.0,
   staged but never published, is included.
+- While the cores are busy (the maintainer, relayed 2026-12-10: get on with
+  whatever can be done while waiting on the cluster): "Next" item 3, its
+  tests then its code, unbuilt until cores are free. Then item 2's design
+  note.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
 - The standing cluster was read after its nodes' reboot (2026-12-10): all
@@ -181,6 +185,38 @@ the worktree `../lir-wt-clientids`:
      - A slow WebSocket reader is not bounded: the session keeps its own queue
        (`lir/edge/websocket.cpp:58`), which Dannan's 4 MiB
        `outbound_bound` does not see. It needs the same bound.
+     - A WebSocket message is read whole before any of it is parsed
+       (`async_read`, Beast's default maximum of 16 MiB), so a client not yet
+       signed in can make a node hold 16 MiB.
+     - What a client sends while its client id is claimed is kept without
+       limit (`Link::receive` in state `claiming`).
+   - The design (2026-12-10), on `feature/client-bounds`, cut from
+     `feature/client-ids`, in the worktree `../lir-wt-bounds`; nothing is
+     written yet:
+     - `broker::Seats`, a counter with its limit, owned by `edge::Edge` and
+       handed to each `Link` by reference: one Edge serves all four
+       listeners, so one count covers them. Taken in `Link::accept`, before
+       the client id's claim; given back in `Link::close`; none left is
+       `refuse_connect(quota_exceeded)`. A client that reconnects to a full
+       node while its old connection still counts is refused too; say so in
+       the docs.
+     - `Link::Limits` gains `connect_deadline`, started in `Link::create`,
+       which closes a link still awaiting its CONNECT or authenticating; and
+       `subscriptions`, checked in `on_subscribe` after the branch that
+       replaces a held filter.
+     - Input kept while claiming: past the larger of `maximum_packet_size`
+       and 64 KiB, the CONNECT is refused with 0x97.
+     - The WebSocket session: its handshake within `connect_deadline` on the
+       node's time; `async_read_some`, feeding the link each piece; and an
+       outbound bound equal to the listener's, past which the stream is
+       aborted and the link told.
+     - Dannan's `max_connections` is set above the seats on each listener.
+     - Tests: in `broker_link_test.cpp` (deadline, also mid-authentication;
+       subscriptions in 5.0, 3.1.1 and 3.1; a held filter replaced at the
+       limit; input while claiming), `edge_server_test.cpp` (seats across
+       two listeners, given back on close), `edge_websocket_test.cpp` (a
+       silent handshake, a stalled reader, packets inside an unfinished
+       message) and `edge_settings_test.cpp`.
    - Both figures join the limits in `$lir/nodes/<id>`, `lir-node.1`,
      `config.yaml` and `docs/contract.md`.
    - The defaults are chosen from measured memory per connection and per
