@@ -162,7 +162,9 @@ to both servers; each is cut from the one before:
   packages, built by `.github/workflows/deb.yml`, started by hand
   (`docs/packaging.md`). 0.2.1's are on apt, with
   Dagda 0.8.2 and Dannan 0.14.1 for amd64 (the coordinator, 2026-12-11). Every release from now on gets its amd64
-  packages straight after its tag. Whether 0.1.0 is published at all is with
+  packages straight after its tag. `deb.yml` does not install Dagda yet; when
+  it does (0.3.0), it names the version, since an unversioned `libdagda-dev`
+  on amd64 is 0.8.4, live by accident and not to be used. Whether 0.1.0 is published at all is with
   the maintainer.
 - Long jobs on a build node run detached with a log file there, so that
   closing the session does not end them.
@@ -279,8 +281,14 @@ to both servers; each is cut from the one before:
    - tests run on the real `steady_clock` (`edge_server_test.cpp`,
      `client_test.cpp`, `interop_mosquitto_test.cpp`);
    - `lir_node.cpp` waits on a future without a deadline.
-7. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
-   core. Then move the standing cluster onto current code, with a plan for
+7. The status and admin dashboard, on Dannan's HTTP core. It is built from
+   the start as a Tir Admin plugin that also runs standalone (the maintainer's
+   plugin split, relayed 2026-12-11; `../tir-admin/docs/plugins.md` and
+   `../tir-admin-ui/docs/using.md`, read before its design, which still
+   names `@lugh/admin-ui`). Lir's HTTP, the claim board's endpoints included,
+   answers CORS ("Every API needs to do CORS", the maintainer, relayed the
+   same day) from Dannan 0.16.0's HTTP core, never Lir's own, and requires
+   its own scope in the token. Then move the standing cluster onto current code, with a plan for
    the board's claims brought to the coordinator before any restart.
 8. The later pieces:
    - shared subscriptions on Dannan's placement;
@@ -428,22 +436,16 @@ What Lir needs from others:
     at 50,000 filters a node);
   - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway); tell
     the coordinator if MQTT-SN needs them sooner.
-- **Dagda 0.8.3:** prompt convergence after a heal. Dagda is testing the
-  fix (2026-12-10); Dagda or the coordinator says when it is staged, and
-  Lir repins at once ("Next" 1).
-  Nobody installs 0.8.3 on a build node until the coordinator lifts the
-  hold: Lugh's and Ilmarinen's package builds need 0.8.2 there. Lir builds
-  against the 0.8.3 debs unpacked under its own work directory.
+- **Dagda 0.8.5:** prompt convergence after a heal, and the collector's
+  fix. The coordinator says when it is staged; Lir skips 0.8.3 and 0.8.4.
+  Nobody installs either on a build node, which stay on 0.8.2.
 - **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
   v20 cut in 0.10.0 (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
   placement (sessions), unscheduled.
-- **Lugh:** `lugh-dev` (`lugh::client`, no Lir dependency) is in Lugh's
-  plan for its next release, unnumbered; `lugh-topics-dev`
-  (`lugh::client_topics`, on `lugh-dev` and `liblir-dev`), the
-  coordinator's decision that breaks the Lir and Lugh cycle, goes into
-  Lugh's plan beside `lugh-dev` in 0.8.0. Lir 0.3.0's plugin links
-  `lugh-dev` only (Lugh, 2026-12-07), ships as its own package and copies
-  no Lugh source.
+- **Lugh:** nothing. 0.8.0 is on apt for both architectures with `lugh-dev`
+  and `lugh-topics-dev` (`lugh::client_topics`, which breaks the Lir and Lugh
+  cycle). Lir 0.3.0's plugin links `lugh-dev` only (Lugh, 2026-12-07), ships
+  as its own package and copies no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
 
 What Lir owes others:
