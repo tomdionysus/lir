@@ -49,18 +49,19 @@ the two that wait for Dannan 0.15.0 fail. The whole suite runs next on Dagda
 1. Next: on `feature/retained`, tell the client when retained messages cannot be
    read (Decisions, 2026-12-11; built as `2026-11-23-retained.md` says, "When
    a read fails"), tests first; then merge it up. `../lir-wt-bounds` is on that
-   branch with, uncommitted and not yet built, the contract, the tests
+   branch with, uncommitted, the contract, the tests
    (`Retained.AReadThat*`, `AReadNoLongerWanted*`, `APayloadsObject*`,
    `AReadOfManyPagesIsWhole`, and all of `RetainedRead`), the mend
-   (`retained.cpp`, `link.cpp`) and `docs/contract.md`. `src-ret` on the
-   build node (`view-ret.sh`) holds the old behaviour: copy `lir/test/` over
-   it, build it and run those tests once, red; then copy the mend, green
-   once, the suite once; then the commit and the merges up. Dagda opens a
+   (`retained.cpp`, `link.cpp`) and `docs/contract.md`. The tests ran once
+   on the old behaviour (2026-12-11): the 14 that need the mend failed, the
+   two of what it already did passed. The mend is now in `src-ret` on the
+   build node (`view-ret.sh`), not yet built: those tests once, green, then
+   the suite once; then the commit and the merges up. Dagda opens a
    space once in a node's run, so a test that needs one not open restarts the
    node (`StoreCluster::opens_retained`, `retained_limits`).
 2. Tests of a topic and a client id past ASCII, through write, read and
    restart. The topic's is written on `feature/retained`
-   (`Retained.TopicsPastAsciiAreKeptThroughARestart`), not yet run; the
+   (`Retained.TopicsPastAsciiAreKeptThroughARestart`) and passes; the
    client id's is to be written on `feature/client-ids`. One run of every
    release gate has `char` signed and covers them: the hosted x86-64 job on the commit to be tagged, its failures read, or
    `-fsigned-char` on a build node where that job cannot install a
