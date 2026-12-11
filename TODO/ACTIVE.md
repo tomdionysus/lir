@@ -46,8 +46,12 @@ the client id, settings and link tests; the claim on a build node is released
 when they end.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
-  with clients connected and publishing. If the worst times are above those in
-  `TODO/2026-12-11-joined-claims.md`, the four bounds are looked at again.
+  with clients connected and publishing. It runs on Dagda 0.8.5, after the
+  suite there, so that the figures are those of the version 0.3.0 ships on.
+  If the worst times are above those in `TODO/2026-12-11-joined-claims.md`,
+  or 1000 at once are not all accepted, the table goes to the coordinator
+  before any bound is changed. Its scratch tools are written and not yet run
+  (`build/ci/rows/README.md`).
 - **The client id over 8192 bytes is fixed** (`e339d39`; `COMPLETED.md`,
   2026-12-11), on `feature/client-ids` and both branches cut from it. No
   catch-all goes around the strand: it would hide the next one.
