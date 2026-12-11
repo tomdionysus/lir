@@ -11,6 +11,24 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: the history that was not cut was the test's count, not Dagda's
+
+`ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst` writes 500 times on
+node 1 and waits for node 0 to cut its history, which Dagda does from 256
+records. Node 0 takes a peer's commits several at a time, so it holds fewer
+records than were written. With node 0's figures printed:
+
+- Failing, 3 of 11 on `1d9ab558`: 246, 248 and 218 records after 30 s of
+  quiet, one accepted head, generation 504. Under the limit, so not cutting
+  is right.
+- Passing, 8 of 11 on `1d9ab558` and 5 of 5 on 0.8.2: the records pass about
+  256 and fall to 1 within a second or two.
+- Not shown: why 0.8.2 never failed here. Not read: Dagda's own count of
+  truncations, and whether a pass was held.
+
+Dagda and the coordinator have the figures, and the condition on 0.8.5's tag
+is lifted.
+
 ## 2026-12-11: the client limits with the crash fix, on the commit to be Dagda 0.8.4
 
 `feature/client-bounds` at `8ec3989`, Dagda `1d9ab558`, Dannan 0.14.1, one
@@ -19,8 +37,8 @@ run of each on a build node.
 - Suite: 339 run, 338 passed, 1 failed, 6 disabled. Both heal tests pass
   (`ClientIds.AfterAHealTheOlderConnectionEnds`,
   `Retained.AfterAHealEveryNodeSendsTheLaterWrite`). The failure,
-  `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, is open
-  (`ACTIVE.md`).
+  `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, was the test's
+  own (the entry above).
 - A second signal: exit 1 in 0.2 to 0.3 s, 3 of 3.
 - Idle clients: exit 0 in 0.3 s, with 4198 clients; the next CONNECT was
   refused with 0x88, so the run never reached 5000.

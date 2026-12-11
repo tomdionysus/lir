@@ -39,26 +39,21 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: why
-`ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst` fails on Dagda
-`1d9ab558` (the commit to be 0.8.4) and not on 0.8.2. Nothing runs and no
-claim is held. The suite and the stops on that commit are done
-(`COMPLETED.md`, 2026-12-11).
-- The test waits for Dagda to drop the heads a notice named. Alone: 10 of 10
-  pass on 0.8.2; 5 of 15 fail on `1d9ab558`, and its one suite run failed too.
-- Dagda cuts a space's history at 256 records
-  (`ExchangeOptions::truncate_records`), in a maintenance pass with the node
-  not busy, and never while it holds two heads
-  (`Replica::compact_history_if_safe`).
-- Two changes to the test did not cure it, so the cause is not known: 20
-  writes then 60 s quiet, 5 of 5 fail (under the 256); 300 writes then 60 s
-  quiet, 5 of the 6 that finished fail. The second is uncommitted in
-  `../lir-wt-bounds`, and in the checkout under `/root/lir-work/simclock`.
-- Next: print node 0's history records, heads and whether the pass was busy
-  (Dagda's status) after the 300 writes, and run the same test on 0.8.2. If
-  a quiet node keeps its history past the threshold, it goes to Dagda's
-  session with those figures. Lir works round nothing. The coordinator knows
-  it is open.
+**State (2026-12-11).** In progress: correcting
+`ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, whose failures on
+Dagda `1d9ab558` were the test's own (`COMPLETED.md`, 2026-12-11).
+- The corrected test is uncommitted in `../lir-wt-bounds`: node 0 makes the
+  256 records itself, and the test checks that it held them.
+- Ten runs each on `1d9ab558` and 0.8.2 are under way on a build node under
+  claim `notheld` (`/root/lir-work/notheld/fixed.log`).
+- Then, as the coordinator asks: show it red once with the cut not happening
+  (a limit set above the count), and 15 of 15 on `1d9ab558`. Commit it on
+  `feature/client-ids`, where the test began, and merge up to client-bounds
+  and suback-bound. Release the claim.
+- After it: the 0x88 refusals and the taken port (below), then build and test
+  `feature/suback-bound`.
+- The one full suite run is on Dagda 0.8.5, when the coordinator says it is
+  staged.
 0.3.0 is held for wills (Decisions).
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
@@ -105,13 +100,13 @@ to both servers; each is cut from the one before:
   Nothing needs reopening or renaming. Lir does not update it itself.
 - Dagda 0.8.1 and later can delete live data on a store first written by
   0.5.0 (2026-12-11; the fix is for 0.8.5). Lir is not exposed: no deployed
-  Lir uses Dagda, and no store of 0.5.0's is carried forward. The coordinator
-  is asked whether two register spaces on one node with no provider, which is
-  what 0.3.0 ships, are safe on later stores, and whether the repin should go
-  to 0.8.5.
-- The repin skips Dagda 0.8.3 for 0.8.4. Nobody installs either on a build
-  node, and Lir does not repin or merge, before the coordinator lifts the
-  hold.
+  Lir uses Dagda, and no store of 0.5.0's is carried forward. By
+  Dagda's reading the fault does not touch two register spaces with no
+  provider, which is what 0.3.0 ships, on a store made by 0.5.1 or later;
+  Dagda adds that case to its tests.
+- The repin skips Dagda 0.8.3 and 0.8.4 for 0.8.5 or later (the coordinator,
+  2026-12-11, for the fault above). Nobody installs either on a build node,
+  and Lir does not repin or merge, before the coordinator lifts the hold.
 - At the next release `LLMS.yaml` gets `project.version` (optional, format
   0.8.0; the coordinator, 2026-12-11).
 - `LLMS.yaml` is on `develop`, in format 0.7.0, and its checker passes. It
@@ -131,7 +126,7 @@ to both servers; each is cut from the one before:
   Name or link only projects whose repository is public on GitHub.
 - The heal test passes 10 of 10 on Dagda `1d9ab558`, each heal in under
   0.3 s (`COMPLETED.md`, 2026-12-10). Dagda and the coordinator have the
-  times; nothing from Lir holds the 0.8.4 tag. No Lir test looks for objects
+  times. No Lir test looks for objects
   missing after a heal, or stops a node during a merge.
 - The suite's segfault came with Dannan's `b6377f0` and is gone with Dannan's
   locked simulated clock, which goes into 0.15.0. With both, all four
@@ -184,7 +179,7 @@ to both servers; each is cut from the one before:
     endpoints (`docs/contract.md`, section 7).
 
 **Next, in this order.**
-1. Repin to Dagda 0.8.4, once Dagda has tagged it and the
+1. Repin to Dagda 0.8.5, once Dagda has tagged it and the
    coordinator says it is staged. Lir asks for an exact version, so
    `LIR_DAGDA_VERSION` moves too. Read its changelog, rerun
    the suite, and expect the heal test to pass. Then squash-merge
