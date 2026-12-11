@@ -11,6 +11,29 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: a client id too long to be a register's key is refused
+
+- A CONNECT with a client id over 8192 bytes made a `RegisterOp` that throws
+  ("register key past 8192 bytes"), with nothing to catch it. The throw is
+  shown by test; that it ends a running node is by reading. Only
+  `feature/client-ids` and the branches cut from it had it.
+- The link now refuses it with 0x85, Client Identifier not valid, before it is
+  a claim (`e339d39`; the test, `0a42a95`, failed without the fix and passes
+  with it).
+- By reading, no other length from the network reaches a Dagda call that
+  throws. `develop` names no Dagda call. Only building a `RegisterOp` throws
+  on the caller's thread; Dagda's commits, reads, lists and changes catch
+  inside their own job. The reclaim and the refresh use a key already claimed;
+  the retained messages' three places are caught; user names and will fields
+  reach no Dagda call.
+- `feature/client-ids` with the fix, release, Dannan 0.14.1 and Dagda 0.8.2:
+  326 passed, none failed, 6 disabled, with
+  `ClientIds.AfterAHealTheOlderConnectionEnds` left out (it fails on 0.8.2, by
+  Dagda's defect). A first run of the whole suite reached its time limit, with
+  that test its only failure up to there.
+- Merged to `feature/client-bounds` (`1f98511`) and `feature/suback-bound`
+  (`8c6e5ab`), not built there since.
+
 ## 2026-12-11: suback-bound tested since its merges, and what a joined claim costs
 
 - `feature/suback-bound` at `7fd7cc0`, release, Dannan 0.14.1 and Dagda

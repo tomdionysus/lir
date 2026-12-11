@@ -40,8 +40,7 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **State (2026-12-11).** In progress: the fix for CONNECTs refused in a burst,
-and the long client id, whose suite is running on two cores of a build node;
-the claim is released when it ends.
+on two cores of a build node; the claim is released when the run ends.
 - **CONNECTs refused with 0x88 in a burst** (`COMPLETED.md`, 2026-12-11). Goes
   into 0.3.0 (the coordinator, 2026-12-11). Client ids are committed one at a
   time, about 40 a second, against a 10 s deadline, so 500 clients at once
@@ -57,34 +56,18 @@ the claim is released when it ends.
      refresh of one commit at a time (point 8). Before 0.3.0 is tagged, the
      rows of 1, 100 and 1000 are measured again on three build machines, with
      clients connected and publishing.
-  3. Next: the tests the design lists, seen to fail, then the code, on
-     `feature/client-ids`; its shape is in the design, "The code". Nothing
-     of it is written. First among the tests: 1000 CONNECTs at once with a
-     commit fixed at 25 ms on a stepped clock, and the same after a restart.
-- **A client id over 8192 bytes ends the node**: the claim's register
-  operation throws and nothing catches it (the throw is shown by test, the
-  node's end by reading). On `feature/client-ids`
-  and the branches cut from it only. Before the joining, and on its own:
-  1. The test (`0a42a95`, local) was seen to fail, and passes with the fix,
-     0x85 from the link, which is in the worktree and not committed. The
-     suite with the fix ran out of its time; the rest of it is running
-     (`cid2.log`). When it passes, commit the fix and push both.
-  2. No other place, on the branches or on `develop`, lets a length from the
-     network reach a Dagda call that throws, by reading (accepted by the
-     coordinator, 2026-12-11). Never a catch-all around the strand, which
-     would hide the next one:
-     - `develop` names no Dagda call at all.
-     - Only building a `RegisterOp` throws for a length on the caller's
-       thread. Dagda's commits, register reads, lists and changes catch
-       inside their own job and answer with evidence.
-     - Client ids: the claim is the fault. The reclaim and the refresh use a
-       key already claimed, so the link's guard covers them.
-     - Retained messages: all three places are caught (`retained.cpp`,
-       `start`): the topic as key, the value (the PUBLISH with its response
-       topic, user properties and publisher), and the payload's object.
-     - User names and will fields reach no Dagda call: a will is refused
-       before the claim.
-  3. Merge the fix into `feature/client-bounds` and `feature/suback-bound`.
+  3. Now, in the worktree `../lir-wt-bounds` on `feature/client-ids`, not
+     committed: the commit handed to `ClientIdSpace` as a function, the four
+     limits declared and not yet used, a fixture that makes commits one at a
+     time at 25 ms each (`lir/test/fixtures/queued_commits.h`), and the
+     design's tests, 15 of client ids and 2 of settings. None of it is
+     compiled yet. They are seen to fail first; then the joining, the four
+     settings, 0x89 and the contract's text, to the design's "The code"; then
+     the suite once. Two commits: the commit as a function, then the joining
+     with its tests.
+- **The client id over 8192 bytes is fixed** (`e339d39`; `COMPLETED.md`,
+  2026-12-11), on `feature/client-ids` and both branches cut from it. No
+  catch-all goes around the strand: it would hide the next one.
 - The history test is corrected and on all three branches that hold it
   (`COMPLETED.md`, 2026-12-11).
 - The one full suite run is on Dagda 0.8.5, when the coordinator says it is
@@ -92,10 +75,11 @@ the claim is released when it ends.
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
-- `feature/retained` (`9479a6b`) and `feature/client-ids` (`ed8f15b`), on the
+- `feature/retained` (`9479a6b`) and `feature/client-ids` (`e339d39`), on the
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`78f4210`) and `feature/suback-bound` (`7fd7cc0`) are both cut from
-  client-ids. All four have merged `develop`'s whole
+  (`1f98511`) and `feature/suback-bound` (`8c6e5ab`) are both cut from
+  client-ids; since their last suites each has only the long client id's fix
+  merged in, not built there. All four have merged `develop`'s whole
   fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`. Since
   then client-bounds is built and tested (at `8ec3989`: 338 of 339, the one
   failure corrected since), and so is suback-bound (below). The first three take turns
