@@ -33,8 +33,9 @@ using test::publish_of;
 namespace reason = mqtt::reason;
 
 struct Cluster : test::StoreCluster {
-  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}, std::optional<size_t> slow_node = {}, Commits commits = {})
-      : test::StoreCluster(size, {}, 1, test::Cluster::faults(), limits, slow_node, std::move(commits)) {}
+  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}, std::optional<size_t> slow_node = {}, Commits commits = {},
+                   dagda::test::SimStoreOptions store = {})
+      : test::StoreCluster(size, std::move(store), 1, test::Cluster::faults(), limits, slow_node, std::move(commits)) {}
   contract::AllowAll authenticator;
 };
 
@@ -165,6 +166,50 @@ TEST(ClientIds, MQTT_3_1_4_3) {
   EXPECT_EQ(second.publishes().size(), 1u);
   EXPECT_TRUE(second.open());
   EXPECT_EQ(cluster.client_ids[0]->taken(), 1u);
+}
+
+// Client ids past ASCII, whose bytes a signed `char` makes negative: each
+// claimed beside the others, read by its own name and taken over alone, then
+// the same on the node restarted on the store it kept.
+TEST(ClientIds, ClientIdsPastAsciiAreKeptThroughARestart) {
+  dagda::test::SimStoreOptions store;
+  store.keeps_backend = true;
+  Cluster cluster(1, {}, {}, {}, store);
+  ASSERT_TRUE(cluster.joined);
+  const std::vector<std::string> ids{"plain", "caf\xC3\xA9", "caf\xC3\xBC", "\xE6\x97\xA5\xE6\x9C\xAC", "\xF4\x8F\xBF\xBD"};
+  std::map<std::string, mqtt::Bytes> kept;
+  const auto taken_over_alone = [&] {
+    std::vector<std::unique_ptr<Client>> firsts;
+    for (const auto& id : ids) {
+      firsts.push_back(std::make_unique<Client>(cluster, 0));
+      ASSERT_EQ(firsts.back()->connect_as(id).reason, reason::success);
+    }
+    for (size_t i = 0; i < ids.size(); ++i) {
+      Client second(cluster, 0);
+      ASSERT_EQ(second.connect_as(ids[i]).reason, reason::success);
+      EXPECT_EQ(firsts[i]->expect<mqtt::Disconnect>().reason, reason::session_taken_over);
+      EXPECT_TRUE(second.quiet());
+      for (size_t j = i + 1; j < ids.size(); ++j) EXPECT_TRUE(firsts[j]->open()) << i << " ended " << j;
+    }
+    for (const auto& id : ids) {
+      const auto value = held(cluster, 0, id);
+      ASSERT_TRUE(value);
+      kept[id] = value->value;
+    }
+  };
+  ASSERT_NO_FATAL_FAILURE(taken_over_alone());
+  cluster.nodes.restart(0);
+  ASSERT_TRUE(cluster.run([&] { return cluster.opened[0] && cluster.claiming[0]; }));
+  // The space is open before the head it kept is decoded; a read at the node's
+  // current view has none until then.
+  auto& api = cluster.stores->api(0);
+  ASSERT_TRUE(cluster.run([&] { return api.heads().current(api.heads().id_of(client_id_space)).view.has_value(); }));
+  for (const auto& id : ids) {
+    const auto value = held(cluster, 0, id);
+    ASSERT_TRUE(value);
+    EXPECT_EQ(value->value, kept[id]);
+  }
+  ASSERT_NO_FATAL_FAILURE(taken_over_alone());
 }
 
 // The same across nodes: the node holding the first learns of the second
