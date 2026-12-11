@@ -51,7 +51,13 @@ suite runs next on Dagda 0.8.5, the third takeover test counted there.
 1. Next: on `feature/retained`, tell the client when retained messages cannot be
    read (Decisions, 2026-12-11; built as `2026-11-23-retained.md` says, "When
    a read fails"), tests first; then merge it up. `../lir-wt-bounds` is on that
-   branch, with nothing written yet.
+   branch with, uncommitted and not yet built: the new contract
+   (`lir/contract/retained.h`: pages that say more, done or failed, and a
+   `wanted` that ends the read), the old behaviour carried over onto it, and
+   the tests (`broker_retained_test.cpp`, the last five of `Retained` and all
+   of `RetainedRead`). Next: build that and run those tests once, red; then
+   `retained.cpp` (tries) and `link.cpp` (SUBACK on the first page), green
+   once, the suite once; then `docs/conformance.md` and the merges up.
 2. Tests of a topic and a client id past ASCII, through write, read and
    restart. One run of every release gate has `char` signed and covers them:
    the hosted x86-64 job on the commit to be tagged, its failures read, or
