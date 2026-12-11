@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
     store->context().require_version(dagda::context_version);
     // Every node opens the one space before it serves, so a retained publish
     // it takes is always kept.
-    retained = std::make_unique<lir::broker::RetainedSpace>(store->context(), program.io().get_executor(), program.logger("lir.retained"));
+    retained = std::make_unique<lir::broker::RetainedSpace>(store->context(), context.time(), program.io().get_executor(), program.logger("lir.retained"));
     std::promise<dagda::SpaceOpened> opening;
     retained->open([&opening](dagda::SpaceOpened opened) { opening.set_value(std::move(opened)); });
     if (const auto opened = opening.get_future().get(); !opened.opened) throw std::runtime_error("the retained messages' space did not open: " + opened.why);

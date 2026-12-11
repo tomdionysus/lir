@@ -19,6 +19,7 @@
 #include <string_view>
 
 #include "dagda/context.h"
+#include "dannan/context.h"
 #include "dannan/status/log.h"
 #include "lir/contract/retained.h"
 #include "lir/mqtt/packet.h"
@@ -48,27 +49,33 @@ class RetainedSpace final : public contract::Retained {
     std::chrono::milliseconds deadline{10000};
     // Keys one list call visits, a page at a time.
     size_t page = 256;
+    // A page's read: how often it is tried, each call into the store within
+    // `read_deadline`, and the wait between two tries. A SUBACK waits for the
+    // first page, so these are shorter than a write's.
+    size_t read_tries = 3;
+    std::chrono::milliseconds read_deadline{5000};
+    std::chrono::milliseconds read_delay{500};
   };
 
-  // `store` outlives it, and `executor`'s context, where every completion
-  // runs, outlives the store's work. Opens nothing: open() does.
-  RetainedSpace(dagda::Context& store, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger, Limits limits);
-  RetainedSpace(dagda::Context& store, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger)
-      : RetainedSpace(store, std::move(executor), std::move(logger), Limits{}) {}
+  // `store` and `time` outlive it, and `executor`'s context, where every
+  // completion runs, outlives the store's work. Opens nothing: open() does.
+  RetainedSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger, Limits limits);
+  RetainedSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger)
+      : RetainedSpace(store, time, std::move(executor), std::move(logger), Limits{}) {}
   RetainedSpace(const RetainedSpace&) = delete;
   RetainedSpace& operator=(const RetainedSpace&) = delete;
 
   // Opens or joins the space on this node, with Dagda's defaults (HLC
   // stamps, the tombstone window, every node), and posts what it came to
-  // to the executor. Until it has opened, a write fails and a read finds
-  // nothing, each logged.
+  // to the executor. Until it has opened, a write fails and so does each try
+  // of a read, all logged.
   void open(std::function<void(dagda::SpaceOpened)> done);
 
   // Writes to one topic are committed in the order they were made on this
   // node, so each takes a later stamp than the one before it; writes to
   // different topics do not wait on one another.
   void retain(const mqtt::Publish& publish, std::string_view publisher) override;
-  void matching(std::string filter, boost::asio::any_io_executor executor, Found found) override;
+  void matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) override;
 
   // Writes committed, and writes that failed (logged), since it was made.
   // Waits on nothing.

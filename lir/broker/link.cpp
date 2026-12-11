@@ -7,6 +7,7 @@
 
 #include "lir/broker/link.h"
 
+#include <algorithm>
 #include <boost/asio/post.hpp>
 #include <stdexcept>
 #include <utility>
@@ -301,14 +302,13 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
         if (it->second.view) {
           send_views(it->second.token, filter);
         } else {
-          pending.retained.push_back({i, filter, it->second.token});
+          const uint64_t id = _next_read++;
+          it->second.reads.try_emplace(id);
+          if (it->second.held) begin_read(filter, it->second.token, id);
         }
       }
-      if (it->second.held) {
-        answer(suback, i, reason::granted_qos_0);
-      } else {
-        it->second.waiting.emplace_back(suback, i);
-      }
+      it->second.waiting.emplace_back(suback, i);
+      grant(it->second);
     } else {
       const uint64_t token = _next_token++;
       Held held;
@@ -337,19 +337,14 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
           if (auto self = weak.lock()) self->deliver_view(token, filter, publish);
         });
       }
-      const bool views = held.view != 0;
-      _filters.emplace(filter, std::move(held));
       // Retain Handling 0 and 1 send what is retained for a new
       // subscription, 2 never [MQTT-3.3.1-9] to [MQTT-3.3.1-11]: a system
       // filter's from the views, any other's from the retained messages,
-      // once the SUBACK has granted it.
-      if (subscription.retain_handling != 2) {
-        if (views) {
-          send_views(token, filter);
-        } else {
-          pending.retained.push_back({i, filter, token});
-        }
-      }
+      // read once the cluster holds it.
+      const bool views = held.view != 0;
+      if (!views && subscription.retain_handling != 2) held.reads.try_emplace(_next_read++);
+      _filters.emplace(filter, std::move(held));
+      if (views && subscription.retain_handling != 2) send_views(token, filter);
     }
   }
   answer(suback, subscribe.subscriptions.size(), reason::granted_qos_0);
@@ -368,8 +363,21 @@ void Link::on_held(uint64_t token, const std::string& filter, bool missed, size_
   // lands; it is not waited for, and the grant stands.
   if (slow > 0) _logger.debug(_peer.address + ": subscription to " + filter + " granted with " + std::to_string(slow) + " slow peer(s)");
   it->second.held = true;
-  auto waiting = std::move(it->second.waiting);
-  it->second.waiting.clear();
+  for (const auto& [id, read] : it->second.reads) begin_read(filter, token, id);
+  grant(it->second);
+}
+
+void Link::begin_read(const std::string& filter, uint64_t token, uint64_t id) {
+  std::weak_ptr<Link> weak = weak_from_this();
+  _retained.matching(filter, _filters.at(filter).reads.at(id).wanted, _strand, [weak, token, filter, id](contract::Retained::Page page) {
+    if (auto self = weak.lock()) self->on_retained(token, filter, id, std::move(page));
+  });
+}
+
+void Link::grant(Held& held) {
+  if (!held.held || std::any_of(held.reads.begin(), held.reads.end(), [](const auto& read) { return read.second.awaited; })) return;
+  auto waiting = std::move(held.waiting);
+  held.waiting.clear();
   for (const auto& [suback, index] : waiting) answer(suback, index, reason::granted_qos_0);
 }
 
@@ -382,7 +390,6 @@ void Link::answer(uint64_t suback, size_t index, uint8_t code) {
   mqtt::Suback out;
   out.packet_id = pending.packet_id;
   out.reasons = std::move(pending.reasons);
-  auto retained = std::move(pending.retained);
   _subacks.erase(it);
   if (!is5(_version)) {
     for (auto& r : out.reasons) {
@@ -393,13 +400,6 @@ void Link::answer(uint64_t suback, size_t index, uint8_t code) {
     }
   }
   send(out);  // [MQTT-3.8.4-1], [MQTT-3.8.4-2]
-  std::weak_ptr<Link> weak = weak_from_this();
-  for (auto& after : retained) {
-    if (after.index >= out.reasons.size() || out.reasons[after.index] >= 0x80) continue;
-    _retained.matching(after.filter, _strand, [weak, token = after.token, filter = after.filter](std::vector<mqtt::Publish> found) {
-      if (auto self = weak.lock()) self->deliver_retained(token, filter, std::move(found));
-    });
-  }
 }
 
 void Link::drop(std::map<std::string, Held>::iterator it, uint8_t code) {
@@ -500,6 +500,10 @@ void Link::deliver(uint64_t token, const std::string& filter, const mqtt::Publis
   out.packet_id = 0;
   // [MQTT-3.3.1-12], [MQTT-3.3.1-13]
   out.retain = it->second.options.retain_as_published && publish.retain;
+  // A read of the filter still going on may have found the one before this.
+  if (publish.retain) {
+    for (auto& [id, read] : it->second.reads) read.settled.insert(publish.topic);
+  }
   if (is5(_version)) {
     out.properties.topic_alias.reset();
     out.properties.subscription_identifiers.clear();
@@ -509,11 +513,26 @@ void Link::deliver(uint64_t token, const std::string& filter, const mqtt::Publis
   send(out);
 }
 
-void Link::deliver_retained(uint64_t token, const std::string& filter, std::vector<mqtt::Publish> found) {
+void Link::on_retained(uint64_t token, const std::string& filter, uint64_t id, contract::Retained::Page page) {
   if (_state != State::connected) return;
   auto it = _filters.find(filter);
   if (it == _filters.end() || it->second.token != token) return;
-  for (auto& publish : found) {
+  auto read = it->second.reads.find(id);
+  if (read == it->second.reads.end()) return;
+  if (page.end == contract::Retained::Page::End::failed) {
+    // Before the SUBACK it refuses the filter; after it, only the end of the
+    // connection can say so (the maintainer, 2026-12-11).
+    if (!read->second.awaited) return fail(reason::unspecified_error, "the retained messages under " + filter + " could not all be read");
+    _logger.debug(_peer.address + ": subscription to " + filter + " refused: its retained messages could not be read");
+    return drop(it, reason::unspecified_error);
+  }
+  std::erase_if(page.messages, [&](const mqtt::Publish& publish) { return read->second.settled.contains(publish.topic); });
+  read->second.awaited = false;
+  if (page.end == contract::Retained::Page::End::done) it->second.reads.erase(read);
+  grant(it->second);
+  // A 3.1 SUBACK that could not refuse another filter closes the connection.
+  if (_state != State::connected) return;
+  for (auto& publish : page.messages) {
     publish.dup = false;
     publish.qos = QoS::at_most_once;
     publish.packet_id = 0;

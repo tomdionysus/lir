@@ -47,7 +47,7 @@ inline mqtt::Publish publish_of(std::string topic, std::string payload) {
 class NothingRetained final : public contract::Retained {
  public:
   void retain(const mqtt::Publish&, std::string_view) override {}
-  void matching(std::string, boost::asio::any_io_executor executor, Found found) override {
+  void matching(std::string, std::weak_ptr<const void>, boost::asio::any_io_executor executor, Found found) override {
     boost::asio::post(executor, [found = std::move(found)] { found({}); });
   }
 };
