@@ -40,12 +40,8 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **State (2026-12-11).** CONNECTs refused in a burst are fixed on
-`feature/client-ids` and merged up (`COMPLETED.md`, 2026-12-11). In progress:
-`feature/client-bounds` (`1d26b08`) and `feature/suback-bound` (`7e92d28`) built
-after that merge, with the client id, settings, link and edge server tests
-(`merged/run.log` in Lir's work directory on the build node); the claim is
-released when they end. Only `docs/contract.md` has changed on them since. Next: record
-the result; then nothing of 0.3.0 is left to do before Dagda 0.8.5 is staged.
+`feature/client-ids`, merged up, and tested on all three branches
+(`COMPLETED.md`, 2026-12-11). Nothing is running and no claim is held.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
@@ -68,7 +64,7 @@ to both servers; each is cut from the one before:
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
   (`b641237`) and `feature/suback-bound` (`10fd9c0`) are both cut from
   client-ids; since their last suites each has the long client id's fix and
-  the joined claims merged in, being built now. All four have merged `develop`'s whole
+  the joined claims merged in, built, and tested in part. All four have merged `develop`'s whole
   fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`. Since
   then client-bounds is built and tested (at `8ec3989`: 338 of 339, the one
   failure corrected since), and so is suback-bound (below). The first three take turns

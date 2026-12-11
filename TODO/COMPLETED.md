@@ -32,7 +32,11 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 - Not shown: the burst on a real node with a real disk, and commits of this
   size on three machines, which is measured before 0.3.0 is tagged.
 - Merged without conflict to `feature/client-bounds` (`1d26b08`) and
-  `feature/suback-bound` (`7e92d28`).
+  `feature/suback-bound` (`7e92d28`), and both built there, release, on the
+  same versions, with the client id, settings, link and edge server tests and
+  the same test left out: 139 of 139, and 132 of 133. The one failure is
+  `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, expected until Dannan 0.15.0.
+  Not the whole suite; that is run once, on Dagda 0.8.5.
 
 ## 2026-12-11: a client id too long to be a register's key is refused
 
