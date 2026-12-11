@@ -137,12 +137,15 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   - a SUBACK waits up to 5 s for the other nodes, then refuses the filter.
 
   **Do not restore a node's state from a backup.** Two faults of Dagda's, in
-  every version up to 0.8.5 and found by reading, allow the following, and
-  nothing refuses it or warns. A fix is planned for 0.8.6.
+  every version up to 0.8.5, allow the following, and nothing refuses it or
+  warns. A fix is planned for 0.8.6.
   - Retained messages the restored node then accepts and acknowledges can be
     lost, as can a client id's claim, so a takeover can be missed: the node
     numbers its writes as it did before, and the others have seen those
-    numbers.
+    numbers. What the other nodes acknowledged can go too, at every node,
+    when the restored node lost fewer writes than it has made since. If a
+    node must be restored, put an empty file named `author-chain-broken` in
+    each space's directory under the store's `heads/` before its first start.
   - A retained message cleared more than 30 days ago can come back, if the
     node holds writes the others never saw. A node that was off that long can
     do this too.
