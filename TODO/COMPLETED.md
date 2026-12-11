@@ -11,6 +11,20 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: suback-bound tested since its merges, and what a joined claim costs
+
+- `feature/suback-bound` at `7fd7cc0`, release, Dannan 0.14.1 and Dagda
+  0.8.2: 327 passed, 3 failed, 6 disabled, the same three failures as on
+  `f6b7dea`. `Delivery.ASlowPeerIsNamed` and
+  `Link.ASlowPeerHoldsTheSubackOnlyToItsBound` are expected until Dannan
+  0.15.0; `ClientIds.AfterAHealTheOlderConnectionEnds` is Dagda's defect in
+  0.8.2, and passed 10 of 10 on `1d9ab558`.
+- One commit of 1 to 5000 client id claims timed on three nodes in one
+  process: 13 ms for one, 0.9 s for 1000, 2.9 s for 5000, with ids of 20
+  bytes; 17 ms, 6.8 s and 29.6 s with ids of 8192. None refused, and both
+  peers took every one. The table, with its limits, is in
+  `2026-12-11-joined-claims.md`, "The 25 ms".
+
 ## 2026-12-11: why CONNECTs are refused with 0x88, and a port already taken
 
 Measured on `feature/client-bounds`, a cluster of one, on Dagda 0.8.2 and

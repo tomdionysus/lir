@@ -122,9 +122,36 @@ Measured on a cluster of one: 7.4 `syncfs` a commit, median 1 ms, 21% to 28%
 of the time (5 to 7 ms). Where the rest goes is not known, and peers were not
 in it. Dagda is looking at the 7.4.
 
-To be measured, on three nodes, before the defaults are set: a commit of 1,
-10, 100, 1000 and 5000 claims, with client ids of 20 bytes and of 8192; the
-time, the `syncfs` calls, and that the peers take it.
+Measured on three nodes (2026-12-11, Dagda 0.8.2): all three in one process,
+on one machine and one disk, shared with another project's build, with two
+cores. A commit of N new claims, the ids spread over the tree; 40 commits a
+row, 10 at 1000 and 4 at 5000. "After" is the median time from the commit's
+end until both peers had its generation. No commit was refused and the peers
+took every one.
+
+| Claims | 20-byte ids: median, worst | both peers hold it after | 8192-byte ids: median, worst | both peers hold it after |
+|---|---|---|---|---|
+| 1 | 13 ms, 29 ms | 22 ms | 17 ms, 51 ms | 30 ms |
+| 10 | 90 ms, 180 ms | 138 ms | 97 ms, 140 ms | 143 ms |
+| 100 | 0.43 s, 2.3 s | 0.54 s | 1.1 s, 2.4 s | 1.6 s |
+| 1000 | 0.91 s, 1.3 s | 0.95 s | 6.8 s, 8.1 s | 5.4 s |
+| 5000 | 2.9 s, 3.7 s | 2.4 s | 29.6 s, 33.2 s | 17.1 s |
+| 1, with 34440 held | 21 ms, 29 ms | 32 ms | 54 ms, 194 ms | 83 ms |
+
+- A claim joined with 999 others costs about 0.9 ms against 13 alone, so a
+  burst of 1000 short ids fits in the deadline several times over.
+- Size in bytes matters as much as count: 1000 long ids use most of the 10 s
+  deadline, and 5000 pass it. The count alone is not a safe bound.
+- The `syncfs` calls, over all three nodes, rise with the claims: 8 for one,
+  281 for 100, 1307 for 1000, 3775 for 5000 (20-byte ids). Why is Dagda's.
+- Not shown: three machines with a disk each, and a node serving clients
+  meanwhile. The disk was shared, so these are more likely high than low.
+
+Proposed, for the coordinator's answer before they are set:
+`claims_per_commit` 1000; `bytes_per_commit` 1 MiB (near the 100 long ids
+above, 2.4 s at worst); `claims_waiting` 5000. 5000 long ids would wait about
+a minute, so the queue needs a bound in bytes as well, `bytes_waiting`,
+4 MiB: a fourth default, not in the design as approved.
 
 ## Tests, written before the code
 
