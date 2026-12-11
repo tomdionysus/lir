@@ -80,6 +80,9 @@ In short (the maintainer, 2026-11-19 and 20):
     job on the commit to be tagged, its failures read. Where that job cannot
     install a dependency, a run on a build node with `-fsigned-char` instead.
     The feature branches have had neither yet.
+    That run has the retained and client id suites in it, with at least one
+    topic and one client id holding bytes of 0x80 or more, through write,
+    read and restart (the coordinator, 2026-12-11).
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
