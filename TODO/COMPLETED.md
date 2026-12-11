@@ -11,6 +11,29 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: why CONNECTs are refused with 0x88, and a port already taken
+
+Measured on `feature/client-bounds`, a cluster of one, on Dagda 0.8.2 and
+`1d9ab558`, which behave alike. Build nodes shared with other jobs.
+
+- Each CONNECT is one commit of one register with a 10 s deadline. Commits
+  made at once complete one after another, about 40 a second.
+- Bursts sent at once, on a healthy disk (median `syncfs` 1 ms), refused:
+
+  | At once | 0.8.2 | `1d9ab558` |
+  |---|---|---|
+  | 250 | 0 of 500 | 0 of 500 |
+  | 500 | 276 of 1000 | 269 of 1000 |
+  | 1000 | 1420 of 2000 | 1697 of 2000 |
+
+- 5000 clients, 50 at a time, twice on each: 7.4 `syncfs` a commit, 21 to 28%
+  of the time. Refused: 0, 0, 0 and 13, the 13 in one batch of 10.1 s while
+  `syncfs` took about 14 ms.
+- Not shown: where the rest of a commit's time goes, and whose writes slowed
+  the disk. Six earlier runs took stacks with gdb, which stopped the node for
+  up to 20 s: their refusals on `1d9ab558` are the measurement's own.
+- A node whose MQTT port is taken exits 1 and names the bind error, on both.
+
 ## 2026-12-11: the history that was not cut was the test's count, not Dagda's
 
 `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst` writes 500 times on

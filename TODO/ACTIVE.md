@@ -39,9 +39,15 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-11).** In progress: why CONNECTs are refused with 0x88
-under load (below), then the taken port, then building and testing
-`feature/suback-bound`.
+**State (2026-12-11).** In progress: building and testing
+`feature/suback-bound` since its merges.
+- Waits on Dagda's answer: CONNECTs refused with 0x88 (`COMPLETED.md`,
+  2026-12-11). Client ids are committed one at a time, about 40 a second,
+  against a 10 s deadline, so 500 clients connecting at once lose a quarter.
+  Proposed: on `feature/client-ids`, the claims waiting are joined into one
+  commit, at most one op per client id, as the refresh already does. Dagda is
+  asked whether that is the intended use or it joins commits itself. To be
+  fixed before 0.3.0.
 - The history test is corrected and on all three branches that hold it
   (`COMPLETED.md`, 2026-12-11).
 - The one full suite run is on Dagda 0.8.5, when the coordinator says it is
@@ -79,13 +85,6 @@ to both servers; each is cut from the one before:
     it waits on the maintainer's word), with nothing for Lir to change.
     Until then, a node with that many subscriptions may end
     by the 30 s bound. Lir works round nothing.
-  - Open, apart from the crash: on a loaded build node, measuring runs ended
-    early because a CONNECT was refused with 0x88 (after 746, 2790 and 3240
-    clients on 0.8.2, and after 4198 on `1d9ab558`): Dagda's commit of the
-    client id passed its deadline. The next run of 5000 went through. Measure
-    the commit's time on a quiet node before telling Dagda's session.
-  - Not tested on the client limits: a port already taken. `theirs_port.py`
-    gives the node no key custody, so it ended on that instead.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
