@@ -25,6 +25,12 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   passed of 16.
 - The whole suite once, release, Dannan 0.14.1 and Dagda 0.8.2: 326 passed
   of 326, 6 disabled. It ran with `char` unsigned, as arm64 has it.
+- Merged into `feature/client-ids` (`a3d70d5`): its `Retained*`, `ClientIds`,
+  `Link` and `Delivery` tests once, without the heal test that waits for
+  Dagda 0.8.5: 156 passed of 157. The other is the new client id test past
+  ASCII, not in the merge: right after a restart it read before Dagda had
+  decoded the head it kept, which is the test's fault. Lir's own reads name a
+  head and are tried again.
 
 ## 2026-12-11: a takeover missed behind a head notice
 

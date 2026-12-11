@@ -46,19 +46,21 @@ the two that wait for Dannan 0.15.0 fail. The whole suite runs next on Dagda
 0.8.5, the third takeover test counted there.
 
 **Now, before 0.3.0, with nothing to wait for:**
-1. Next: merge `feature/retained` (`90bf26b`: the client is told when its
-   retained messages cannot be read) up into `feature/client-ids`, then
-   client-bounds and suback-bound. The first merge is under way, uncommitted,
-   in `../lir-wt-clientids`: conflicts resolved, tests adapted, staged, not
-   built. It needs a release build and, once each, its `Retained*`,
-   `ClientIds`, `Link` and `Delivery` tests. The whole suite waits for Dagda
-   0.8.5. Then tell the coordinator.
+1. Next: carry `feature/retained` (the client is told when its retained
+   messages cannot be read) up through the branches. In client-ids
+   (`a3d70d5`), tested. In client-bounds: merged in `../lir-wt-bounds`, the
+   one conflict (`Link::on_subscribe`) resolved, staged, not built. It needs a
+   release build and, once each, its `Retained*`, `ClientIds`, `Link` and
+   `Delivery` tests and its own of the bounds. Then the same for
+   suback-bound. The whole suite waits for Dagda 0.8.5. Then tell the
+   coordinator.
 2. Tests of a topic and a client id past ASCII, through write, read and
-   restart. The topic's is on `feature/retained`
-   (`Retained.TopicsPastAsciiAreKeptThroughARestart`) and passes; the
-   client id's is written on `feature/client-ids`
-   (`ClientIds.ClientIdsPastAsciiAreKeptThroughARestart`), unstaged beside the
-   merge and not run; it goes in as its own commit. One run of every
+   restart. The topic's passes. The client id's
+   (`ClientIds.ClientIdsPastAsciiAreKeptThroughARestart`) is mended, not
+   committed, in `../lir-wt-clientids`: it read before Dagda had decoded the
+   head it kept, and now waits for it. It needs one run
+   (`build/ci/merge-run.sh`), its own commit, and to go up with the next
+   merges. One run of every
    release gate has `char` signed and covers them: the hosted x86-64 job on
    the commit to be tagged, its failures read, or `-fsigned-char` on a build
    node where that job cannot install a dependency (the coordinator,
@@ -70,12 +72,12 @@ the two that wait for Dannan 0.15.0 fail. The whole suite runs next on Dagda
 |---|---|---|
 | `develop` (no Dagda) | 287 of 287 on arm64 and x86-64 | - |
 | `feature/retained` | `90bf26b` | Dagda 0.8.5 |
-| `feature/client-ids` | `86117a1` | Dagda 0.8.5 |
+| `feature/client-ids` | `a3d70d5` | Dagda 0.8.5 |
 | `feature/client-bounds`, from client-ids | `03e579a` | client-ids merged |
 | `feature/suback-bound`, from client-ids | `33d1312` | Dannan 0.15.0 |
 
-They take turns in two worktrees: `../lir-wt-bounds` is on retained and
-`../lir-wt-clientids` on client-ids, the merge under way. Tests expected to fail until then:
+They take turns in two worktrees: `../lir-wt-bounds` is on client-bounds, the
+merge under way, and `../lir-wt-clientids` on client-ids. Tests expected to fail until then:
 `ClientIds.AfterAHealTheOlderConnectionEnds` on Dagda 0.8.2 (its defect), and
 `Delivery.ASlowPeerIsNamed` and `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`,
 on suback-bound only, before Dannan 0.15.0.
