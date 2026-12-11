@@ -148,8 +148,8 @@ to both servers; each is cut from the one before:
   fixed the same day or the job is disabled. `main` gets
   it at the next release. `develop` now builds only on published packages,
   so the Dagda repin reaches it only once those are on apt. An x86-64 job
-  can follow now; it cannot be proven on a build node
-  first.
+  is possible since the amd64 packages are on apt, but the decision of
+  2026-12-10 keeps CI on arm64 only, so it waits for the maintainer's word.
 - Intel packages (the maintainer, 2026-12-10): amd64 versions of all
   packages, built by `.github/workflows/deb.yml`, started by hand
   (`docs/packaging.md`). 0.2.1's are on apt, with
