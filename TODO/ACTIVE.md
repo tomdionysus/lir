@@ -123,6 +123,11 @@ to both servers; each is cut from the one before:
 - Lir stays on Dannan 0.14.1 for now. 0.14.2 (on apt, 2026-12-11) fixes two
   faults of `http::Server`, which Lir does not use: its changelog asks
   nothing else. Lir's next Dannan is 0.15.0.
+- Dannan rewrote its history on 2026-12-11: every commit has a new id, the tags
+  keep their names, and no code changed. Lir pins by tag, so nothing moves. A
+  clone of Dannan made before is fetched with `git fetch --force --tags` and
+  reset, never merged, and from GitHub only until the coordinator says the
+  forge has the new history.
 - The repin skips Dagda 0.8.3 and 0.8.4 for 0.8.5 or later (the coordinator,
   2026-12-11, for the fault above). Nobody installs either on a build node,
   and Lir does not repin or merge, before the coordinator lifts the hold.
@@ -147,7 +152,7 @@ to both servers; each is cut from the one before:
   0.3 s (`COMPLETED.md`, 2026-12-10). Dagda and the coordinator have the
   times. No Lir test looks for objects
   missing after a heal, or stops a node during a merge.
-- The suite's segfault came with Dannan's `b6377f0` and is gone with Dannan's
+- The suite's segfault came with Dannan's `efe1126` and is gone with Dannan's
   locked simulated clock, which goes into 0.15.0. With both, all four
   slow-peer tests pass, so `feature/suback-bound` waits only for that tag.
 - Hosted CI (approved by the maintainer, 2026-12-10): `.github/workflows/ci.yml`,
@@ -258,9 +263,9 @@ to both servers; each is cut from the one before:
      reference from the root (`lir_node.cpp` passes a pointer), and fix
      `test/package/consumer.cpp` and the README's example. The root builds
      `SteadyTimeSource` and `SystemWallClock` itself, and an options clock
-     left null throws (Dannan `b4f9240`).
+     left null throws (Dannan `05d2a0f`).
    - A peer stopped cleanly no longer makes its neighbour read as a
-     minority (Dannan `237b3f2`): check what Lir's status topics say then.
+     minority (Dannan `a4ef1b9`): check what Lir's status topics say then.
    - The store key: up to Dagda 0.8.2 it is `StorageKey::derive_v1(node.key)`
      (`lir/edge/settings.cpp`, on the branches). Dagda 0.9.0 (the v19
      prepare, on Dannan 0.15.0) removes `derive_v1`: the root builds the
@@ -410,7 +415,7 @@ to both servers; each is cut from the one before:
 What Lir needs from others:
 
 - **Dannan 0.15.0:** the tag. Its simulated clocks now fire a
-  `contract::TimeWait` in world time (`b6377f0` on `feature/crypto-ports`,
+  `contract::TimeWait` in world time (`efe1126` on `feature/crypto-ports`,
   pushed 2026-12-10, its suite 1599 of 1599). Lir's run of its two
   simulated slow-peer tests against it is under way (Resume here). If one still fails there, the
   failure goes to Dannan. `sim::Time` and `NodeClock` now take a `World&`

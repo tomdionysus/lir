@@ -11,6 +11,12 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: Dannan's commit ids changed
+
+- Dannan rewrote its history; no code changed and the tags keep their names.
+  The entries below cite the old ids: `b6377f0` is now `efe1126`, `9512a9b`
+  is `b68e4a2`, and `e1c69e0` is `c70ce8d`. The plan has the new ones.
+
 ## 2026-12-11: hosted CI on x86-64 as well as arm64
 
 - `.github/workflows/ci.yml` builds and tests both (`c513c1f`, the
