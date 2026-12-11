@@ -11,6 +11,16 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: hosted CI on x86-64 as well as arm64
+
+- `.github/workflows/ci.yml` builds and tests both (`c513c1f`, the
+  maintainer's word). The first run failed on both before building: only
+  `libdannan-dev` was pinned, and apt took the runtime library of 0.14.2,
+  published since. Every `libdannan*` is now held at the pin (`edfc09e`).
+- Run 48773983089 at `edfc09e`, Dannan 0.14.1: 287 of 287 on each, 6
+  disabled, about 8 minutes. It is the first run of the suite at `develop` on
+  x86-64.
+
 ## 2026-12-11: the source check fails when it reads nothing
 
 - `tools/ci.sh check` listed its files with `git ls-files`, so on a copy

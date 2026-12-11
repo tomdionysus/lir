@@ -158,7 +158,7 @@ to both servers; each is cut from the one before:
   it at the next release. `develop` now builds only on published packages,
   so the Dagda repin reaches it only once those are on apt. An x86-64 job
   runs beside it since 2026-12-11 (the maintainer's word); no build node can
-  prove it first, so its first run on GitHub is its first test. The job holds
+  prove it first. Both pass (48773983089, 287 of 287 each). The job holds
   every `libdannan*` package at the pinned version: naming `libdannan-dev`
   alone failed once 0.14.2 was on apt. The Dagda repin does the same for
   `libdagda*`, here and in `deb.yml`.
