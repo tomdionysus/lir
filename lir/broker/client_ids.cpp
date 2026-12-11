@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstddef>
 #include <deque>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -57,8 +58,10 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     std::optional<dagda::heads::RegisterVersion> version;
     boost::asio::any_io_executor executor;
     std::function<void()> taken;
-    // Before its version was known, its register was seen absent or another's.
+    // Before its version was known: whether its register was seen absent or
+    // another's, and the latest register seen.
     bool questioned = false;
+    std::optional<dagda::heads::Register> seen = {};
 
     size_t bytes() const { return client_id.size() + owner.size(); }
   };
@@ -149,8 +152,9 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
         if (const auto written = evidence.written.find(client_id); written != evidence.written.end()) it->second.version = written->second;
         boost::asio::post(it->second.executor, [done] { done({true, {}}); });
         // A later claim may have been in a notice read while this one was in
-        // flight: what the view holds now decides.
-        if (it->second.questioned) self->check(token);
+        // flight. What the notice showed decides: this node's view may not
+        // have reached it yet.
+        if (it->second.questioned) self->apply(token, std::exchange(it->second.seen, std::nullopt));
       }
       if (evidence.mutation.finished) self->claimed += batch.size();
       self->commit_ended(true);
@@ -190,17 +194,6 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     arm_wait(std::chrono::ceil<std::chrono::milliseconds>(oldest + limits.wait - now));
   }
 
-  // Reads the token's client id at the current view and applies it.
-  void check(uint64_t token) {
-    auto it = connections.find(token);
-    if (it == connections.end()) return;
-    auto self = shared_from_this();
-    store.registers().get_register(*space, it->second.client_id, limits.deadline, strand, [self, token](dagda::RegisterRead read) {
-      if (!read.finished) return self->logger.debug("a client id was not read back: " + read.why);
-      self->apply(token, read.value);
-    });
-  }
-
   // What the space holds for a live connection's client id, as a notice or
   // a read found it.
   void apply(uint64_t token, const std::optional<dagda::heads::Register>& found) {
@@ -210,6 +203,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     const bool held = found && !found->tombstone && (!found->expires_ns || *found->expires_ns > store.registers().now());
     if (!live.version) {
       live.questioned = live.questioned || !held || found->value != live.owner;
+      if (found && (!live.seen || found->version() > live.seen->version())) live.seen = *found;
       return;
     }
     if (!held) return reclaim(token);
@@ -294,37 +288,38 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   }
 
   // A store holds a notice's heads when it tells of them and may have dropped
-  // them when they are read. Then every live connection's client id is read
-  // at the current view, which is later than any notice waiting.
+  // them when they are read. Then every live connection's client id is read at
+  // the newest head told of: the node's current view may not have reached it,
+  // and a takeover missed here is in no later change.
   void check_all() {
-    notices.resize(1);
+    notices.erase(notices.begin(), std::prev(notices.end()));
     std::vector<uint64_t> tokens;
     for (const auto& [token, live] : connections) tokens.push_back(token);
-    check_next(std::move(tokens));
+    check_next(notices.front().after, std::move(tokens));
   }
 
-  // The last of `tokens`, then the rest. One not read is read again after a
-  // while: a takeover missed here would stand until the refresh.
-  void check_next(std::vector<uint64_t> tokens) {
+  // The last of `tokens` at `head`, then the rest. One not read starts them all
+  // again, at the newest head by then: this one may have been dropped too.
+  void check_next(dagda::heads::HeadIdentity head, std::vector<uint64_t> tokens) {
     if (stopping()) return;
     while (!tokens.empty() && !connections.contains(tokens.back())) tokens.pop_back();
     if (tokens.empty()) return next_change();
     const auto client_id = connections.at(tokens.back()).client_id;
     auto self = shared_from_this();
-    store.registers().get_register(*space, client_id, limits.deadline, strand, [self, tokens = std::move(tokens)](dagda::RegisterRead read) mutable {
-      if (!read.finished) {
-        self->logger.warn("a client id was not read, and is again: " + read.why);
-        std::weak_ptr<Inner> weak = self;
-        return self->time.after(self->limits.retry, [weak, tokens = std::move(tokens)]() mutable {
-          if (auto later = weak.lock())
-            boost::asio::post(later->strand, [later, tokens = std::move(tokens)]() mutable { later->check_next(std::move(tokens)); });
-        });
-      }
-      const auto token = tokens.back();
-      tokens.pop_back();
-      self->apply(token, read.value);
-      self->check_next(std::move(tokens));
-    });
+    store.registers().get_register_at(*space, head, client_id, limits.deadline, strand,
+                                      [self, head, tokens = std::move(tokens)](dagda::RegisterRead read) mutable {
+                                        if (!read.finished) {
+                                          self->logger.warn("a client id was not read, and all are again: " + read.why);
+                                          std::weak_ptr<Inner> weak = self;
+                                          return self->time.after(self->limits.retry, [weak] {
+                                            if (auto later = weak.lock()) boost::asio::post(later->strand, [later] { later->check_all(); });
+                                          });
+                                        }
+                                        const auto token = tokens.back();
+                                        tokens.pop_back();
+                                        self->apply(token, read.value);
+                                        self->check_next(head, std::move(tokens));
+                                      });
   }
 
   void arm_refresh() {

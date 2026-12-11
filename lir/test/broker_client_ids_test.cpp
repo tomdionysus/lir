@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -86,6 +87,66 @@ std::optional<dagda::heads::Register> held(Cluster& cluster, size_t node, const 
   return read->value;
 }
 
+// Commits on node `node` until its store has cut the client ids' history to the
+// current head. Dagda cuts once it holds this many records. The node makes them
+// itself: its own commits are a record each, while it takes a peer's several at
+// a time and may never hold enough.
+void cut_history(Cluster& cluster, size_t node) {
+  auto& api = cluster.stores->api(node);
+  const size_t threshold = dagda::heads::ExchangeOptions{}.truncate_records;
+  const auto records = [&]() -> size_t {
+    for (auto* exchange : cluster.stores->node(node).spaces()->exchanges())
+      if (exchange->name() == client_id_space) return exchange->space().replica().diagnostics().history_records;
+    return 0;
+  };
+  bool cut = false;
+  size_t held_records = records();
+  ASSERT_GT(held_records, 0u);
+  for (size_t i = 0; i < threshold; ++i) {
+    std::optional<dagda::RegisterEvidence> written;
+    api.registers().commit(api.heads().id_of(client_id_space), {dagda::heads::RegisterOp::put("other-" + std::to_string(i), {1})}, 10s,
+                           cluster.world.io.get_executor(), [&](dagda::RegisterEvidence evidence) { written = std::move(evidence); });
+    ASSERT_TRUE(cluster.run([&] { return written.has_value(); }));
+    ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
+    const size_t now = records();
+    cut = cut || now < held_records;
+    held_records = now;
+  }
+  ASSERT_TRUE(cut || held_records >= threshold) << held_records;
+  ASSERT_TRUE(cluster.run([&] { return cut || records() < threshold; })) << records();
+}
+
+// What node `node` is told of its client ids' heads, as its ClientIdSpace is:
+// the first move and the newest.
+class Moves {
+ public:
+  Moves(Cluster& cluster, size_t node) : _api(cluster.stores->api(node)), _space(_api.heads().id_of(client_id_space)) {
+    const auto watch = _api.heads().watch(_space, cluster.world.io.get_executor(), [this](dagda::heads::HeadMoved moved) {
+      if (!first) first = moved;
+      newest = moved;
+    });
+    EXPECT_TRUE(watch.watching) << watch.why;
+    _token = watch.token;
+  }
+  ~Moves() { _api.heads().unwatch(_space, _token); }
+  Moves(const Moves&) = delete;
+  Moves& operator=(const Moves&) = delete;
+
+  // The node's current view is not at the newest head it was told of.
+  bool view_is_behind() const {
+    const auto current = _api.heads().current(_space);
+    return newest && current.finished && current.view && current.view->hash != newest->after.hash;
+  }
+
+  std::optional<dagda::heads::HeadMoved> first;
+  std::optional<dagda::heads::HeadMoved> newest;
+
+ private:
+  dagda::Context& _api;
+  const dagda::heads::SpaceId _space;
+  uint64_t _token = 0;
+};
+
 // A second CONNECT with the client id, on the same node, ends the first with
 // Session taken over; the second is served.
 TEST(ClientIds, MQTT_3_1_4_3) {
@@ -147,30 +208,7 @@ TEST(ClientIds, ATakeoverInAChangeNoLongerHeldEndsTheFirst) {
     EXPECT_TRUE(cluster.run([&] { return read.has_value(); }));
     return read && read->finished;
   };
-  // Dagda cuts a node's history once it holds this many records. Node 0 makes
-  // them itself: its own commits are a record each, while it takes a peer's
-  // several at a time and may never hold enough.
-  const size_t threshold = dagda::heads::ExchangeOptions{}.truncate_records;
-  const auto records = [&]() -> size_t {
-    for (auto* exchange : cluster.stores->node(0).spaces()->exchanges())
-      if (exchange->name() == client_id_space) return exchange->space().replica().diagnostics().history_records;
-    return 0;
-  };
-  bool cut = false;
-  size_t held_records = records();
-  ASSERT_GT(held_records, 0u);
-  for (size_t i = 0; i < threshold; ++i) {
-    std::optional<dagda::RegisterEvidence> written;
-    api.registers().commit(space, {dagda::heads::RegisterOp::put("other-" + std::to_string(i), {1})}, 10s, cluster.world.io.get_executor(),
-                           [&](dagda::RegisterEvidence evidence) { written = std::move(evidence); });
-    ASSERT_TRUE(cluster.run([&] { return written.has_value(); }));
-    ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
-    const size_t now = records();
-    cut = cut || now < held_records;
-    held_records = now;
-  }
-  ASSERT_TRUE(cut || held_records >= threshold) << held_records;
-  ASSERT_TRUE(cluster.run([&] { return cut || records() < threshold; })) << records();
+  ASSERT_NO_FATAL_FAILURE(cut_history(cluster, 0));
   ASSERT_FALSE(readable());
   api.heads().unwatch(space, watch.token);
   EXPECT_TRUE(first.open());
@@ -179,6 +217,148 @@ TEST(ClientIds, ATakeoverInAChangeNoLongerHeldEndsTheFirst) {
   EXPECT_EQ(cluster.client_ids[0]->taken(), 1u);
   EXPECT_TRUE(second.quiet());
   EXPECT_TRUE(second.open());
+}
+
+// The same when the takeover is the newest change and the node's current view
+// has not reached it: a store tells of a peer's head as it takes it, and its
+// view follows later. Nothing more is told of that head, so what is read then
+// decides.
+TEST(ClientIds, ATakeoverTheViewHasNotReachedEndsTheFirst) {
+  Cluster cluster(2, {}, 0);
+  ASSERT_TRUE(cluster.joined);
+  // A maintenance pass may bring the view level before the test looks: then
+  // the next pair is tried.
+  std::vector<std::unique_ptr<Client>> firsts, seconds;
+  for (size_t i = 0; i < 8; ++i) {
+    firsts.push_back(std::make_unique<Client>(cluster, 0));
+    ASSERT_EQ(firsts.back()->connect_as("c-" + std::to_string(i)).reason, reason::success);
+  }
+  cluster.settle();
+  Moves moves(cluster, 0);
+  cluster.slow_held = true;
+  ASSERT_NO_FATAL_FAILURE(cut_history(cluster, 0));
+  ASSERT_TRUE(moves.first);
+  auto& api = cluster.stores->api(0);
+  std::optional<dagda::RegisterChanges> read;
+  api.registers().changed(api.heads().id_of(client_id_space), moves.first->before, moves.first->after, "", {}, 100, 10s, cluster.world.io.get_executor(),
+                          [&](dagda::RegisterChanges changes) { read = std::move(changes); });
+  ASSERT_TRUE(cluster.run([&] { return read.has_value(); }));
+  ASSERT_FALSE(read->finished);
+  cluster.settle();
+  std::optional<size_t> behind;
+  for (size_t i = 0; i < firsts.size() && !behind; ++i) {
+    const auto told = moves.newest;
+    seconds.push_back(std::make_unique<Client>(cluster, 1));
+    seconds.back()->begin("c-" + std::to_string(i));
+    ASSERT_TRUE(cluster.run([&] { return moves.newest != told; }));
+    if (moves.view_is_behind()) behind = i;
+  }
+  ASSERT_TRUE(behind) << "node 0's view was never behind what it was told of";
+  EXPECT_TRUE(firsts[*behind]->open());
+  cluster.slow_held = false;
+  EXPECT_TRUE(cluster.run([&] { return !firsts[*behind]->open(); }, 10s)) << "pair " << *behind;
+  EXPECT_EQ(seconds[*behind]->answer(), reason::success);
+  EXPECT_TRUE(seconds[*behind]->quiet());
+  EXPECT_TRUE(seconds[*behind]->open());
+}
+
+// A takeover told of while every live client id is being read at an older head
+// is not taken as covered by that pass.
+TEST(ClientIds, ATakeoverToldOfDuringAPassEndsTheFirst) {
+  Cluster cluster(2, {}, 0);
+  ASSERT_TRUE(cluster.joined);
+  std::vector<std::unique_ptr<Client>> firsts;
+  for (size_t i = 0; i < 4; ++i) {
+    firsts.push_back(std::make_unique<Client>(cluster, 0));
+    ASSERT_EQ(firsts.back()->connect_as("c-" + std::to_string(i)).reason, reason::success);
+  }
+  cluster.settle();
+  Moves moves(cluster, 0);
+  cluster.slow_held = true;
+  // The newest connection is read first: its end shows a pass under way.
+  Client third(cluster, 1);
+  ASSERT_EQ(third.connect_as("c-3").reason, reason::success);
+  ASSERT_TRUE(cluster.run([&] { return moves.first.has_value(); }));
+  ASSERT_NO_FATAL_FAILURE(cut_history(cluster, 0));
+  cluster.settle();
+  const auto head = moves.newest->after;
+  ASSERT_TRUE(cluster.run([&] {
+    cluster.slow.poll_one();
+    return cluster.client_ids[0]->taken() == 1;
+  }));
+  const auto told = moves.newest;
+  Client second(cluster, 1);
+  ASSERT_EQ(second.connect_as("c-2").reason, reason::success);
+  ASSERT_TRUE(cluster.run([&] { return moves.newest != told; }));
+  EXPECT_TRUE(firsts[2]->open());
+  cluster.slow_held = false;
+  EXPECT_TRUE(cluster.run([&] { return !firsts[2]->open(); }, 10s));
+  EXPECT_TRUE(firsts[0]->open());
+  EXPECT_TRUE(firsts[1]->open());
+  EXPECT_EQ(cluster.client_ids[0]->taken(), 2u);
+  // The pass's head is still held, so none of its reads failed for want of it.
+  auto& api = cluster.stores->api(0);
+  std::optional<dagda::RegisterRead> read;
+  api.registers().get_register_at(api.heads().id_of(client_id_space), head, "c-2", 10s, cluster.world.io.get_executor(),
+                                  [&](dagda::RegisterRead got) { read = std::move(got); });
+  ASSERT_TRUE(cluster.run([&] { return read.has_value(); }));
+  EXPECT_TRUE(read->finished) << read->why;
+}
+
+// A takeover told of while the first's own claim is still being answered, the
+// view behind it when the answer comes, ends the first.
+TEST(ClientIds, ATakeoverToldOfDuringAClaimEndsTheFirst) {
+  bool hold = false;
+  std::function<void()> answer;
+  size_t nodes = 0;
+  // Node 0's commits are made as ever; while held, one's answer waits.
+  const auto commits = [&](ClientIdSpace::Commit store, dannan::Time&) -> ClientIdSpace::Commit {
+    if (nodes++ != 0) return store;
+    return [&, store = std::move(store)](const dagda::heads::SpaceId& space, std::vector<dagda::heads::RegisterOp> ops, std::chrono::milliseconds deadline,
+                                         boost::asio::any_io_executor executor, dagda::Context::Registers::Committed done) {
+      store(space, std::move(ops), deadline, executor, [&, executor, done = std::move(done)](dagda::RegisterEvidence evidence) {
+        if (!hold) return done(std::move(evidence));
+        answer = [executor, done, evidence = std::move(evidence)] { boost::asio::post(executor, [done, evidence] { done(evidence); }); };
+      });
+    };
+  };
+  Cluster cluster(2, {}, {}, commits);
+  // An answer still held goes before the cluster whose executor it names.
+  const std::shared_ptr<void> dropped(nullptr, [&](void*) {
+    hold = false;
+    answer = nullptr;
+  });
+  ASSERT_TRUE(cluster.joined);
+  auto& api = cluster.stores->api(0);
+  Moves moves(cluster, 0);
+  bool behind = false;
+  for (size_t i = 0; i < 8 && !behind; ++i) {
+    const auto id = "c-" + std::to_string(i);
+    Client first(cluster, 0), second(cluster, 1);
+    hold = true;
+    answer = nullptr;
+    first.begin(id);
+    ASSERT_TRUE(cluster.run([&] { return answer != nullptr; }));
+    // Node 1 takes the first's claim, so the second's is the later one.
+    for (size_t tries = 0; tries < 20 && !held(cluster, 1, id); ++tries) cluster.settle();
+    ASSERT_TRUE(held(cluster, 1, id));
+    const auto told = moves.newest;
+    second.begin(id);
+    ASSERT_TRUE(cluster.run([&] { return moves.newest != told; }));
+    // Asked after the node's own read of the same move, so answered after it.
+    std::optional<dagda::RegisterChanges> read;
+    api.registers().changed(api.heads().id_of(client_id_space), moves.newest->before, moves.newest->after, "", {}, 100, 10s, cluster.world.io.get_executor(),
+                            [&](dagda::RegisterChanges changes) { read = std::move(changes); });
+    ASSERT_TRUE(cluster.run([&] { return read.has_value(); }));
+    ASSERT_TRUE(read->finished) << read->why;
+    behind = moves.view_is_behind();
+    hold = false;
+    answer();
+    EXPECT_TRUE(cluster.run([&] { return !first.open(); }, 10s)) << "pair " << i << (behind ? ", the view behind" : ", the view level");
+    EXPECT_EQ(second.answer(), reason::success);
+    EXPECT_TRUE(second.open());
+  }
+  EXPECT_TRUE(behind) << "node 0's view was never behind what it was told of";
 }
 
 // 3.1.1 [MQTT-3.1.4-2]: the existing client is disconnected, which a 3.1.1
