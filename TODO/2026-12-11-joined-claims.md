@@ -48,13 +48,35 @@ Lir hands Dagda a list. It adds no store, log or replication of its own.
    and the refusal is right for both.
 6. **Time.** A claim is answered within 10 s of being made, as now: a commit
    is given 5 s, and a claim that is not in a commit within 5 s is refused.
-7. **Bounds.** `claims_per_commit` and `bytes_per_commit` bound one commit, and
-   the refresh, now one commit of every live client id, is cut to the same
-   size. `claims_waiting` bounds the queue: past it a CONNECT is refused at
-   once, with 0x89, Server busy, "try again later" (3.1.1: return code 3).
+7. **Bounds** (the coordinator, 2026-12-11, from the table below), all four
+   settable:
+
+   | Bound | Default |
+   |---|---|
+   | `claims_per_commit` | 1000 |
+   | `bytes_per_commit` | 1 MiB |
+   | `claims_waiting` | 3000 |
+   | `bytes_waiting` | 2 MiB |
+
+   Bytes count a claim's key and value: the client id and the owner's token.
+   The first two bound one commit, the last two the claims waiting for one;
+   the commit under way is not counted among them. Past either queue bound a
+   CONNECT is refused at once, with 0x89, Server busy, "try again later"
+   (3.1.1: return code 3), and those already waiting are still accepted.
    0x88 says the server is not available and 0x97 that a set quota was
-   passed; neither is what happened. The three defaults are measured, not
-   chosen here: below.
+   passed; neither is what happened.
+   The queue bounds admit only what can be served in the 5 s of point 6. The
+   last of 3000 short ids waits for the commit under way and two full ones:
+   2.7 s at the median, 3.9 s at the worst measured. The last of 2 MiB of long
+   ids waits for two: about 2.8 s, and about 6 s at the worst, where the
+   clock still refuses.
+   The node refuses to start when a queue bound is below its commit bound, or
+   when `bytes_per_commit` cannot hold one claim of the longest client id.
+8. **The refresh goes one commit at a time.** It is now one commit of every
+   live client id, in front of every new claim. It is cut to the bounds of one
+   commit and shares the one commit under way of point 1: the claims waiting
+   go between two of its commits, and it goes between two commits of claims,
+   so neither holds the other up for more than one commit.
 
 ## The review (the coordinator, 2026-12-11)
 
@@ -147,11 +169,14 @@ took every one.
 - Not shown: three machines with a disk each, and a node serving clients
   meanwhile. The disk was shared, so these are more likely high than low.
 
-Proposed, for the coordinator's answer before they are set:
-`claims_per_commit` 1000; `bytes_per_commit` 1 MiB (near the 100 long ids
-above, 2.4 s at worst); `claims_waiting` 5000. 5000 long ids would wait about
-a minute, so the queue needs a bound in bytes as well, `bytes_waiting`,
-4 MiB: a fourth default, not in the design as approved.
+Lir proposed 5000 claims and 4 MiB waiting; the coordinator lowered both
+(2026-12-11), since the last of those would wait about 5 s or more and be
+refused by the clock after waiting. The bounds are in point 7.
+
+Before 0.3.0 is tagged, the rows of 1, 100 and 1000 are measured once more on
+three build machines with a disk each, with clients connected and publishing
+(the coordinator, 2026-12-11). Worst times above these reopen the defaults. It
+does not hold up the code.
 
 ## Tests, written before the code
 
@@ -163,8 +188,11 @@ a minute, so the queue needs a bound in bytes as well, `bytes_waiting`,
   accepted, in order, and the first is then taken over.
 - No CONNACK while the commit that holds the claim has not finished.
 - A commit that does not finish refuses the claims in it and no others.
-- Past `claims_waiting`, 0x89 at once; those already waiting are accepted.
+- Past `claims_waiting`, 0x89 at once; those already waiting are accepted. The
+  same past `bytes_waiting`.
 - A refresh larger than one commit's bound refreshes every client id.
+- A CONNECT during a refresh of several commits is in the next commit.
+- Settings: each bound is read, and each refusal at start names its setting.
 - A client id of 8193 bytes gets 0x85 and the node goes on serving.
 
 The delay needs a seam: `ClientIdSpace` is handed the commit as a function by

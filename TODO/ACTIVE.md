@@ -52,9 +52,11 @@ the claim is released when it ends.
      a need for Dagda: no attempt of a commit is stamped after its deadline.
      It goes to the coordinator with the list below; the joining does not
      wait on it.
-  2. What a commit costs by its size is measured (the table and the proposed
-     bounds are in the design, "The 25 ms"). The defaults, a fourth of them
-     new (`bytes_waiting`), wait for the coordinator's answer.
+  2. What a commit costs by its size is measured, and the four bounds are
+     agreed (the coordinator, 2026-12-11; the design, point 7), as is a
+     refresh of one commit at a time (point 8). Before 0.3.0 is tagged, the
+     rows of 1, 100 and 1000 are measured again on three build machines, with
+     clients connected and publishing.
   3. The tests the design lists, seen to fail, then the code, on
      `feature/client-ids`. First among them: 1000 CONNECTs at once with a
      commit fixed at 25 ms on a stepped clock, and the same after a restart.
