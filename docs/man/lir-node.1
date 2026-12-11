@@ -123,6 +123,16 @@ seconds after it was last put (2 to 604800, default 10800), which must be
 more than the refresh. A CONNECT whose client id cannot be written is
 refused as Server unavailable.
 .TP
+.BR client_ids.claims_per_commit ", " client_ids.bytes_per_commit
+CONNECTs that come together are written together. These bound one such
+commit: the client ids in it (default 1000), and their bytes, with 32 added
+for each (at least 8224, default 1048576).
+.TP
+.BR client_ids.claims_waiting ", " client_ids.bytes_waiting
+The same of the CONNECTs waiting for a commit (defaults 3000 and 2097152).
+Past either a CONNECT is refused at once as Server busy. Neither may be less
+than the bound of one commit.
+.TP
 .BR log.* ", " node.*
 Dannan's, as every node program's: the log's level and format, the io
 threads, the drain's bound

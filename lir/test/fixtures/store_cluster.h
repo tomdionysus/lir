@@ -32,8 +32,11 @@
 namespace lir::test {
 
 struct StoreCluster {
+  // What a node's client ids commit by, given the store's own.
+  using Commits = std::function<broker::ClientIdSpace::Commit(broker::ClientIdSpace::Commit store, dannan::Time& time)>;
+
   explicit StoreCluster(size_t size, dagda::test::SimStoreOptions options = {}, uint64_t seed = 1, dannan::test::sim::NetworkFaults network = Cluster::faults(),
-                        broker::ClientIdSpace::Limits client_id_limits = {}, std::optional<size_t> slow_node = {})
+                        broker::ClientIdSpace::Limits client_id_limits = {}, std::optional<size_t> slow_node = {}, Commits commits = {})
       : world(seed), nodes(world, size, network, 0, 0, false) {
     // Each store runs its maintenance passes, as a real node does
     // (MaintenanceOptions::automatic): they take peers' commits, and the
@@ -46,13 +49,15 @@ struct StoreCluster {
     claiming.assign(size, false);
     // Set before the stores hook in, so a store is open before Lir's host
     // runs on it, and Lir's part is gone before the store closes.
-    nodes.host = [this, client_id_limits, slow_node](size_t i, dannan::Node& node, bool) {
+    nodes.host = [this, client_id_limits, slow_node, commits = std::move(commits)](size_t i, dannan::Node& node, bool) {
       deliveries[i] = std::make_unique<broker::Delivery>(node.context().channels());
       retained[i] = std::make_unique<broker::RetainedSpace>(stores->api(i), world.io.get_executor(), node.context().logger("lir.retained"));
       retained[i]->open([this, i](dagda::SpaceOpened space) { opened[i] = space.opened; });
-      client_ids[i] =
-          std::make_unique<broker::ClientIdSpace>(stores->api(i), node.context().time(), i == slow_node ? slow.get_executor() : world.io.get_executor(),
-                                                  node.context().logger("lir.clients"), client_id_limits);
+      auto commit = broker::ClientIdSpace::commits_of(stores->api(i));
+      if (commits) commit = commits(std::move(commit), node.context().time());
+      client_ids[i] = std::make_unique<broker::ClientIdSpace>(stores->api(i), std::move(commit), node.context().time(),
+                                                              i == slow_node ? slow.get_executor() : world.io.get_executor(),
+                                                              node.context().logger("lir.clients"), client_id_limits);
       client_ids[i]->open([this, i](dagda::SpaceOpened space) { claiming[i] = space.opened; });
     };
     nodes.stopping.push_back([this](size_t i) {

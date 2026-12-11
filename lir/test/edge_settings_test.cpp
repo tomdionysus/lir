@@ -163,6 +163,46 @@ TEST(EdgeSettings, AClientIdExpiryNotPastItsRefreshIsRefused) {
   EXPECT_THROW(read({"--client-ids-expiry", "3600"}), config::ConfigError);
 }
 
+// The bounds of the client ids' commits, and of the claims waiting for one
+// (TODO/2026-12-11-joined-claims.md).
+TEST(EdgeSettings, TheClaimsJoinedInACommitAreBounded) {
+  const auto defaults = read({}).client_ids;
+  EXPECT_EQ(defaults.claims_per_commit, 1000u);
+  EXPECT_EQ(defaults.bytes_per_commit, 1048576u);
+  EXPECT_EQ(defaults.claims_waiting, 3000u);
+  EXPECT_EQ(defaults.bytes_waiting, 2097152u);
+  const auto given = read({"--client-ids-claims-per-commit", "10", "--client-ids-bytes-per-commit", "20000", "--client-ids-claims-waiting", "20",
+                           "--client-ids-bytes-waiting", "30000"})
+                         .client_ids;
+  EXPECT_EQ(given.claims_per_commit, 10u);
+  EXPECT_EQ(given.bytes_per_commit, 20000u);
+  EXPECT_EQ(given.claims_waiting, 20u);
+  EXPECT_EQ(given.bytes_waiting, 30000u);
+}
+
+// A queue bound below its commit's, or a commit that cannot hold the longest
+// client id's claim, stops the start, naming the setting.
+TEST(EdgeSettings, ClaimBoundsThatCannotBeUsedAreRefused) {
+  const auto refusal = [](std::vector<std::string> arguments) -> std::string {
+    try {
+      (void)read(std::move(arguments));
+    } catch (const config::ConfigError& error) {
+      return error.what();
+    }
+    return "not refused";
+  };
+  const auto names = [&](std::vector<std::string> arguments, const std::string& key) {
+    const auto why = refusal(std::move(arguments));
+    EXPECT_NE(why.find(key), std::string::npos) << why;
+  };
+  const auto longest = broker::ClientIdSpace::longest_claim_bytes;
+  names({"--client-ids-claims-waiting", "999"}, "client_ids.claims_waiting");
+  names({"--client-ids-bytes-waiting", "1048575"}, "client_ids.bytes_waiting");
+  names({"--client-ids-bytes-per-commit", std::to_string(longest - 1)}, "client_ids.bytes_per_commit");
+  names({"--client-ids-claims-per-commit", "0"}, "client_ids.claims_per_commit");
+  EXPECT_EQ(read({"--client-ids-bytes-per-commit", std::to_string(longest)}).client_ids.bytes_per_commit, longest);
+}
+
 // mqtts and wss are served when given their pair, at their default ports
 // unless told; mqtt and ws take none.
 TEST(EdgeSettings, TlsListenersAreServedWithTheirPair) {
