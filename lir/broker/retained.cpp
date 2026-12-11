@@ -65,17 +65,25 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   struct Read {
     std::string filter;
     std::string prefix;
+    std::weak_ptr<const void> wanted;
     boost::asio::any_io_executor executor;
     Found found;
+    // Where the page being read starts; moved on only once it is whole, so a
+    // page tried again is read from its start.
+    dannan::sched::Cursor<std::string> from;
+    // The tries of this page that have failed.
+    size_t failures = 0;
+    // This try: its messages, where the next page starts, how many payloads'
+    // objects are still being read, and why the first of them was not.
     std::vector<mqtt::Publish> page;
-    // Messages of the page whose payload is an object still being read.
-    size_t fetching = 0;
     dannan::sched::Cursor<std::string> next;
     bool last = false;
+    size_t fetching = 0;
+    std::string why;
   };
 
-  Inner(dagda::Context& context, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
-      : store(context), strand(boost::asio::make_strand(std::move(executor))), logger(std::move(scoped)), limits(given) {}
+  Inner(dagda::Context& context, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
+      : store(context), time(clock), strand(boost::asio::make_strand(std::move(executor))), logger(std::move(scoped)), limits(given) {}
 
   void start(const std::string& topic) {
     auto& write = queues.at(topic).front();
@@ -141,26 +149,59 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     }
   }
 
+  // One try of the page at `read->from`. The current view is the newest head
+  // this node has decoded; a local read decodes every commit it has made or
+  // accepted, asking no peer, so the list reads this node's view as it stands
+  // now. Peers' commits, and the other side's after a heal, reach that view by
+  // the node's own maintenance passes, within about a pass of their advert.
+  // Where the local read fails the view may be old, so nothing is listed.
+  void attempt(std::shared_ptr<Read> read) {
+    if (read->wanted.expired()) return;
+    read->page.clear();
+    read->why.clear();
+    if (!space) return failed_try(read, "the space is not open on this node");
+    auto self = shared_from_this();
+    store.heads().read(*space, dagda::HeadRead::local, limits.read_deadline, strand, [self, read](dagda::HeadReadEvidence local) {
+      if (!local.finished) return self->failed_try(read, local.why);
+      self->list(read);
+    });
+  }
+
+  // A try has failed: the next one follows after the delay, unless it was the
+  // last, or nobody wants the read any more.
+  void failed_try(std::shared_ptr<Read> read, const std::string& why) {
+    if (read->wanted.expired()) return;
+    if (++read->failures >= limits.read_tries) {
+      logger.warn("retained messages under " + read->filter + " were not read: " + why);
+      return post(*read, {{}, Page::End::failed});
+    }
+    logger.debug("retained messages under " + read->filter + " are read again: " + why);
+    std::weak_ptr<Inner> weak = weak_from_this();
+    time.after(limits.read_delay, [weak, read] {
+      auto self = weak.lock();
+      if (!self) return;
+      boost::asio::post(self->strand, [self, read] { self->attempt(read); });
+    });
+  }
+
   void list(std::shared_ptr<Read> read) {
     auto self = shared_from_this();
-    store.registers().list(*space, read->prefix, read->next, limits.page, limits.deadline, strand, [self, read](dagda::RegisterList listed) {
-      if (!listed.finished) {
-        self->logger.warn("retained messages under " + read->filter + " were not read: " + listed.why);
-        return self->deliver(read, true);
+    store.registers().list(*space, read->prefix, read->from, limits.page, limits.read_deadline, strand, [self, read](dagda::RegisterList listed) {
+      if (!listed.finished) return self->failed_try(read, listed.why);
+      if (listed.page.stopped == dannan::sched::Stop::deadline || listed.page.stopped == dannan::sched::Stop::cancelled) {
+        return self->failed_try(read, "the walk stopped before its page was whole");
       }
       read->next = listed.page.next;
       read->last = listed.page.complete();
-      if (listed.page.stopped == dannan::sched::Stop::deadline || listed.page.stopped == dannan::sched::Stop::cancelled) {
-        self->logger.warn("retained messages under " + read->filter + " read only in part: the walk stopped");
-        read->last = true;
-      }
       const auto now = self->store.registers().now();
+      std::vector<std::pair<size_t, dagda::ObjectId>> objects;
       for (auto& [topic, found] : listed.page.items) {
         if (!mqtt::matches(read->filter, topic)) continue;
         mqtt::Publish publish;
         try {
           publish = decode_retained(found.value);
         } catch (const dannan::net::DecodeError& error) {
+          // Left out, not a failure: reading it again would not help.
           self->logger.warn("the retained message on " + topic + " is not one this node reads: " + error.what());
           continue;
         }
@@ -174,41 +215,46 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
         publish.topic = topic;
         publish.retain = true;
         read->page.push_back(std::move(publish));
-        if (!found.refs.empty()) self->fetch(read, read->page.size() - 1, found.refs.front());
+        if (!found.refs.empty()) objects.emplace_back(read->page.size() - 1, found.refs.front());
       }
-      if (read->fetching == 0) self->deliver(read, read->last);
+      read->fetching = objects.size();
+      if (objects.empty()) return self->deliver(read);
+      for (const auto& [index, id] : objects) self->fetch(read, index, id);
     });
   }
 
   void fetch(std::shared_ptr<Read> read, size_t index, const dagda::ObjectId& id) {
-    ++read->fetching;
     auto self = shared_from_this();
-    store.objects().read(id, dagda::ReadOptions{}, limits.deadline, strand, [self, read, index](dagda::ReadResult result) {
+    store.objects().read(id, dagda::ReadOptions{}, limits.read_deadline, strand, [self, read, index](dagda::ReadResult result) {
       auto& publish = read->page[index];
       if (result.end == dagda::store::ReadEnd::served && result.object) {
         publish.payload = result.object->bytes;
-      } else {
-        // An empty payload marks it to be left out: a retained message
-        // never has one.
-        self->logger.warn("the retained message on " + publish.topic + " was not read: its payload's object was not found");
-        publish.payload.clear();
+      } else if (read->why.empty()) {
+        read->why = "the payload's object of " + publish.topic + " was not found";
       }
-      if (--read->fetching == 0) self->deliver(read, read->last);
+      if (--read->fetching > 0) return;
+      if (!read->why.empty()) return self->failed_try(read, read->why);
+      self->deliver(read);
     });
   }
 
-  // The page resolved: what is whole is posted, and the next page read.
-  void deliver(std::shared_ptr<Read> read, bool last) {
-    std::vector<mqtt::Publish> out;
-    out.reserve(read->page.size());
-    for (auto& publish : read->page)
-      if (!publish.payload.empty()) out.push_back(std::move(publish));
-    read->page.clear();
-    if (!out.empty() || last) boost::asio::post(read->executor, [found = read->found, out = std::move(out)]() mutable { found(std::move(out)); });
-    if (!last) list(read);
+  // The page is whole: it is posted, and the next one read.
+  void deliver(std::shared_ptr<Read> read) {
+    if (read->wanted.expired()) return;
+    const bool last = read->last;
+    post(*read, {std::move(read->page), last ? Page::End::done : Page::End::more});
+    if (last) return;
+    read->from = read->next;
+    read->failures = 0;
+    attempt(read);
+  }
+
+  static void post(const Read& read, Page page) {
+    boost::asio::post(read.executor, [found = read.found, page = std::move(page)]() mutable { found(std::move(page)); });
   }
 
   dagda::Context& store;
+  dannan::Time& time;
   boost::asio::strand<boost::asio::any_io_executor> strand;
   dannan::status::ScopedLogger logger;
   const Limits limits;
@@ -220,8 +266,9 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   std::atomic<uint64_t> failed{0};
 };
 
-RetainedSpace::RetainedSpace(dagda::Context& store, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger, Limits limits)
-    : _inner(std::make_shared<Inner>(store, std::move(executor), std::move(logger), limits)) {}
+RetainedSpace::RetainedSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger,
+                             Limits limits)
+    : _inner(std::make_shared<Inner>(store, time, std::move(executor), std::move(logger), limits)) {}
 
 void RetainedSpace::open(std::function<void(dagda::SpaceOpened)> done) {
   auto inner = _inner;
@@ -249,27 +296,14 @@ void RetainedSpace::retain(const mqtt::Publish& publish, std::string_view publis
   });
 }
 
-void RetainedSpace::matching(std::string filter, boost::asio::any_io_executor executor, Found found) {
+void RetainedSpace::matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) {
   auto read = std::make_shared<Inner::Read>();
   read->prefix = interest_prefix(filter);
   read->filter = std::move(filter);
+  read->wanted = std::move(wanted);
   read->executor = std::move(executor);
   read->found = std::move(found);
-  boost::asio::post(_inner->strand, [inner = _inner, read] {
-    if (!inner->space) {
-      inner->logger.warn("retained messages under " + read->filter + " were not read: the space is not open on this node");
-      return inner->deliver(read, true);
-    }
-    // The current view is the newest head this node has decoded; a local
-    // read decodes every commit it has made or accepted, asking no peer, so
-    // the list reads this node's view as it stands now. Peers' commits, and
-    // the other side's after a heal, reach that view by the node's own
-    // maintenance passes, within about a pass of their advert.
-    inner->store.heads().read(*inner->space, dagda::HeadRead::local, inner->limits.deadline, inner->strand, [inner, read](dagda::HeadReadEvidence local) {
-      if (!local.finished) inner->logger.debug("retained messages under " + read->filter + " read at the last decoded head: " + local.why);
-      inner->list(read);
-    });
-  });
+  boost::asio::post(_inner->strand, [inner = _inner, read] { inner->attempt(read); });
 }
 
 uint64_t RetainedSpace::committed() const noexcept { return _inner->committed.load(); }

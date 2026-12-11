@@ -31,7 +31,7 @@ How it is kept:
 
 | Version | Statements | Proven by a test | Waiting on a noun | Not yet |
 |---|---|---|---|---|
-| 5.0 | 252 | 140 | 0 | 112 |
+| 5.0 | 252 | 141 | 0 | 111 |
 | 3.1.1 | 141 | 56 | 0 | 85 |
 
 ## MQTT 3.1
