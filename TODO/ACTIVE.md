@@ -47,25 +47,30 @@ same claim, which is then released.
   into 0.3.0 (the coordinator, 2026-12-11). Client ids are committed one at a
   time, about 40 a second, against a 10 s deadline, so 500 clients at once
   lose a quarter. The deadline is not raised. In this order:
-  1. The failing test, now: 1000 CONNECTs at once on a healthy store, all
-     accepted within the deadline, with a fake store's fixed 25 ms a commit
-     on a stepped clock; and the same after a restart, with sessions that
-     already exist.
-  2. The design, `TODO/2026-12-11-joined-claims.md`, is approved (the
+  1. The design, `TODO/2026-12-11-joined-claims.md`, is approved (the
      coordinator, 2026-12-11) with six points to settle in it before the
      code, under "The review". All are answered by reading. The first leaves
      a need for Dagda: no attempt of a commit is stamped after its deadline.
-     It goes through the coordinator; the joining does not wait on it.
-  3. What a commit costs by its size, on three nodes, which sets the bounds:
-     the table goes to the coordinator before the defaults are set.
-  4. The tests, then the code, on `feature/client-ids`.
+     It goes to the coordinator with the list below (not sent yet); the
+     joining does not wait on it.
+  2. What a commit costs by its size, on three nodes, which sets the bounds:
+     the table goes to the coordinator before the defaults are set. Next: a
+     scratch program on Dagda's installed fixture
+     (`dagda/test/fixtures/cluster.h`, real nodes over real files, the shape
+     of Dagda's `BenchHeads.LughsShape`), its directory kept on the disk and
+     not in a memory file system, counting `syncfs` and timing when a peer
+     holds each commit's generation. Not written yet.
+  3. The tests the design lists, seen to fail, then the code, on
+     `feature/client-ids`. First among them: 1000 CONNECTs at once with a
+     commit fixed at 25 ms on a stepped clock, and the same after a restart.
 - **A client id over 8192 bytes ends the node**, by reading: the claim's
   register operation throws and nothing catches it. On `feature/client-ids`
   and the branches cut from it only. Before the joining, and on its own:
   1. The failing test is committed (`0a42a95`, local until seen to fail);
      the fix, 0x85 from the link, is written in the worktree and not
-     committed. Run red, then green, when the suite above ends; then commit
-     the fix and push both.
+     committed. A script on the build node runs it red, then green, then the
+     whole suite, as soon as the suite above ends (`cid.log` beside that
+     suite's `go.log`); then commit the fix and push both.
   2. Every other place, on the branches and on `develop`, where a length from
      the network reaches a Dagda call that throws (topics, user names,
      response topics, will fields): the list goes to the coordinator, with the
@@ -99,8 +104,10 @@ to both servers; each is cut from the one before:
   failure corrected since); the others are not. The first three take turns
   in the worktree `../lir-wt-bounds`; suback-bound is in
   `../lir-wt-clientids`.
-- `feature/suback-bound` (last tested at `f6b7dea`, not built since its
-  merges): the bound, with a real-time test of it at
+- `feature/suback-bound` (last tested whole at `f6b7dea`; its suite at
+  `7fd7cc0` is running, and `ClientIds.AfterAHealTheOlderConnectionEnds` has
+  failed in it, 30003 ms against its bound of 30000, on Dagda 0.8.2; not
+  explained, so run it alone before drawing anything from it): the bound, with a real-time test of it at
   Delivery and one at the SUBACK, which pass, and the same two in simulated
   time, which fail until Dannan 0.15.0. On client-ids itself the bound is
   reverted (`797bb16`).
