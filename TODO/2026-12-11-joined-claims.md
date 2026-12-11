@@ -62,8 +62,13 @@ To be settled here before the code; none changes the shape.
 
 1. **A commit past its 5 s may still land.** If it landed after a newer
    commit, a refused connection's claim would stand over a newer client's and
-   end that client. OPEN: name Dagda's guarantee that prevents it (that
-   commits of one space land in the order handed over, if it is so). Test: a
+   end that client. On one node it cannot, by reading Dagda (`Spaces::submit`
+   and `worker`, `dagda/heads/spaces.cpp:82`): every commit goes through one
+   first-in, first-out queue and one thread, so a commit under way ends before
+   the next starts, and one whose deadline passed in the queue never runs.
+   That is what the code does, not yet a guarantee Dagda has stated. OPEN:
+   the same when the client connects again to another node, where the two
+   commits share no queue and the later stamp wins. Test: a
    commit ends late, its client id connects again meanwhile, the newer
    connection stays.
 2. **Disconnects write nothing.** `release()` forgets the connection on its
@@ -77,9 +82,10 @@ To be settled here before the code; none changes the shape.
 5. **Who can fill the queue.** A claim is made only once the authenticator has
    accepted the client and it has a seat (`Link::accept`), so the limit on
    connections bounds it. OPEN: that limit is the node's, and on present
-   reading no limit is for one address, so one address may fill the queue
-   where the authenticator accepts everyone. Check on `feature/client-bounds`
-   and name the limit that covers it, or say there is none.
+   reading no limit is for one address (the Limits text of its
+   `docs/contract.md` names none), so one address may fill the queue
+   where the authenticator accepts everyone. Confirm in the code of
+   `feature/client-bounds`, then say there is none.
 6. **The key is the client id alone**, with no prefix, so the longest is 8192
    bytes. The test for the long client id has both sides, 8192 and 8193.
 
