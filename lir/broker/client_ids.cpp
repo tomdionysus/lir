@@ -54,8 +54,13 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     std::function<void()> taken;
   };
 
-  Inner(dagda::Context& context, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
-      : store(context), time(clock), strand(boost::asio::make_strand(std::move(executor))), logger(std::move(scoped)), limits(given) {}
+  Inner(dagda::Context& context, Commit commits, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
+      : store(context),
+        commit(std::move(commits)),
+        time(clock),
+        strand(boost::asio::make_strand(std::move(executor))),
+        logger(std::move(scoped)),
+        limits(given) {}
 
   int64_t expires() const { return store.registers().now() + limits.expiry.count() * nanoseconds_per_millisecond; }
 
@@ -68,25 +73,23 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     live_by_id[client_id].insert(token);
     connections.emplace(token, std::move(live));
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand,
-                             [self, token, client_id, done = std::move(done)](dagda::RegisterEvidence evidence) {
-                               auto it = self->connections.find(token);
-                               if (!evidence.mutation.finished) {
-                                 self->logger.warn("client id " + client_id + " was not claimed: " + evidence.mutation.why);
-                                 if (it == self->connections.end()) return;
-                                 auto executor = it->second.executor;
-                                 self->forget(token);
-                                 return boost::asio::post(executor, [done, why = evidence.mutation.why] { done({false, why}); });
-                               }
-                               ++self->claimed;
-                               if (it == self->connections.end()) return;  // released meanwhile
-                               if (const auto written = evidence.written.find(client_id); written != evidence.written.end())
-                                 it->second.version = written->second;
-                               boost::asio::post(it->second.executor, [done] { done({true, {}}); });
-                               // A later claim may already be in a notice read while this one was in
-                               // flight: what the view holds now decides.
-                               self->check(token);
-                             });
+    commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id, done = std::move(done)](dagda::RegisterEvidence evidence) {
+      auto it = self->connections.find(token);
+      if (!evidence.mutation.finished) {
+        self->logger.warn("client id " + client_id + " was not claimed: " + evidence.mutation.why);
+        if (it == self->connections.end()) return;
+        auto executor = it->second.executor;
+        self->forget(token);
+        return boost::asio::post(executor, [done, why = evidence.mutation.why] { done({false, why}); });
+      }
+      ++self->claimed;
+      if (it == self->connections.end()) return;  // released meanwhile
+      if (const auto written = evidence.written.find(client_id); written != evidence.written.end()) it->second.version = written->second;
+      boost::asio::post(it->second.executor, [done] { done({true, {}}); });
+      // A later claim may already be in a notice read while this one was in
+      // flight: what the view holds now decides.
+      self->check(token);
+    });
   }
 
   // Reads the token's client id at the current view and applies it.
@@ -132,7 +135,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     auto ops =
         std::vector<dagda::heads::RegisterOp>{dagda::heads::RegisterOp::put(client_id, live.owner, {}, expires(), dagda::heads::RegisterExpect::absent())};
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id](dagda::RegisterEvidence evidence) {
+    commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id](dagda::RegisterEvidence evidence) {
       if (evidence.conflict) return self->apply(token, evidence.found);
       if (!evidence.mutation.finished) return self->logger.warn("client id " + client_id + " was not claimed again: " + evidence.mutation.why);
       auto it = self->connections.find(token);
@@ -252,7 +255,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
       ops.push_back(dagda::heads::RegisterOp::put(client_id, live.owner, {}, until, dagda::heads::RegisterExpect::at(*live.version)));
     }
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) mutable {
+    commit(*space, std::move(ops), limits.deadline, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) mutable {
       if (evidence.conflict) {
         // All or nothing: the key whose condition failed is applied as found,
         // and the rest, still live, are committed again.
@@ -291,6 +294,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   }
 
   dagda::Context& store;
+  const Commit commit;
   dannan::Time& time;
   boost::asio::strand<boost::asio::any_io_executor> strand;
   dannan::status::ScopedLogger logger;
@@ -311,9 +315,16 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   uint64_t watch = 0;
 };
 
-ClientIdSpace::ClientIdSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger,
-                             Limits limits)
-    : _inner(std::make_shared<Inner>(store, time, std::move(executor), std::move(logger), limits)) {}
+ClientIdSpace::Commit ClientIdSpace::commits_of(dagda::Context& store) {
+  return [&store](const dagda::heads::SpaceId& space, std::vector<dagda::heads::RegisterOp> ops, std::chrono::milliseconds deadline,
+                  boost::asio::any_io_executor executor, dagda::Context::Registers::Committed done) {
+    store.registers().commit(space, std::move(ops), deadline, std::move(executor), std::move(done));
+  };
+}
+
+ClientIdSpace::ClientIdSpace(dagda::Context& store, Commit commit, dannan::Time& time, boost::asio::any_io_executor executor,
+                             dannan::status::ScopedLogger logger, Limits limits)
+    : _inner(std::make_shared<Inner>(store, std::move(commit), time, std::move(executor), std::move(logger), limits)) {}
 
 ClientIdSpace::~ClientIdSpace() {
   std::lock_guard lock(_inner->mutex);

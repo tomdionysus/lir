@@ -28,8 +28,8 @@ using test::publish_of;
 namespace reason = mqtt::reason;
 
 struct Cluster : test::StoreCluster {
-  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}, std::optional<size_t> slow_node = {})
-      : test::StoreCluster(size, {}, 1, test::Cluster::faults(), limits, slow_node) {}
+  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}, std::optional<size_t> slow_node = {}, Commits commits = {})
+      : test::StoreCluster(size, {}, 1, test::Cluster::faults(), limits, slow_node, std::move(commits)) {}
   contract::AllowAll authenticator;
 };
 
@@ -283,8 +283,8 @@ TEST(ClientIds, AKeyReadAbsentIsClaimedAgain) {
 TEST(ClientIds, ARegisterNotWrittenRefusesTheConnect) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
-  ClientIdSpace unopened(cluster.stores->api(0), cluster.nodes.node(0).context().time(), cluster.world.io.get_executor(),
-                         cluster.nodes.node(0).context().logger("lir.clients"));
+  ClientIdSpace unopened(cluster.stores->api(0), ClientIdSpace::commits_of(cluster.stores->api(0)), cluster.nodes.node(0).context().time(),
+                         cluster.world.io.get_executor(), cluster.nodes.node(0).context().logger("lir.clients"));
   Client five(cluster, 0, unopened);
   EXPECT_EQ(five.connect_as("c").reason, reason::server_unavailable);
   EXPECT_TRUE(five.closes());

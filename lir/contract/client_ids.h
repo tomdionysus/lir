@@ -20,10 +20,12 @@ namespace lir::contract {
 
 class ClientIds {
  public:
-  // What a claim came to: `claimed`, or `why` it could not be made.
+  // What a claim came to: `claimed`, or `why` it could not be made; `busy`
+  // when too many were waiting, so that it may be made again later.
   struct Claim {
     bool claimed = false;
     std::string why;
+    bool busy = false;
   };
 
   // The longest client id that can be claimed; the link refuses a longer one.
