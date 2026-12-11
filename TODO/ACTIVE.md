@@ -46,45 +46,41 @@ In short (the maintainer, 2026-11-19 and 20):
   is finished (2026-12-11). GitHub is free. Then push there every branch that
   has moved since: `develop` after `04df3b5`.
 - **Under way on `feature/client-ids`, for 0.3.0: a takeover missed behind a
-  head notice.** Dagda 0.8.2 posts a notice as it takes a peer's head, and its
-  current view follows at the next local read, own commit or maintenance
-  pass. Dagda calls that a fault, and the cut of a head while it is being
-  read another, and mends both in 0.8.6 (2026-12-11). Lir does not wait for
-  that. Two reads of client ids use the current view just after a notice:
-  - the read-back after a claim (`check`): apply what the notice's own change
-    said, kept until the claim is answered, and read no view at all;
-  - the fallback when a change walk fails (`check_all`): a local
-    `heads().read` first, if Dagda answers that it covers the noticed head;
-    otherwise read at the head the notice names.
-  Two tests stage it on the real store, and are run red before the fix:
-  `ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst` and
-  `ClientIds.ATakeoverToldOfDuringAClaimEndsTheFirst`. Then merge up to both
-  branches cut from it.
-- **To mend before 0.3.0, on `feature/retained`: a retained read that fails.**
-  When the local read before the list fails, the list is of the last decoded
-  head; when a page fails, what was read is all that is sent. Either way
-  nothing reads again, so that subscriber keeps an old retained message, or
-  none, until it subscribes again or the topic is next published. To do: try
-  again a bounded number of times from the cursor, and never list at a head
-  known to be old. What the subscriber is told when every try has failed is
-  open (a recommendation is to come). A lag within the exchange's time is not
-  this: that is stated in the design.
+  head notice.** Dagda's current view can be older than the head a notice
+  names, so a read at that view just after a notice can miss a takeover. Two
+  tests force it on the real store and were red on `fa2cabf` with Dagda 0.8.2
+  (2026-12-11): `ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst` and
+  `ClientIds.ATakeoverToldOfDuringAClaimEndsTheFirst`. The fix, in the
+  worktree and not yet built or committed:
+  - after a claim, judge by the register the notice itself showed while the
+    claim was in flight; no read at all;
+  - when a change walk fails (`check_all`), read every live client id with
+    `get_register_at` at the newest notice's `after`. If one is not read,
+    start the whole pass again at the newest notice, never at the view. A
+    later change walk does not list a takeover missed here, as both of its
+    heads hold it. Dagda 0.8.6 holds a head while it is walked; nothing more
+    than the restart is built round that.
+  Next: each test once, green, then the suite once; commit; merge into
+  `feature/client-bounds` and `feature/suback-bound`; GitHub only.
+- **Then, on `feature/retained`, before 0.3.0: a retained read that fails**
+  (the local read, a page, or a large payload's object). Today it is logged,
+  and the subscriber keeps an old message or none. Build what the maintainer
+  chose (Decisions, 2026-12-11): the subscription goes live first, the
+  retained messages are read before the SUBACK, with a bounded number of
+  tries. Tests: a failed read gives 0x80 and no subscription; a failure part
+  way closes the connection; a message published during the tries never
+  arrives older after newer; an unsubscribe or a disconnect ends the tries.
+  Correct the comment in `retained.cpp` `matching()`: a local read covers
+  this node's own commits, and a peer's accepted branch only after the merge.
 - **Signed `char`** (the coordinator, 2026-12-11). Dannan 0.9.0 to 0.14.2 can
-  lose names holding a byte of 0x80 or more when a node whose `char` is
-  signed (x86-64, macOS) proposes moving a slot between replica sets. Lir
-  calls Dannan's agreement nowhere, in 0.2.1 or in any branch, and has no
-  such mistake of its own (by reading). What Dagda hands to it is Dagda's.
-  - No amd64 package is built or staged on these versions: the run of
-    `deb.yml` after a tag waits until Dannan is mended.
-  - Every release gate has one run where `char` is signed: the hosted x86-64
-    job on the commit to be tagged, its failures read. Where that job cannot
-    install a dependency, a run on a build node with `-fsigned-char` instead.
-    The feature branches have had neither yet.
-    That run has the retained and client id suites in it, with at least one
-    topic and one client id holding bytes of 0x80 or more, through write,
-    read and restart (the coordinator, 2026-12-11).
-    Neither suite has such a topic or client id, nor the retained one a
-    restart: both tests are to be written, after the takeover's fix.
+  lose names past ASCII in its agreement on a node whose `char` is signed
+  (x86-64, macOS). Neither Lir nor Dagda 0.8.5 uses that agreement, so Lir's
+  amd64 packages are not held by it. Every release gate still has one run
+  where `char` is signed: the hosted x86-64 job on the commit to be tagged,
+  its failures read, or `-fsigned-char` on a build node where that job cannot
+  install a dependency. It covers the retained and client id suites with a
+  topic and a client id past ASCII, through write, read and restart. Both
+  tests are to be written, after the two fixes above.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
@@ -536,6 +532,16 @@ Not reopened without asking the maintainer.
   "no hosted CI" of 2026-12-07; linked packages stand, and arm64 only stood
   until the next decision.
   Reason: failing runs were mailing him, and he wants working ones.
+- (2026-12-11, the maintainer) When the retained messages for a SUBSCRIBE
+  cannot be read after a bounded number of tries, the client is told: the
+  SUBACK reports failure for that filter and the subscription is dropped;
+  when it fails part way through the list, the connection is closed, with a
+  reason in 5.0. 3.1 has no failure code, so there it is always closed.
+  Reason: a subscriber left believing it has everything is the worst outcome.
+- (2026-12-11, the maintainer, through the coordinator) No brute force
+  repetition of tests. A race is found by reading and shown by a test that
+  forces it: once red without the fix, once green with it, then the suite
+  once. A test that needs repeating to fail does not force the order yet.
 - (2026-12-11, the maintainer) Hosted CI builds and tests x86-64 as well as
   arm64. Reason: Lir ships amd64 packages, and nothing else tests `develop`
   there before a release. He also had pull request 3 closed: it bumped an
