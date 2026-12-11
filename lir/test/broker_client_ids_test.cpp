@@ -132,13 +132,30 @@ TEST(ClientIds, ATakeoverInAChangeNoLongerHeldEndsTheFirst) {
     EXPECT_TRUE(cluster.run([&] { return read.has_value(); }));
     return read && read->finished;
   };
-  for (int i = 0; i < 500 && readable(); ++i) {
+  // Dagda cuts a node's history once it holds this many records. Node 0 makes
+  // them itself: its own commits are a record each, while it takes a peer's
+  // several at a time and may never hold enough.
+  const size_t threshold = dagda::heads::ExchangeOptions{}.truncate_records;
+  const auto records = [&]() -> size_t {
+    for (auto* exchange : cluster.stores->node(0).spaces()->exchanges())
+      if (exchange->name() == client_id_space) return exchange->space().replica().diagnostics().history_records;
+    return 0;
+  };
+  bool cut = false;
+  size_t held_records = records();
+  ASSERT_GT(held_records, 0u);
+  for (size_t i = 0; i < threshold; ++i) {
     std::optional<dagda::RegisterEvidence> written;
-    cluster.stores->api(1).registers().commit(space, {dagda::heads::RegisterOp::put("other-" + std::to_string(i), {1})}, 10s, cluster.world.io.get_executor(),
-                                              [&](dagda::RegisterEvidence evidence) { written = std::move(evidence); });
+    api.registers().commit(space, {dagda::heads::RegisterOp::put("other-" + std::to_string(i), {1})}, 10s, cluster.world.io.get_executor(),
+                           [&](dagda::RegisterEvidence evidence) { written = std::move(evidence); });
     ASSERT_TRUE(cluster.run([&] { return written.has_value(); }));
     ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
+    const size_t now = records();
+    cut = cut || now < held_records;
+    held_records = now;
   }
+  ASSERT_TRUE(cut || held_records >= threshold) << held_records;
+  ASSERT_TRUE(cluster.run([&] { return cut || records() < threshold; })) << records();
   ASSERT_FALSE(readable());
   api.heads().unwatch(space, watch.token);
   EXPECT_TRUE(first.open());
