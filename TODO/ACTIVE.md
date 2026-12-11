@@ -39,13 +39,26 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: `feature/client-bounds`
-(`8ec3989`) on Dagda `1d9ab558`, the commit to be tagged 0.8.4: its first
-build with the whole fix for the crash on stop, then the suite once and the
-stops under load. It runs on a build node under the claim `bounds` (2 cores,
-until 00:57Z on the 11th; release it at the end), in
-`/root/lir-work/simclock`, logs `bounds084.log` (ends "FINISHED") and
-`suite084.log`. A failure goes to Dagda's session if it is Dagda's.
+**State (2026-12-10).** In progress: why
+`ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst` fails on Dagda
+`1d9ab558` (the commit to be 0.8.4) and not on 0.8.2. Nothing runs and no
+claim is held. The suite and the stops on that commit are done
+(`COMPLETED.md`, 2026-12-11).
+- The test waits for Dagda to drop the heads a notice named. Alone: 10 of 10
+  pass on 0.8.2; 5 of 15 fail on `1d9ab558`, and its one suite run failed too.
+- Dagda cuts a space's history at 256 records
+  (`ExchangeOptions::truncate_records`), in a maintenance pass with the node
+  not busy, and never while it holds two heads
+  (`Replica::compact_history_if_safe`).
+- Two changes to the test did not cure it, so the cause is not known: 20
+  writes then 60 s quiet, 5 of 5 fail (under the 256); 300 writes then 60 s
+  quiet, 5 of the 6 that finished fail. The second is uncommitted in
+  `../lir-wt-bounds`, and in the checkout under `/root/lir-work/simclock`.
+- Next: print node 0's history records, heads and whether the pass was busy
+  (Dagda's status) after the 300 writes, and run the same test on 0.8.2. If
+  a quiet node keeps its history past the threshold, it goes to Dagda's
+  session with those figures. Lir works round nothing. The coordinator knows
+  it is open.
 0.3.0 is held for wills (Decisions).
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
@@ -80,16 +93,27 @@ to both servers; each is cut from the one before:
     it waits on the maintainer's word), with nothing for Lir to change.
     Until then, a node with that many subscriptions may end
     by the 30 s bound. Lir works round nothing.
-  - Open, apart from the crash: on a loaded build node, three measuring runs
-    ended early because a CONNECT was refused with 0x88 (after 746, 2790 and
-    3240 clients): Dagda's commit of the client id passed its deadline. Look
-    at it again on Dagda 0.8.4 before telling its session.
+  - Open, apart from the crash: on a loaded build node, measuring runs ended
+    early because a CONNECT was refused with 0x88 (after 746, 2790 and 3240
+    clients on 0.8.2, and after 4198 on `1d9ab558`): Dagda's commit of the
+    client id passed its deadline. The next run of 5000 went through. Measure
+    the commit's time on a quiet node before telling Dagda's session.
+  - Not tested on the client limits: a port already taken. `theirs_port.py`
+    gives the node no key custody, so it ended on that instead.
 - basemind stays at 0.26.0 with its present tool names (the coordinator,
   2026-12-10): 0.34.0 has no build for this machine and was rolled back.
   Nothing needs reopening or renaming. Lir does not update it itself.
+- Dagda 0.8.1 and later can delete live data on a store first written by
+  0.5.0 (2026-12-11; the fix is for 0.8.5). Lir is not exposed: no deployed
+  Lir uses Dagda, and no store of 0.5.0's is carried forward. The coordinator
+  is asked whether two register spaces on one node with no provider, which is
+  what 0.3.0 ships, are safe on later stores, and whether the repin should go
+  to 0.8.5.
 - The repin skips Dagda 0.8.3 for 0.8.4. Nobody installs either on a build
   node, and Lir does not repin or merge, before the coordinator lifts the
   hold.
+- At the next release `LLMS.yaml` gets `project.version` (optional, format
+  0.8.0; the coordinator, 2026-12-11).
 - `LLMS.yaml` is on `develop`, in format 0.7.0, and its checker passes. It
   refers and does not contain (the maintainer, 2026-12-10: "the file should
   REFER to other things"). Edits that are known:
@@ -123,9 +147,8 @@ to both servers; each is cut from the one before:
   first.
 - Intel packages (the maintainer, 2026-12-10): amd64 versions of all
   packages, built by `.github/workflows/deb.yml`, started by hand
-  (`docs/packaging.md`). 0.2.1's are signed but not
-  served yet (checked 2026-12-10: the amd64 index has 0.2.0 only); the
-  coordinator says when they are. Every release from now on gets its amd64
+  (`docs/packaging.md`). 0.2.1's are on apt, with
+  Dagda 0.8.2 and Dannan 0.14.1 for amd64 (the coordinator, 2026-12-11). Every release from now on gets its amd64
   packages straight after its tag. Whether 0.1.0 is published at all is with
   the maintainer.
 - Long jobs on a build node run detached with a log file there, so that

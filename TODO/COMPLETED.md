@@ -11,6 +11,28 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: the client limits with the crash fix, on the commit to be Dagda 0.8.4
+
+`feature/client-bounds` at `8ec3989`, Dagda `1d9ab558`, Dannan 0.14.1, one
+run of each on a build node.
+
+- Suite: 339 run, 338 passed, 1 failed, 6 disabled. Both heal tests pass
+  (`ClientIds.AfterAHealTheOlderConnectionEnds`,
+  `Retained.AfterAHealEveryNodeSendsTheLaterWrite`). The failure,
+  `ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, is open
+  (`ACTIVE.md`).
+- A second signal: exit 1 in 0.2 to 0.3 s, 3 of 3.
+- Idle clients: exit 0 in 0.3 s, with 4198 clients; the next CONNECT was
+  refused with 0x88, so the run never reached 5000.
+- 5000 clients with 10000 subscriptions: exit 0 after 42.1 s, past the
+  drain's 30 s. Memory as before: 25.2 KiB a client, 1198 bytes a
+  subscription.
+- A port already taken: not tested. The script gives the node no key custody,
+  and it ended on that, exit 1 with the reason.
+
+The same night the standing cluster was read for Dagda's collector fault: no
+Dagda in any of the four running nodes or in their state.
+
 ## 2026-12-10 (end of the night): the heal test on the commit to be Dagda 0.8.4
 
 `ClientIds.AfterAHealTheOlderConnectionEnds`, 10 of 10 on Dagda `1d9ab558`
