@@ -136,6 +136,13 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
     connection is closed. Over WebSocket there is no such bound yet;
   - a SUBACK waits up to 5 s for the other nodes, then refuses the filter.
 
+  **A cleared retained message can come back** when a node starts on state
+  older than 30 days, from a restored backup or after being off that long:
+  the store forgets a removal after 30 days, and that node still holds the
+  message. Nothing refuses it or warns. This is Dagda's, up to 0.8.5 at
+  least; its fix is planned for 0.8.6. Clear the topic again. A client id
+  does not come back, as it expires in hours.
+
   No limit is set on connections or subscriptions, nor on how long a
   connection may stay open without sending a CONNECT. The tests run clusters of
   one to five simulated nodes.
