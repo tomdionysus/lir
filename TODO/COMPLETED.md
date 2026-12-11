@@ -30,6 +30,9 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   third test was written after that run and is not in its count.
 - Merged without conflict into `feature/client-bounds` (`03e579a`) and
   `feature/suback-bound` (`33d1312`).
+- `feature/client-bounds` at `03e579a`, release, Dannan 0.14.1 and Dagda
+  0.8.2, its client id, link and delivery tests once, without the heal test
+  that Dagda 0.8.2 fails: 125 passed of 125.
 
 ## 2026-12-11: the plan cut to the current state
 

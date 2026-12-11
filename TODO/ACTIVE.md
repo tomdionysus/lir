@@ -41,23 +41,22 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **State (2026-12-11).** The missed takeover is fixed on `feature/client-ids`
 and merged into both branches cut from it (`COMPLETED.md`, 2026-12-11).
-Under way: a release build of each merged branch, with its client id, link and
-delivery tests once (`/root/lir-work/view` on a build node): client-bounds
-first (`cb.log`), the cores released, then suback-bound on a claim of its own
-(`view-sb.sh`, source in `src-sb`). The counts go to `COMPLETED.md`. The whole
-suite runs next on Dagda 0.8.5, the third takeover test counted there.
+client-bounds has passed its tests since the merge; suback-bound is next, its
+release build with its client id, link and delivery tests once, on a claim of
+its own (`/root/lir-work/view/view-sb.sh` on a build node, source in
+`src-sb`). The whole suite runs next on Dagda 0.8.5, the third takeover test
+counted there.
 
 **Now, before 0.3.0, with nothing to wait for:**
 1. Next: on `feature/retained`, tell the client when retained messages cannot be
    read (Decisions, 2026-12-11; built as `2026-11-23-retained.md` says, "When
    a read fails"), tests first; then merge it up. `../lir-wt-bounds` is on that
-   branch with, uncommitted and not yet built: the new contract
-   (`lir/contract/retained.h`: pages that say more, done or failed, and a
-   `wanted` that ends the read), the old behaviour carried over onto it, and
-   the tests (`broker_retained_test.cpp`, the last five of `Retained` and all
-   of `RetainedRead`). Next: build that and run those tests once, red; then
-   `retained.cpp` (tries) and `link.cpp` (SUBACK on the first page), green
-   once, the suite once; then `docs/conformance.md` and the merges up.
+   branch with, uncommitted and not yet built, the contract, the tests (the last five
+   of `Retained` and all of `RetainedRead` in `broker_retained_test.cpp`) and
+   the mend (`retained.cpp`, `link.cpp`). The tests with the old behaviour are
+   in `src-ret` on the build node (`view-ret.sh`): build that and run them
+   once, red, before the mend is copied over it; then green once, the suite
+   once; then `docs/conformance.md`, the commit and the merges up.
 2. Tests of a topic and a client id past ASCII, through write, read and
    restart. One run of every release gate has `char` signed and covers them:
    the hosted x86-64 job on the commit to be tagged, its failures read, or
