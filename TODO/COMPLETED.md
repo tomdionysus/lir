@@ -29,6 +29,16 @@ records than were written. With node 0's figures printed:
 Dagda and the coordinator have the figures, and the condition on 0.8.5's tag
 is lifted.
 
+Corrected on `feature/client-ids` (`ed8f15b`), merged to client-bounds
+(`78f4210`) and suback-bound (`7fd7cc0`): node 0 makes the 256 records
+itself, and the test checks that it held them, or had already cut, before it
+waits for the cut.
+
+- 15 of 15 on `1d9ab558`, 10 of 10 on 0.8.2, built on client-bounds.
+- Red, once, with the limit set to 1000000: it fails at the wait for the cut
+  after 60 s, with 260 records held.
+- Only this test was run. The suite waits for Dagda 0.8.5.
+
 ## 2026-12-11: the client limits with the crash fix, on the commit to be Dagda 0.8.4
 
 `feature/client-bounds` at `8ec3989`, Dagda `1d9ab558`, Dannan 0.14.1, one

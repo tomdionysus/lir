@@ -39,28 +39,19 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-11).** In progress: correcting
-`ClientIds.ATakeoverInAChangeNoLongerHeldEndsTheFirst`, whose failures on
-Dagda `1d9ab558` were the test's own (`COMPLETED.md`, 2026-12-11).
-- The corrected test is uncommitted in `../lir-wt-bounds`: node 0 makes the
-  256 records itself, and the test checks that it held them.
-- Ten runs each on `1d9ab558` and 0.8.2 are under way on a build node under
-  claim `notheld` (`/root/lir-work/notheld/fixed.log`).
-- Then, as the coordinator asks: show it red once with the cut not happening
-  (a limit set above the count), and 15 of 15 on `1d9ab558`. Commit it on
-  `feature/client-ids`, where the test began, and merge up to client-bounds
-  and suback-bound. Release the claim.
-- After it: the 0x88 refusals and the taken port (below), then build and test
-  `feature/suback-bound`.
+**State (2026-12-11).** In progress: why CONNECTs are refused with 0x88
+under load (below), then the taken port, then building and testing
+`feature/suback-bound`.
+- The history test is corrected and on all three branches that hold it
+  (`COMPLETED.md`, 2026-12-11).
 - The one full suite run is on Dagda 0.8.5, when the coordinator says it is
   staged.
-0.3.0 is held for wills (Decisions).
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
-- `feature/retained` (`9479a6b`) and `feature/client-ids` (`0506784`), on the
+- `feature/retained` (`9479a6b`) and `feature/client-ids` (`ed8f15b`), on the
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`8ec3989`) and `feature/suback-bound` (`dc58976`) are both cut from
+  (`78f4210`) and `feature/suback-bound` (`7fd7cc0`) are both cut from
   client-ids. All four have merged `develop`'s whole
   fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`; none is
   built or tested since. The first three take turns
