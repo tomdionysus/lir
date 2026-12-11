@@ -9,6 +9,7 @@
 
 #include <boost/asio/any_io_executor.hpp>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,10 +24,17 @@ namespace lir::contract {
 
 class Retained {
  public:
-  // One retained message as a subscriber is sent it: the PUBLISH as its
-  // publisher sent it, with RETAIN 1 and, when it had one, the Message
-  // Expiry Interval that is left [MQTT-3.3.2-6].
-  using Found = std::function<void(std::vector<mqtt::Publish>)>;
+  // A part of what a read found. Each message is as a subscriber is sent it:
+  // the PUBLISH as its publisher sent it, with RETAIN 1 and, when it had one,
+  // the Message Expiry Interval that is left [MQTT-3.3.2-6].
+  struct Page {
+    // `more`: another page follows. `done`: that was all. `failed`: the rest
+    // could not be read, and no message comes with it.
+    enum class End { more, done, failed };
+    std::vector<mqtt::Publish> messages;
+    End end = End::done;
+  };
+  using Found = std::function<void(Page)>;
 
   virtual ~Retained() = default;
 
@@ -39,10 +47,12 @@ class Retained {
 
   // The retained messages whose topics `filter` (valid, not shared)
   // matches, as this node holds them now: `found` is posted to `executor`,
-  // never called inline, once for each page read, in topic order, the last
-  // of them possibly empty. A read that could not happen is logged and
-  // ends there. Thread-safe.
-  virtual void matching(std::string filter, boost::asio::any_io_executor executor, Found found) = 0;
+  // never called inline, once for each page read, in topic order, any of
+  // them possibly empty, until one ends `done` or `failed`. A page that
+  // cannot be read is tried again a bounded number of times before it has
+  // failed. Once `wanted` has expired the read ends where it is, and `found`
+  // may not be called again. Thread-safe.
+  virtual void matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) = 0;
 };
 
 }  // namespace lir::contract

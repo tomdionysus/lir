@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -78,10 +79,22 @@ class Link : public std::enable_shared_from_this<Link> {
   // what the client sends meanwhile waits in the input, unread.
   enum class State { awaiting_connect, authenticating, claiming, connected, closed };
 
+  // One read of a filter's retained messages, as Retain Handling asked for
+  // it: begun once the cluster holds the filter, and gone when it ends, when
+  // the filter is dropped or when the link closes, which ends the read
+  // itself (contract::Retained, `wanted`).
+  struct RetainedRead {
+    std::shared_ptr<const void> wanted = std::make_shared<int>();
+    // No page has come yet, so no SUBACK may grant the filter.
+    bool awaited = true;
+    // Topics a live publish with RETAIN 1 was sent for meanwhile: what the
+    // read finds for them may be older, and is not sent.
+    std::set<std::string, std::less<>> settled;
+  };
   // One filter this connection holds. `delivery` is Delivery's id, `token`
   // this link's, so a late answer for a filter since dropped is told apart;
-  // `held` once the cluster holds it, and until then the SUBACKs waiting on
-  // it are listed (SUBACK, filter index).
+  // `held` once the cluster holds it. The SUBACKs waiting (SUBACK, filter
+  // index) are answered once it is held and no read is awaited.
   struct Held {
     uint64_t delivery = 0;
     // The views' subscription, for a system filter; zero for none.
@@ -90,20 +103,13 @@ class Link : public std::enable_shared_from_this<Link> {
     mqtt::Subscription options;
     bool held = false;
     std::vector<std::pair<uint64_t, size_t>> waiting;
-  };
-  // A filter whose retained messages are sent once its SUBACK has granted
-  // it, as Retain Handling says.
-  struct RetainedAfter {
-    size_t index = 0;
-    std::string filter;
-    uint64_t token = 0;
+    std::map<uint64_t, RetainedRead> reads;
   };
   // A SUBACK not yet sent: one reason per filter, and how many still wait.
   struct PendingSuback {
     uint16_t packet_id = 0;
     std::vector<uint8_t> reasons;
     size_t outstanding = 0;
-    std::vector<RetainedAfter> retained;
   };
 
   Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
@@ -125,8 +131,13 @@ class Link : public std::enable_shared_from_this<Link> {
   void on_publish(const mqtt::Publish& publish);
   void on_disconnect(const mqtt::Disconnect& disconnect);
   void deliver(uint64_t token, const std::string& filter, const mqtt::Publish& publish, const std::string& publisher);
-  // Retained messages read for a filter, sent with RETAIN 1.
-  void deliver_retained(uint64_t token, const std::string& filter, std::vector<mqtt::Publish> found);
+  // Reads the filter's retained messages: the read `id` of its `reads`.
+  void begin_read(const std::string& filter, uint64_t token, uint64_t id);
+  // A page of them: the first is what the SUBACK waited for, and what a page
+  // holds is sent with RETAIN 1.
+  void on_retained(uint64_t token, const std::string& filter, uint64_t id, contract::Retained::Page page);
+  // Grants the filter to the SUBACKs waiting on it, if nothing is awaited.
+  void grant(Held& held);
   // A view's state or change, or a roster event, for a system filter.
   void deliver_view(uint64_t token, const std::string& filter, const mqtt::Publish& publish);
   // The views' current state under `filter`, as Retain Handling allows.
@@ -183,6 +194,7 @@ class Link : public std::enable_shared_from_this<Link> {
   std::string _end_why;
   uint64_t _next_suback = 1;
   uint64_t _next_token = 1;
+  uint64_t _next_read = 1;
 };
 
 }  // namespace lir::broker

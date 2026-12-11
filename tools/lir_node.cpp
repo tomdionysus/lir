@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
     store->context().require_version(dagda::context_version);
     // Every node opens the one space before it serves, so a retained publish
     // it takes is always kept.
-    retained = std::make_unique<lir::broker::RetainedSpace>(store->context(), program.io().get_executor(), program.logger("lir.retained"));
+    retained = std::make_unique<lir::broker::RetainedSpace>(store->context(), context.time(), program.io().get_executor(), program.logger("lir.retained"));
     open_within("the retained messages' space", [&](auto done) { retained->open(std::move(done)); }, open_bound);
     // And the client ids' space, so every CONNECT it takes can be claimed.
     client_ids = std::make_unique<lir::broker::ClientIdSpace>(store->context(), lir::broker::ClientIdSpace::commits_of(store->context()), context.time(),
