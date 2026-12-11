@@ -50,17 +50,25 @@ two cores; the claim is released when the job ends).
      accepted within the deadline, with a fake store's fixed 25 ms a commit
      on a stepped clock; and the same after a restart, with sessions that
      already exist.
-  2. The design, `TODO/2026-12-11-joined-claims.md`: the claims that queued
-     behind the commit under way go in the next one together. With the
-     coordinator for review; no code for it before the answer. Dagda has
-     answered: a list is the intended use, nothing bounds its length, and it
-     does not plan to join commits itself.
-  3. What a commit costs by its size, on three nodes, which sets the bounds.
-  4. No released version has the fault: none holds the broker.
+  2. The design, `TODO/2026-12-11-joined-claims.md`, is approved (the
+     coordinator, 2026-12-11) with six points to settle in it before the
+     code, under "The review"; three are still open there.
+  3. What a commit costs by its size, on three nodes, which sets the bounds:
+     the table goes to the coordinator before the defaults are set.
+  4. The tests, then the code, on `feature/client-ids`.
 - **A client id over 8192 bytes ends the node**, by reading: the claim's
   register operation throws and nothing catches it. On `feature/client-ids`
-  and the branches cut from it only. Test, then fix (refuse with 0x85), on its
-  own and before the joining.
+  and the branches cut from it only. Before the joining, and on its own:
+  1. The failing test is committed (`0a42a95`, local until seen to fail);
+     the fix, 0x85 from the link, is written in the worktree and not
+     committed. Queued for two cores to run it red, then green.
+  2. Every other place, on the branches and on `develop`, where a length from
+     the network reaches a Dagda call that throws (topics, user names,
+     response topics, will fields): the list goes to the coordinator, even
+     if empty. One guard at the link for each; never a catch-all around the
+     strand, which would hide the next one. Retained topics are caught
+     already (`retained.cpp`, `start`).
+  3. Merge the fix into `feature/client-bounds` and `feature/suback-bound`.
 - The history test is corrected and on all three branches that hold it
   (`COMPLETED.md`, 2026-12-11).
 - The one full suite run is on Dagda 0.8.5, when the coordinator says it is

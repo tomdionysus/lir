@@ -1,6 +1,7 @@
 # Client ids claimed together
 
-Status: design, for the coordinator's review. No code for it is written.
+Status: approved by the coordinator (2026-12-11), 0x89 included, with the six
+points under "The review". No code for it is written.
 For 0.3.0. Changes `lir/broker/client_ids.*` on `feature/client-ids`.
 
 ## The fault
@@ -54,6 +55,36 @@ Lir hands Dagda a list. It adds no store, log or replication of its own.
    0x88 says the server is not available and 0x97 that a set quota was
    passed; neither is what happened. The three defaults are measured, not
    chosen here: below.
+
+## The review (the coordinator, 2026-12-11)
+
+To be settled here before the code; none changes the shape.
+
+1. **A commit past its 5 s may still land.** If it landed after a newer
+   commit, a refused connection's claim would stand over a newer client's and
+   end that client. OPEN: name Dagda's guarantee that prevents it (that
+   commits of one space land in the order handed over, if it is so). Test: a
+   commit ends late, its client id connects again meanwhile, the newer
+   connection stays.
+2. **Disconnects write nothing.** `release()` forgets the connection on its
+   node; the register stays until its 3 h expiry or the next claim. So
+   clients leaving do not fill the queue, and there is no removal to join.
+   Test: 1000 clients leave and the space's head has not moved.
+3. **A client gone while its claim waits** is taken out of the queue and not
+   committed. Test.
+4. **Stopping the node** answers every waiting claim and waits for the commit
+   under way, within a bound. Test. OPEN: what the stop waits for today.
+5. **Who can fill the queue.** A claim is made only once the authenticator has
+   accepted the client and it has a seat (`Link::accept`), so the limit on
+   connections bounds it. OPEN: that limit is the node's, and on present
+   reading no limit is for one address, so one address may fill the queue
+   where the authenticator accepts everyone. Check on `feature/client-bounds`
+   and name the limit that covers it, or say there is none.
+6. **The key is the client id alone**, with no prefix, so the longest is 8192
+   bytes. The test for the long client id has both sides, 8192 and 8193.
+
+The measurements go to the coordinator as a table before the defaults are
+set. Three nodes on one machine will do for the first table, if it says so.
 
 ## Is a commit needed for a client with a clean start and no session expiry?
 
