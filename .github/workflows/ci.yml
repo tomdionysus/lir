@@ -5,9 +5,10 @@
 # Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
 # The release build, warnings as errors, and lir_tests on Debian 13, on arm64
-# as the release gates are, and on x86-64, which no build node is. Dannan is linked from its package in the
-# tomcully.com apt repository, at the release CMakeLists.txt pins. Not a
-# release gate: those, the sanitizers and the fuzzing run on the build nodes.
+# as the release gates are, and on x86-64, which no build node is. Dannan is
+# linked from its package in the tomcully.com apt repository, at the release
+# CMakeLists.txt pins. Not a release gate: those, the sanitizers and the
+# fuzzing run on the build nodes.
 name: CI
 
 on:
@@ -45,8 +46,11 @@ jobs:
           apt-get install -y --no-install-recommends curl ca-certificates
           curl -fsSLo /etc/apt/sources.list.d/tomcully.sources https://tomcully.com/apt/tomcully.sources
           apt-get update
-          # The pinned release exactly: apt would otherwise take the newest.
+          # The pinned release exactly, of the runtime library as well: apt
+          # takes the newest of each package that is not held, and then fails.
           dannan=$(sed -n 's/^set(LIR_DANNAN_VERSION "\([0-9.]*\)".*/\1/p' CMakeLists.txt)
+          test -n "$dannan"
+          printf 'Package: libdannan*\nPin: version %s\nPin-Priority: 1001\n' "$dannan" > /etc/apt/preferences.d/dannan
           apt-get install -y --no-install-recommends \
             g++ cmake ninja-build openssl mosquitto-clients libgtest-dev "libdannan-dev=$dannan"
 
