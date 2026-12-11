@@ -166,6 +166,8 @@ void Link::on_connect(const mqtt::Connect& connect) {
   } else if (connect.version == Version::v3_1 && connect.client_id.size() > 23) {
     // MQTT 3.1: an identifier of 1 to 23 characters, else return code 2.
     return refuse_connect(reason::client_identifier_not_valid);
+  } else if (connect.client_id.size() > contract::ClientIds::client_id_max_bytes) {
+    return refuse_connect(reason::client_identifier_not_valid);  // [MQTT-3.1.3-8]
   } else {
     _client_id = connect.client_id;
   }
