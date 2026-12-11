@@ -154,9 +154,7 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   least; its fix is planned for 0.8.6. Clear the topic again. A client id
   does not come back, as it expires in hours.
 
-  No limit is set on connections or subscriptions, nor on how long a
-  connection may stay open without sending a CONNECT. The tests run clusters of
-  one to five simulated nodes.
+  The tests run clusters of one to five simulated nodes.
 - **The operator's side** (the `lir-node` command line, `config.yaml`, the
   HTTP API, the rules engine, MQTT-SN's predefined topics as retained
   messages under `$lir/mqttsn/topics/`) is described in the old README at
