@@ -39,15 +39,33 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-11).** In progress: building and testing
-`feature/suback-bound` since its merges.
-- Waits on Dagda's answer: CONNECTs refused with 0x88 (`COMPLETED.md`,
-  2026-12-11). Client ids are committed one at a time, about 40 a second,
-  against a 10 s deadline, so 500 clients connecting at once lose a quarter.
-  Proposed: on `feature/client-ids`, the claims waiting are joined into one
-  commit, at most one op per client id, as the refresh already does. Dagda is
-  asked whether that is the intended use or it joins commits itself. To be
-  fixed before 0.3.0.
+**State (2026-12-11).** In progress: the fix for CONNECTs refused in a burst,
+and building and testing `feature/suback-bound` since its merges (queued for
+two cores; the claim is released when the job ends).
+- **CONNECTs refused with 0x88 in a burst** (`COMPLETED.md`, 2026-12-11). Goes
+  into 0.3.0 (the coordinator, 2026-12-11). Client ids are committed one at a
+  time, about 40 a second, against a 10 s deadline, so 500 clients at once
+  lose a quarter. The deadline is not raised. In this order:
+  1. The failing test, now: 1000 CONNECTs at once on a healthy store, all
+     accepted within the deadline, with a fake store's fixed 25 ms a commit
+     on a stepped clock; and the same after a restart, with sessions that
+     already exist.
+  2. The design, sent to the coordinator before any code. Proposed: the
+     claims that queued behind the commit under way are joined into one. It
+     must answer: one claim that conflicts does not fail the others (what is
+     retried, how often); two CONNECTs with one client id in a commit, their
+     order, and the first's takeover; no CONNACK before its commit is done;
+     a bound on registers and bytes under Dagda's limit for a head record;
+     no added wait for a client alone; and, past that bound, an early
+     refusal, 0x88 or 0x97 as the specification fits.
+  3. Two figures: what the 25 ms is spent on (the disk's sync, peers, both;
+     a cluster of one so far, so no peers), and whether a client with a clean
+     start and no session expiry needs a commit at all.
+  4. Whether the released versions behave the same; if so, into LLMS.yaml's
+     known limits and the release notes with the numbers.
+  Waits on Dagda's answer, after 0.8.5: is a commit of many registers the
+  intended use, is there a limit on its size, or does Dagda join commits
+  itself. Nothing is built before it.
 - The history test is corrected and on all three branches that hold it
   (`COMPLETED.md`, 2026-12-11).
 - The one full suite run is on Dagda 0.8.5, when the coordinator says it is
@@ -59,8 +77,9 @@ to both servers; each is cut from the one before:
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
   (`78f4210`) and `feature/suback-bound` (`7fd7cc0`) are both cut from
   client-ids. All four have merged `develop`'s whole
-  fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`; none is
-  built or tested since. The first three take turns
+  fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`. Since
+  then client-bounds is built and tested (at `8ec3989`: 338 of 339, the one
+  failure corrected since); the others are not. The first three take turns
   in the worktree `../lir-wt-bounds`; suback-bound is in
   `../lir-wt-clientids`.
 - `feature/suback-bound` (last tested at `f6b7dea`, not built since its
@@ -75,9 +94,8 @@ to both servers; each is cut from the one before:
   - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
     fixture; it passes on the fixed one (below). It asks for the takeover
     within 30 s of world time after the heal.
-- **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10).
-  To do: build and test `feature/client-bounds` with it, stops under load
-  included.
+- **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10),
+  and `feature/client-bounds` is tested with it, stops under load included.
   - Why the drain runs out is Dannan's: each `Fanout::unsubscribe` sorts and
     advertises every prefix left, so N filters cost N squared, and all the
     io threads wait in it (stacks, 2026-12-10). Dannan confirms the cause
