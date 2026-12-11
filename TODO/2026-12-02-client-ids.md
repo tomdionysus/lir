@@ -51,6 +51,16 @@ Dagda answered the two questions it rests on on 2026-12-02 (`COMPLETED.md`).
     `RegisterExpect::absent()`; a conflict means another owner got there,
     and the next notice ends this one;
   - this connection: its version is kept.
+- It never judges a takeover by the node's current view just after a notice
+  (2026-12-11): that view may not have reached the head the notice names, and
+  a takeover missed there is in no later change, as both of its heads hold it.
+  - When the changes cannot be read, since a head is no longer held, every
+    live connection's client id is read at the newest head told of
+    (`get_register_at` at its `after`). If one is not read, all are read
+    again after the retry delay, at the newest head by then. A notice that
+    comes meanwhile waits, and its changes are read from the head just done.
+  - A change that shows a key whose claim is still being answered is kept,
+    and judged by its version once the claim is. Nothing is read for it.
 - Hourly (the refresh period), one commit puts every live connection's
   owner again with a new expiry, each with `RegisterExpect::at(version)`.
   A commit is all or nothing: a conflict names its key, which is dropped
@@ -90,4 +100,7 @@ refresh and expiry made seconds through `Limits` so a test can watch them:
 - `ClientIds.ARegisterNotWrittenRefusesTheConnect`, 5.0 0x88 and 3.1.1
   return code 3.
 - `ClientIds.AnAssignedClientIdIsClaimed`.
+- `ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
+  `ClientIds.ATakeoverToldOfDuringAClaimEndsTheFirst` and
+  `ClientIds.ATakeoverToldOfDuringAPassEndsTheFirst` (2026-12-11).
 - `ClientIds.APacketSentBeforeTheConnackWaitsForTheClaim` [MQTT-3.1.4-6].
