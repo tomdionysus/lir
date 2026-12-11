@@ -69,6 +69,17 @@ In short (the maintainer, 2026-11-19 and 20):
   known to be old. What the subscriber is told when every try has failed is
   open (a recommendation is to come). A lag within the exchange's time is not
   this: that is stated in the design.
+- **Signed `char`** (the coordinator, 2026-12-11). Dannan 0.9.0 to 0.14.2 can
+  lose names holding a byte of 0x80 or more when a node whose `char` is
+  signed (x86-64, macOS) proposes moving a slot between replica sets. Lir
+  calls Dannan's agreement nowhere, in 0.2.1 or in any branch, and has no
+  such mistake of its own (by reading). What Dagda hands to it is Dagda's.
+  - No amd64 package is built or staged on these versions: the run of
+    `deb.yml` after a tag waits until Dannan is mended.
+  - Every release gate has one run where `char` is signed: the hosted x86-64
+    job on the commit to be tagged, its failures read. Where that job cannot
+    install a dependency, a run on a build node with `-fsigned-char` instead.
+    The feature branches have had neither yet.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
