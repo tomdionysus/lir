@@ -83,6 +83,8 @@ In short (the maintainer, 2026-11-19 and 20):
     That run has the retained and client id suites in it, with at least one
     topic and one client id holding bytes of 0x80 or more, through write,
     read and restart (the coordinator, 2026-12-11).
+    Neither suite has such a topic or client id, nor the retained one a
+    restart: both tests are to be written, after the takeover's fix.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
