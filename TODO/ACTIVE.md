@@ -64,9 +64,9 @@ the result; then nothing of 0.3.0 is left to do before Dagda 0.8.5 is staged.
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
-- `feature/retained` (`9479a6b`) and `feature/client-ids` (`8f02123`), on the
+- `feature/retained` (`9479a6b`) and `feature/client-ids` (`5bff265`), on the
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`d26db9d`) and `feature/suback-bound` (`7025a53`) are both cut from
+  (`b641237`) and `feature/suback-bound` (`10fd9c0`) are both cut from
   client-ids; since their last suites each has the long client id's fix and
   the joined claims merged in, being built now. All four have merged `develop`'s whole
   fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`. Since
@@ -103,14 +103,21 @@ to both servers; each is cut from the one before:
   Dagda's reading the fault does not touch two register spaces with no
   provider, which is what 0.3.0 ships, on a store made by 0.5.1 or later;
   Dagda adds that case to its tests.
-- A node started on state older than 30 days can bring back a cleared
-  retained message (Dagda, every version to 0.8.5; by reading, 2026-12-11; the
-  fix is planned for 0.8.6). Both of Lir's spaces are on Dagda's default window
-  of 30 days; a client id's register expires in hours, so it does no harm.
-  Named in `docs/contract.md`, section 6, on the branches. It does not hold
-  0.3.0; `LLMS.yaml` names it at that release. Never empty a node's store on
-  this account without asking the coordinator: until 0.8.6 an empty node is
-  not refilled with everything.
+- Two faults of Dagda's in every version to 0.8.5 (the coordinator, 2026-12-11;
+  by reading, no test yet; the fixes are planned for 0.8.6). Neither holds 0.3.0.
+  - A node restored from a backup can lose acknowledged writes without a log
+    line: it reuses commit numbers its peers have seen from it. A plain
+    restart does not. A remedy not tried yet: an empty file named
+    `author-chain-broken` in each space's directory under `heads/` before the
+    restored node first starts.
+  - A removed key can come back from a node whose state is older than the
+    tombstone window, if it holds commits its peers never saw. Both of Lir's
+    spaces are on Dagda's default, 30 days; a returned client id has expired
+    and does no harm, so this is cleared retained messages only.
+  - Both are named in `docs/contract.md`, section 6, on the branches;
+    `LLMS.yaml` names them at 0.3.0. No node of the standing cluster is
+    restored from an old copy; one that lost its store joins empty. Emptying a
+    store on this account is asked of the coordinator first.
 - The repin skips Dagda 0.8.3 and 0.8.4 for 0.8.5 or later (the coordinator,
   2026-12-11, for the fault above). Nobody installs either on a build node,
   and Lir does not repin or merge, before the coordinator lifts the hold.
