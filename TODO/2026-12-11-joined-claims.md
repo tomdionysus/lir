@@ -1,8 +1,8 @@
 # Client ids claimed together
 
 Status: approved by the coordinator (2026-12-11), 0x89 included, with the six
-points under "The review", and its bounds. Written on `feature/client-ids`,
-not yet tested (`ACTIVE.md`, "Resume here").
+points under "The review", and its bounds. Built and tested on
+`feature/client-ids` (`586f57e`; `COMPLETED.md`, 2026-12-11).
 For 0.3.0. Changes `lir/broker/client_ids.*` on `feature/client-ids`.
 
 ## The fault

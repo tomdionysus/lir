@@ -11,6 +11,29 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: the claims of client ids joined into one commit at a time
+
+- A burst of CONNECTs is no longer refused for waiting. A node has one commit
+  of client ids under way, and the claims that arrive meanwhile go together in
+  the next; the refresh is cut to the same bounds and takes turns with them.
+  Built as designed in `2026-12-11-joined-claims.md`, on `feature/client-ids`:
+  `59645f8` (the commit handed in as a function) and `586f57e` (the joining,
+  its settings, tests and docs).
+- Four settings: `claims_per_commit` 1000, `bytes_per_commit` 1 MiB,
+  `claims_waiting` 3000, `bytes_waiting` 2 MiB. Past the bounds of waiting a
+  CONNECT is told 0x89, server busy (return code 3 before 5.0), at once.
+- 17 tests, written first and run against the old code: 14 failed there, the
+  two of 1000 CONNECTs at once with 201 and 197 accepted. Three passed, since
+  they guard what was already so. With the joining all 17 pass, and each 1000
+  is accepted in about a second, over a fixture whose commits take 25 ms.
+- `feature/client-ids`, release, Dannan 0.14.1 and Dagda 0.8.2: 343 passed,
+  none failed, 6 disabled, with `ClientIds.AfterAHealTheOlderConnectionEnds`
+  left out (Dagda's defect in 0.8.2).
+- Not shown: the burst on a real node with a real disk, and commits of this
+  size on three machines, which is measured before 0.3.0 is tagged.
+- Merged without conflict to `feature/client-bounds` (`1d26b08`) and
+  `feature/suback-bound` (`7e92d28`).
+
 ## 2026-12-11: a client id too long to be a register's key is refused
 
 - A CONNECT with a client id over 8192 bytes made a `RegisterOp` that throws

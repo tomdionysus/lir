@@ -39,40 +39,15 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-11).** In progress: the fix for CONNECTs refused in a burst,
-on two cores of a build node; the claim is released when the run ends.
-- **CONNECTs refused with 0x88 in a burst** (`COMPLETED.md`, 2026-12-11). Goes
-  into 0.3.0 (the coordinator, 2026-12-11). Client ids are committed one at a
-  time, about 40 a second, against a 10 s deadline, so 500 clients at once
-  lose a quarter. The deadline is not raised. In this order:
-  1. The design, `TODO/2026-12-11-joined-claims.md`, is approved (the
-     coordinator, 2026-12-11) with six points to settle in it before the
-     code, under "The review". All are answered by reading. The first leaves
-     a need for Dagda: no attempt of a commit is stamped after its deadline.
-     It goes to the coordinator with the list below; the joining does not
-     wait on it.
-  2. What a commit costs by its size is measured, and the four bounds are
-     agreed (the coordinator, 2026-12-11; the design, point 7), as is a
-     refresh of one commit at a time (point 8). Before 0.3.0 is tagged, the
-     rows of 1, 100 and 1000 are measured again on three build machines, with
-     clients connected and publishing.
-  3. Now, in the worktree `../lir-wt-bounds` on `feature/client-ids`, not
-     committed: the commit handed to `ClientIdSpace` as a function; the
-     design's tests, 15 of client ids and 2 of settings, over a fixture that
-     makes commits one at a time at 25 ms each
-     (`lir/test/fixtures/queued_commits.h`); the joining, the four settings,
-     0x89, `docs/contract.md` and the man page. The joining is not compiled
-     yet.
-     - Seen to fail without the joining, as they should: the two of 1000
-       CONNECTs (201 and 197 accepted), a CONNACK before its commit, and a
-       commit not finished. Three pass without it, since they guard what is
-       already so: a CONNECT alone, two with one client id, a commit that
-       lands late. The other ten are running against the old code
-       (`red2-run.log`, in the build tree's parent on the build node).
-     - Then: sync the worktree's `lir`, `tools` and `docs` to the build node,
-       build, the same tests, the suite once; two commits (the commit as a
-       function, then the joining with its tests); push both servers; merge up
-       into client-bounds and suback-bound; tell the coordinator.
+**State (2026-12-11).** CONNECTs refused in a burst are fixed on
+`feature/client-ids` and merged up (`COMPLETED.md`, 2026-12-11). In progress:
+`feature/client-bounds` and `feature/suback-bound` built after that merge, with
+the client id, settings and link tests; the claim on a build node is released
+when they end.
+- **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
+  100 and 1000 claims timed once on three build machines with a disk each,
+  with clients connected and publishing. If the worst times are above those in
+  `TODO/2026-12-11-joined-claims.md`, the four bounds are looked at again.
 - **The client id over 8192 bytes is fixed** (`e339d39`; `COMPLETED.md`,
   2026-12-11), on `feature/client-ids` and both branches cut from it. No
   catch-all goes around the strand: it would hide the next one.
@@ -83,11 +58,11 @@ on two cores of a build node; the claim is released when the run ends.
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
-- `feature/retained` (`9479a6b`) and `feature/client-ids` (`e339d39`), on the
+- `feature/retained` (`9479a6b`) and `feature/client-ids` (`586f57e`), on the
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`1f98511`) and `feature/suback-bound` (`8c6e5ab`) are both cut from
-  client-ids; since their last suites each has only the long client id's fix
-  merged in, not built there. All four have merged `develop`'s whole
+  (`1d26b08`) and `feature/suback-bound` (`7e92d28`) are both cut from
+  client-ids; since their last suites each has the long client id's fix and
+  the joined claims merged in, being built now. All four have merged `develop`'s whole
   fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`. Since
   then client-bounds is built and tested (at `8ec3989`: 338 of 339, the one
   failure corrected since), and so is suback-bound (below). The first three take turns
