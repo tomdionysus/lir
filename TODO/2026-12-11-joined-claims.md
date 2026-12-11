@@ -1,7 +1,8 @@
 # Client ids claimed together
 
 Status: approved by the coordinator (2026-12-11), 0x89 included, with the six
-points under "The review", and its bounds. No code for it is written.
+points under "The review", and its bounds. Written on `feature/client-ids`,
+not yet tested (`ACTIVE.md`, "Resume here").
 For 0.3.0. Changes `lir/broker/client_ids.*` on `feature/client-ids`.
 
 ## The fault
@@ -200,7 +201,7 @@ the composition root, the store's own there, one that takes 25 ms in a test.
 
 ## The code
 
-Worked out by reading `lir/broker/client_ids.*` (2026-12-11); not written.
+The shape it was written to (2026-12-11).
 
 - `ClientIdSpace::Limits` gains the four bounds, `commit` (5 s, a commit's
   deadline, the refresh's too) and `wait` (5 s, the longest before one). The

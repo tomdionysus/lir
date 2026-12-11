@@ -57,14 +57,22 @@ on two cores of a build node; the claim is released when the run ends.
      rows of 1, 100 and 1000 are measured again on three build machines, with
      clients connected and publishing.
   3. Now, in the worktree `../lir-wt-bounds` on `feature/client-ids`, not
-     committed: the commit handed to `ClientIdSpace` as a function, the four
-     limits declared and not yet used, a fixture that makes commits one at a
-     time at 25 ms each (`lir/test/fixtures/queued_commits.h`), and the
-     design's tests, 15 of client ids and 2 of settings. None of it is
-     compiled yet. They are seen to fail first; then the joining, the four
-     settings, 0x89 and the contract's text, to the design's "The code"; then
-     the suite once. Two commits: the commit as a function, then the joining
-     with its tests.
+     committed: the commit handed to `ClientIdSpace` as a function; the
+     design's tests, 15 of client ids and 2 of settings, over a fixture that
+     makes commits one at a time at 25 ms each
+     (`lir/test/fixtures/queued_commits.h`); the joining, the four settings,
+     0x89, `docs/contract.md` and the man page. The joining is not compiled
+     yet.
+     - Seen to fail without the joining, as they should: the two of 1000
+       CONNECTs (201 and 197 accepted), a CONNACK before its commit, and a
+       commit not finished. Three pass without it, since they guard what is
+       already so: a CONNECT alone, two with one client id, a commit that
+       lands late. The other ten are running against the old code
+       (`red2-run.log`, in the build tree's parent on the build node).
+     - Then: sync the worktree's `lir`, `tools` and `docs` to the build node,
+       build, the same tests, the suite once; two commits (the commit as a
+       function, then the joining with its tests); push both servers; merge up
+       into client-bounds and suback-bound; tell the coordinator.
 - **The client id over 8192 bytes is fixed** (`e339d39`; `COMPLETED.md`,
   2026-12-11), on `feature/client-ids` and both branches cut from it. No
   catch-all goes around the strand: it would hide the next one.
