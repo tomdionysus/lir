@@ -41,9 +41,11 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **State (2026-12-11).** CONNECTs refused in a burst are fixed on
 `feature/client-ids` and merged up (`COMPLETED.md`, 2026-12-11). In progress:
-`feature/client-bounds` and `feature/suback-bound` built after that merge, with
-the client id, settings and link tests; the claim on a build node is released
-when they end.
+`feature/client-bounds` (`1d26b08`) and `feature/suback-bound` (`7e92d28`) built
+after that merge, with the client id, settings, link and edge server tests
+(`merged/run.log` in Lir's work directory on the build node); the claim is
+released when they end. Only `docs/contract.md` has changed on them since. Next: record
+the result; then nothing of 0.3.0 is left to do before Dagda 0.8.5 is staged.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
@@ -62,9 +64,9 @@ when they end.
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
-- `feature/retained` (`9479a6b`) and `feature/client-ids` (`586f57e`), on the
+- `feature/retained` (`9479a6b`) and `feature/client-ids` (`8f02123`), on the
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`1d26b08`) and `feature/suback-bound` (`7e92d28`) are both cut from
+  (`d26db9d`) and `feature/suback-bound` (`7025a53`) are both cut from
   client-ids; since their last suites each has the long client id's fix and
   the joined claims merged in, being built now. All four have merged `develop`'s whole
   fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`. Since
@@ -101,6 +103,14 @@ to both servers; each is cut from the one before:
   Dagda's reading the fault does not touch two register spaces with no
   provider, which is what 0.3.0 ships, on a store made by 0.5.1 or later;
   Dagda adds that case to its tests.
+- A node started on state older than 30 days can bring back a cleared
+  retained message (Dagda, every version to 0.8.5; by reading, 2026-12-11; the
+  fix is planned for 0.8.6). Both of Lir's spaces are on Dagda's default window
+  of 30 days; a client id's register expires in hours, so it does no harm.
+  Named in `docs/contract.md`, section 6, on the branches. It does not hold
+  0.3.0; `LLMS.yaml` names it at that release. Never empty a node's store on
+  this account without asking the coordinator: until 0.8.6 an empty node is
+  not refilled with everything.
 - The repin skips Dagda 0.8.3 and 0.8.4 for 0.8.5 or later (the coordinator,
   2026-12-11, for the fault above). Nobody installs either on a build node,
   and Lir does not repin or merge, before the coordinator lifts the hold.
