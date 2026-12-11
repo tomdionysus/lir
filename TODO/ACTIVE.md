@@ -42,6 +42,22 @@ In short (the maintainer, 2026-11-19 and 20):
 **State (2026-12-11).** CONNECTs refused in a burst are fixed on
 `feature/client-ids`, merged up, and tested on all three branches
 (`COMPLETED.md`, 2026-12-11). Nothing is running and no claim is held.
+- **Nothing is pushed to the forge** until the coordinator says its live swap
+  is finished (2026-12-11). GitHub is free. Then push there every branch that
+  has moved since: `develop` after `04df3b5`.
+- **To fix on `feature/client-ids`, found by reading (2026-12-11), not run:** a
+  head notice can arrive before the current view shows that head (found by a
+  sibling project on Dagda 0.8.2). Two reads of client ids use the current
+  view just after a notice: the fallback when a change walk fails
+  (`check_all`, whose comment says the view is later than any notice) and
+  the read-back after a claim (`check`). A takeover missed there leaves the
+  older connection up until the hourly refresh or that client id's next
+  change. The fix: a local
+  `heads().read` before each, as retained messages do, if Dagda confirms that
+  it brings the view up to a noticed head (asked through the coordinator).
+  Write the failing test first. It goes in before the suite on 0.8.5, if the
+  answer is there by then. The normal path follows the notice's two heads and
+  is right; a walk that fails with "head not held" is already handled.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
@@ -416,9 +432,8 @@ What Lir needs from others:
 
 - **Dannan 0.15.0:** the tag. Its simulated clocks now fire a
   `contract::TimeWait` in world time (`efe1126` on `feature/crypto-ports`,
-  pushed 2026-12-10, its suite 1599 of 1599). Lir's run of its two
-  simulated slow-peer tests against it is under way (Resume here). If one still fails there, the
-  failure goes to Dannan. `sim::Time` and `NodeClock` now take a `World&`
+  pushed 2026-12-10, its suite 1599 of 1599). Lir's four slow-peer tests pass
+  with it and the locked simulated clock; they are rerun on the 0.15.0 tag. `sim::Time` and `NodeClock` now take a `World&`
   that is not const.
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
   Lir adopts it as in "Next" 5.
