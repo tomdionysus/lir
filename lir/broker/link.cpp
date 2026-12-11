@@ -254,8 +254,9 @@ void Link::claimed(contract::ClientIds::Claim claim, std::shared_ptr<const contr
   if (!claim.claimed) {
     // Serving it would acknowledge one connection per client id without it
     // (the maintainer, 2026-12-02): Server unavailable, return code 3.
+    // One refused before it waited is told the server is busy, code 3 too.
     _logger.warn(_peer.address + ": client id " + _client_id + " not claimed: " + claim.why);
-    return refuse_connect(reason::server_unavailable);
+    return refuse_connect(claim.busy ? reason::server_busy : reason::server_unavailable);
   }
   const auto& connect = *_connect;
   _grant = std::move(grant);

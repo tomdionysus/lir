@@ -41,6 +41,11 @@ class ClientIdSpace final : public contract::ClientIds {
                                     boost::asio::any_io_executor executor, dagda::Context::Registers::Committed done)>;
   static Commit commits_of(dagda::Context& store);
 
+  // The bytes of a claim, as the limits count them: its client id, and the
+  // token of the connection that claims it.
+  static constexpr size_t owner_token_bytes = 32;
+  static constexpr size_t longest_claim_bytes = client_id_max_bytes + owner_token_bytes;
+
   struct Limits {
     // Each read of the store, its open, and a client id claimed again.
     std::chrono::milliseconds deadline{10000};

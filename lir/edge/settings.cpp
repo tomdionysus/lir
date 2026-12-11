@@ -74,6 +74,10 @@ void add_settings(config::Reader& reader) {
            setting("storage.data.reserve_free", Kind::value, "free bytes the DATA directory's filesystem keeps"),
            setting("client_ids.refresh", Kind::value, "seconds between a node's puts of its live connections' client ids"),
            setting("client_ids.expiry", Kind::value, "seconds a client id's register lasts past its last put, more than the refresh"),
+           setting("client_ids.claims_per_commit", Kind::value, "the most client ids claimed or refreshed in one commit"),
+           setting("client_ids.bytes_per_commit", Kind::value, "the most bytes of client ids and their owners in one commit, at least 8224"),
+           setting("client_ids.claims_waiting", Kind::value, "the most claims waiting for a commit, past which a CONNECT is told the server is busy"),
+           setting("client_ids.bytes_waiting", Kind::value, "the most bytes of the claims waiting, past which the same"),
        })
     reader.settings.push_back(std::move(s));
 }
@@ -149,6 +153,18 @@ LirSettings lir_settings(const config::Settings& settings) {
   if (const auto refresh = settings.number("client_ids.refresh", 1, day)) ids.refresh = std::chrono::seconds(*refresh);
   if (const auto expiry = settings.number("client_ids.expiry", 2, 7 * day)) ids.expiry = std::chrono::seconds(*expiry);
   if (ids.expiry <= ids.refresh) throw settings.refuse("client_ids.expiry", "not more than client_ids.refresh");
+  // A commit holds at least one claim, the longest there can be, and as many
+  // may wait as one commit takes.
+  constexpr int64_t most = std::numeric_limits<int64_t>::max();
+  const auto bound = [&](const char* key, size_t least, size_t& value) {
+    if (const auto given = settings.number(key, static_cast<int64_t>(least), most)) value = static_cast<size_t>(*given);
+  };
+  bound("client_ids.claims_per_commit", 1, ids.claims_per_commit);
+  bound("client_ids.bytes_per_commit", broker::ClientIdSpace::longest_claim_bytes, ids.bytes_per_commit);
+  bound("client_ids.claims_waiting", 1, ids.claims_waiting);
+  bound("client_ids.bytes_waiting", 1, ids.bytes_waiting);
+  if (ids.claims_waiting < ids.claims_per_commit) throw settings.refuse("client_ids.claims_waiting", "fewer than client_ids.claims_per_commit");
+  if (ids.bytes_waiting < ids.bytes_per_commit) throw settings.refuse("client_ids.bytes_waiting", "fewer than client_ids.bytes_per_commit");
   return out;
 }
 
