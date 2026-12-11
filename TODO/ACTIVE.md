@@ -60,9 +60,9 @@ In short (the maintainer, 2026-11-19 and 20):
 The repin, the squash merges and wills wait on Dagda. All branches are pushed
 to both servers; each is cut from the one before:
 
-- `feature/retained` (`9479a6b`) and `feature/client-ids` (`5bff265`), on the
+- `feature/retained` (`9479a6b`) and `feature/client-ids` (`fa2cabf`), on the
   installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`b641237`) and `feature/suback-bound` (`10fd9c0`) are both cut from
+  (`068f377`) and `feature/suback-bound` (`b49c946`) are both cut from
   client-ids; since their last suites each has the long client id's fix and
   the joined claims merged in, built, and tested in part. All four have merged `develop`'s whole
   fix for the crash on stop, resolved by hand in `tools/lir_node.cpp`. Since
@@ -100,12 +100,18 @@ to both servers; each is cut from the one before:
   provider, which is what 0.3.0 ships, on a store made by 0.5.1 or later;
   Dagda adds that case to its tests.
 - Two faults of Dagda's in every version to 0.8.5 (the coordinator, 2026-12-11;
-  by reading, no test yet; the fixes are planned for 0.8.6). Neither holds 0.3.0.
+  Dagda has run its restore cases; the fixes are planned for 0.8.6). Neither
+  holds 0.3.0.
   - A node restored from a backup can lose acknowledged writes without a log
-    line: it reuses commit numbers its peers have seen from it. A plain
-    restart does not. A remedy not tried yet: an empty file named
-    `author-chain-broken` in each space's directory under `heads/` before the
-    restored node first starts.
+    line: it reuses commit numbers its peers have seen from it. Its peers'
+    acknowledged writes can go too, at every node, when it lost fewer commits
+    than it has made since. A plain restart does not do this. The cure,
+    proven by Dagda on 0.5.0, 0.7.0, 0.8.2 and 0.8.5's code: an empty file
+    named `author-chain-broken` in each space's directory under `heads/`
+    before the restored node first starts.
+  - 0.8.6's guard can refuse a restored node's lease calls with an error
+    until its peers have been heard. That touches the wills design; the
+    coordinator passes on the exact error. Build nothing on it before.
   - A removed key can come back from a node whose state is older than the
     tombstone window, if it holds commits its peers never saw. Both of Lir's
     spaces are on Dagda's default, 30 days; a returned client id has expired
@@ -114,6 +120,9 @@ to both servers; each is cut from the one before:
     `LLMS.yaml` names them at 0.3.0. No node of the standing cluster is
     restored from an old copy; one that lost its store joins empty. Emptying a
     store on this account is asked of the coordinator first.
+- Lir stays on Dannan 0.14.1 for now. 0.14.2 (on apt, 2026-12-11) fixes two
+  faults of `http::Server`, which Lir does not use: its changelog asks
+  nothing else. Lir's next Dannan is 0.15.0.
 - The repin skips Dagda 0.8.3 and 0.8.4 for 0.8.5 or later (the coordinator,
   2026-12-11, for the fault above). Nobody installs either on a build node,
   and Lir does not repin or merge, before the coordinator lifts the hold.
@@ -149,7 +158,10 @@ to both servers; each is cut from the one before:
   it at the next release. `develop` now builds only on published packages,
   so the Dagda repin reaches it only once those are on apt. An x86-64 job
   runs beside it since 2026-12-11 (the maintainer's word); no build node can
-  prove it first, so its first run on GitHub is its first test.
+  prove it first, so its first run on GitHub is its first test. The job holds
+  every `libdannan*` package at the pinned version: naming `libdannan-dev`
+  alone failed once 0.14.2 was on apt. The Dagda repin does the same for
+  `libdagda*`, here and in `deb.yml`.
 - Intel packages (the maintainer, 2026-12-10): amd64 versions of all
   packages, built by `.github/workflows/deb.yml`, started by hand
   (`docs/packaging.md`). 0.2.1's are on apt, with

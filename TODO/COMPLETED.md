@@ -11,6 +11,14 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: the source check fails when it reads nothing
+
+- `tools/ci.sh check` listed its files with `git ls-files`, so on a copy
+  without its `.git` it passed with nothing read (a fault found in a sibling
+  project, passed on by the coordinator). It now fails there, and prints how
+  many files it read. Run on a build node: 71 files for the header block and
+  70 for the format, exit 0; the same tree without `.git`, exit 128.
+
 ## 2026-12-11: the claims of client ids joined into one commit at a time
 
 - A burst of CONNECTs is no longer refused for waiting. A node has one commit
