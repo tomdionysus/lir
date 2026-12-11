@@ -136,6 +136,7 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   - a packet from a client, 1 MiB (`mqtt.maximum_packet_size`);
   - topic aliases on a connection, 64 (`mqtt.topic_alias_maximum`);
   - a topic name, 4096 bytes (Dannan's bound); past it the connection ends;
+  - a client id, 8192 bytes; past it CONNACK 0x85 (3.1.1: return code 2);
   - bytes waiting for a slow reader over TCP or TLS, 4 MiB; past it the
     connection is closed. Over WebSocket there is no such bound yet;
   - a SUBACK waits up to 5 s for the other nodes, then refuses the filter.

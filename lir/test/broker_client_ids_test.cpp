@@ -305,6 +305,25 @@ TEST(ClientIds, AnAssignedClientIdIsClaimed) {
   EXPECT_EQ(cluster.client_ids[0]->claimed(), 1u);
 }
 
+// The longest client id a register can be keyed by is served; one byte more is
+// refused with Client Identifier not valid [MQTT-3.1.3-8], 3.1.1 with return
+// code 2, and the node goes on serving.
+TEST(ClientIds, MQTT_3_1_3_8_AClientIdTooLongToClaimIsRefused) {
+  const size_t longest = dagda::heads::TreeLimits{}.key_max_bytes;
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Client longest_served(cluster, 0);
+  EXPECT_EQ(longest_served.connect_as(std::string(longest, 'c')).reason, reason::success);
+  Client five(cluster, 0);
+  EXPECT_EQ(five.connect_as(std::string(longest + 1, 'c')).reason, reason::client_identifier_not_valid);
+  EXPECT_TRUE(five.closes());
+  Client three(cluster, 0, Version::v3_1_1);
+  EXPECT_EQ(three.connect_as(std::string(longest + 1, 'c')).reason, 2);
+  EXPECT_TRUE(three.closes());
+  Client after(cluster, 0);
+  EXPECT_EQ(after.connect_as("c").reason, reason::success);
+}
+
 // What a client sends before its CONNACK waits for the claim, then is read
 // in order [MQTT-3.1.4-6].
 TEST(ClientIds, APacketSentBeforeTheConnackWaitsForTheClaim) {
