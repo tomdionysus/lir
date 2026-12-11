@@ -31,6 +31,7 @@ later one may supersede it. The first Lir's record (2026-11-03 to
   ASCII, not in the merge: right after a restart it read before Dagda had
   decoded the head it kept, which is the test's fault. Lir's own reads name a
   head and are tried again.
+  Mended to wait for that head, it passed, once (`962939d`).
 
 ## 2026-12-11: a takeover missed behind a head notice
 
