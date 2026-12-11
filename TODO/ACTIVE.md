@@ -41,23 +41,34 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **State (2026-12-11).** CONNECTs refused in a burst are fixed on
 `feature/client-ids`, merged up, and tested on all three branches
-(`COMPLETED.md`, 2026-12-11). Nothing is running and no claim is held.
+(`COMPLETED.md`, 2026-12-11).
 - **Nothing is pushed to the forge** until the coordinator says its live swap
   is finished (2026-12-11). GitHub is free. Then push there every branch that
   has moved since: `develop` after `04df3b5`.
-- **To fix on `feature/client-ids`, found by reading (2026-12-11), not run:** a
-  head notice can arrive before the current view shows that head (found by a
-  sibling project on Dagda 0.8.2). Two reads of client ids use the current
-  view just after a notice: the fallback when a change walk fails
-  (`check_all`, whose comment says the view is later than any notice) and
-  the read-back after a claim (`check`). A takeover missed there leaves the
-  older connection up until the hourly refresh or that client id's next
-  change. The fix: a local
-  `heads().read` before each, as retained messages do, if Dagda confirms that
-  it brings the view up to a noticed head (asked through the coordinator).
-  Write the failing test first. It goes in before the suite on 0.8.5, if the
-  answer is there by then. The normal path follows the notice's two heads and
-  is right; a walk that fails with "head not held" is already handled.
+- **Under way on `feature/client-ids`, for 0.3.0: a takeover missed behind a
+  head notice.** Dagda 0.8.2 posts a notice as it takes a peer's head, and its
+  current view follows at the next local read, own commit or maintenance
+  pass. Dagda calls that a fault, and the cut of a head while it is being
+  read another, and mends both in 0.8.6 (2026-12-11). Lir does not wait for
+  that. Two reads of client ids use the current view just after a notice:
+  - the read-back after a claim (`check`): apply what the notice's own change
+    said, kept until the claim is answered, and read no view at all;
+  - the fallback when a change walk fails (`check_all`): a local
+    `heads().read` first, if Dagda answers that it covers the noticed head;
+    otherwise read at the head the notice names.
+  Two tests stage it on the real store, and are run red before the fix:
+  `ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst` and
+  `ClientIds.ATakeoverToldOfDuringAClaimEndsTheFirst`. Then merge up to both
+  branches cut from it.
+- **To mend before 0.3.0, on `feature/retained`: a retained read that fails.**
+  When the local read before the list fails, the list is of the last decoded
+  head; when a page fails, what was read is all that is sent. Either way
+  nothing reads again, so that subscriber keeps an old retained message, or
+  none, until it subscribes again or the topic is next published. To do: try
+  again a bounded number of times from the cursor, and never list at a head
+  known to be old. What the subscriber is told when every try has failed is
+  open (a recommendation is to come). A lag within the exchange's time is not
+  this: that is stated in the design.
 - **Before 0.3.0 is tagged** (the coordinator, 2026-12-11): one commit of 1,
   100 and 1000 claims timed once on three build machines with a disk each,
   with clients connected and publishing. It runs on Dagda 0.8.5, after the
