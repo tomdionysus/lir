@@ -50,22 +50,17 @@ two cores; the claim is released when the job ends).
      accepted within the deadline, with a fake store's fixed 25 ms a commit
      on a stepped clock; and the same after a restart, with sessions that
      already exist.
-  2. The design, sent to the coordinator before any code. Proposed: the
-     claims that queued behind the commit under way are joined into one. It
-     must answer: one claim that conflicts does not fail the others (what is
-     retried, how often); two CONNECTs with one client id in a commit, their
-     order, and the first's takeover; no CONNACK before its commit is done;
-     a bound on registers and bytes under Dagda's limit for a head record;
-     no added wait for a client alone; and, past that bound, an early
-     refusal, 0x88 or 0x97 as the specification fits.
-  3. Two figures: what the 25 ms is spent on (the disk's sync, peers, both;
-     a cluster of one so far, so no peers), and whether a client with a clean
-     start and no session expiry needs a commit at all.
-  4. Whether the released versions behave the same; if so, into LLMS.yaml's
-     known limits and the release notes with the numbers.
-  Waits on Dagda's answer, after 0.8.5: is a commit of many registers the
-  intended use, is there a limit on its size, or does Dagda join commits
-  itself. Nothing is built before it.
+  2. The design, `TODO/2026-12-11-joined-claims.md`: the claims that queued
+     behind the commit under way go in the next one together. With the
+     coordinator for review; no code for it before the answer. Dagda has
+     answered: a list is the intended use, nothing bounds its length, and it
+     does not plan to join commits itself.
+  3. What a commit costs by its size, on three nodes, which sets the bounds.
+  4. No released version has the fault: none holds the broker.
+- **A client id over 8192 bytes ends the node**, by reading: the claim's
+  register operation throws and nothing catches it. On `feature/client-ids`
+  and the branches cut from it only. Test, then fix (refuse with 0x85), on its
+  own and before the joining.
 - The history test is corrected and on all three branches that hold it
   (`COMPLETED.md`, 2026-12-11).
 - The one full suite run is on Dagda 0.8.5, when the coordinator says it is
@@ -447,6 +442,11 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-11, the coordinator) CONNECTs refused in a burst are fixed in
+  0.3.0 by committing the waiting claims together; the 10 s deadline is not
+  raised. Reason: "A restart that refuses most of its clients is a fault to
+  fix, not a deadline to raise." Lir joins them, not Dagda: Dagda's list of
+  operations is made for it, and Dagda does not plan to join commits.
 - (2026-12-10, the maintainer; relayed, then confirmed here) "we need intel
   versions of all the packages - and all the versions of all the packages."
   They are built on GitHub's runners by a workflow started by hand, as no
