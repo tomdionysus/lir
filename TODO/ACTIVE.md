@@ -41,15 +41,17 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **State (2026-12-11).** The missed takeover is fixed on `feature/client-ids`
 and merged into both branches cut from it (`COMPLETED.md`, 2026-12-11).
-Under way: a release build of each merged branch, with its client id and link
-tests once, on a build node (`/root/lir-work/view`, `merged.out`); the counts
-go to `COMPLETED.md`. The whole suite there runs on Dagda 0.8.5. Expected to
-fail: the tests named below the table.
+Under way: a release build of each merged branch, with its client id, link and
+delivery tests once (`/root/lir-work/view` on a build node): client-bounds
+first (`cb.log`), the cores released, then suback-bound on a claim of its own
+(`view-sb.sh`, source in `src-sb`). The counts go to `COMPLETED.md`. The whole
+suite runs next on Dagda 0.8.5, the third takeover test counted there.
 
 **Now, before 0.3.0, with nothing to wait for:**
 1. Next: on `feature/retained`, tell the client when retained messages cannot be
    read (Decisions, 2026-12-11; built as `2026-11-23-retained.md` says, "When
-   a read fails"), tests first; then merge it up.
+   a read fails"), tests first; then merge it up. `../lir-wt-bounds` is on that
+   branch, with nothing written yet.
 2. Tests of a topic and a client id past ASCII, through write, read and
    restart. One run of every release gate has `char` signed and covers them:
    the hosted x86-64 job on the commit to be tagged, its failures read, or
