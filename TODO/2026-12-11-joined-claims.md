@@ -66,9 +66,16 @@ To be settled here before the code; none changes the shape.
    and `worker`, `dagda/heads/spaces.cpp:82`): every commit goes through one
    first-in, first-out queue and one thread, so a commit under way ends before
    the next starts, and one whose deadline passed in the queue never runs.
-   That is what the code does, not yet a guarantee Dagda has stated. OPEN:
-   the same when the client connects again to another node, where the two
-   commits share no queue and the later stamp wins. Test: a
+   That is what the code does, not yet a guarantee Dagda has stated.
+   Between two nodes a small window is left, by reading. The later stamp
+   wins, and Dagda stamps each attempt of a commit as it makes it
+   (`RegisterMutation::stamp`, `dagda/heads/register_map.cpp:594`), retries
+   included. So a commit that started inside its deadline and is stamped after
+   it can beat a claim the same client has since made on another node. That
+   client is then told its session was taken over, and has to connect again.
+   The window is what is left of one commit. NEED, Dagda's: no attempt is
+   stamped once the commit's deadline has passed. Lir works round nothing.
+   Test: a
    commit ends late, its client id connects again meanwhile, the newer
    connection stays.
 2. **Disconnects write nothing.** `release()` forgets the connection on its
@@ -78,14 +85,22 @@ To be settled here before the code; none changes the shape.
 3. **A client gone while its claim waits** is taken out of the queue and not
    committed. Test.
 4. **Stopping the node** answers every waiting claim and waits for the commit
-   under way, within a bound. Test. OPEN: what the stop waits for today.
+   under way, within a bound. Test. Today, by reading: the server's stop
+   closes every link, which withdraws its claim, and waits 30 s for them
+   (`stop_bound`, `tools/lir_node.cpp`); the space is then destroyed without
+   waiting; then Dagda's stop (`Spaces::stop`) finishes the commit under way,
+   refuses those queued behind it, and joins its thread with no bound of its
+   own. So the joined queue adds nothing to wait for: it is empty once the
+   links are gone, and at most one commit is under way.
 5. **Who can fill the queue.** A claim is made only once the authenticator has
-   accepted the client and it has a seat (`Link::accept`), so the limit on
-   connections bounds it. OPEN: that limit is the node's, and on present
+   accepted the client (`Link::accept`), on `feature/client-ids`; on
+   `feature/client-bounds` it must have a seat as well, so there the limit on
+   connections bounds it. That limit is the node's, and on present
    reading no limit is for one address (the Limits text of its
    `docs/contract.md` names none), so one address may fill the queue
-   where the authenticator accepts everyone. Confirm in the code of
-   `feature/client-bounds`, then say there is none.
+   where the authenticator accepts everyone. The change to the link on that
+   branch takes one seat a connection and looks at no address: there is no
+   such limit. `claims_waiting` bounds the queue itself on both branches.
 6. **The key is the client id alone**, with no prefix, so the longest is 8192
    bytes. The test for the long client id has both sides, 8192 and 8193.
 

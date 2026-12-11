@@ -53,8 +53,9 @@ same claim, which is then released.
      already exist.
   2. The design, `TODO/2026-12-11-joined-claims.md`, is approved (the
      coordinator, 2026-12-11) with six points to settle in it before the
-     code, under "The review"; three are still open there, the first now only
-     for a claim that moves to another node.
+     code, under "The review". All are answered by reading. The first leaves
+     a need for Dagda: no attempt of a commit is stamped after its deadline.
+     It goes through the coordinator; the joining does not wait on it.
   3. What a commit costs by its size, on three nodes, which sets the bounds:
      the table goes to the coordinator before the defaults are set.
   4. The tests, then the code, on `feature/client-ids`.
@@ -67,13 +68,20 @@ same claim, which is then released.
      the fix and push both.
   2. Every other place, on the branches and on `develop`, where a length from
      the network reaches a Dagda call that throws (topics, user names,
-     response topics, will fields): the list goes to the coordinator, even
-     if empty. One guard at the link for each; never a catch-all around the
-     strand, which would hide the next one. So far, by reading: `develop`
-     names no Dagda call at all; in `client_ids.cpp` the claim is the fault,
-     and the reclaim and the refresh use the same key, so the link's guard
-     covers them; retained writes are caught (`retained.cpp`, `start`). Not
-     checked yet: the register reads and lists, and the object reads.
+     response topics, will fields): the list goes to the coordinator, with the
+     test's result. One guard at the link for each; never a catch-all around the
+     strand, which would hide the next one. The list, by reading:
+     - `develop` names no Dagda call at all.
+     - Only building a `RegisterOp` throws for a length on the caller's
+       thread. Dagda's commits, register reads, lists and changes catch
+       inside their own job and answer with evidence.
+     - Client ids: the claim is the fault. The reclaim and the refresh use a
+       key already claimed, so the link's guard covers them.
+     - Retained messages: all three places are caught (`retained.cpp`,
+       `start`): the topic as key, the value (the PUBLISH with its response
+       topic, user properties and publisher), and the payload's object.
+     - User names and will fields reach no Dagda call: a will is refused
+       before the claim.
   3. Merge the fix into `feature/client-bounds` and `feature/suback-bound`.
 - The history test is corrected and on all three branches that hold it
   (`COMPLETED.md`, 2026-12-11).
