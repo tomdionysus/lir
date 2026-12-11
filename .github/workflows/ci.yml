@@ -4,8 +4,8 @@
 # Copyright (C) 2026 Tom Cully <mail@tomcully.com>
 # Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
-# The release build, warnings as errors, and lir_tests on Debian 13 arm64, as
-# the release gates are. Dannan is linked from its package in the
+# The release build, warnings as errors, and lir_tests on Debian 13, on arm64
+# as the release gates are, and on x86-64, which no build node is. Dannan is linked from its package in the
 # tomcully.com apt repository, at the release CMakeLists.txt pins. Not a
 # release gate: those, the sanitizers and the fuzzing run on the build nodes.
 name: CI
@@ -25,8 +25,14 @@ permissions:
 
 jobs:
   release:
-    name: gcc (arm64)
-    runs-on: ubuntu-24.04-arm
+    name: gcc (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { arch: x86-64, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     container:
       image: debian:trixie

@@ -142,14 +142,14 @@ to both servers; each is cut from the one before:
   locked simulated clock, which goes into 0.15.0. With both, all four
   slow-peer tests pass, so `feature/suback-bound` waits only for that tag.
 - Hosted CI (approved by the maintainer, 2026-12-10): `.github/workflows/ci.yml`,
-  one job, arm64 in `debian:trixie`, on a push to `develop` or `main` that
+  first one job, arm64 in `debian:trixie`, on a push to `develop` or `main` that
   changes code. Its commands passed first in a clean container on a build
   node, and its first run passed in 8 minutes (48633251109). A failure is
   fixed the same day or the job is disabled. `main` gets
   it at the next release. `develop` now builds only on published packages,
   so the Dagda repin reaches it only once those are on apt. An x86-64 job
-  is possible since the amd64 packages are on apt, but the decision of
-  2026-12-10 keeps CI on arm64 only, so it waits for the maintainer's word.
+  runs beside it since 2026-12-11 (the maintainer's word); no build node can
+  prove it first, so its first run on GitHub is its first test.
 - Intel packages (the maintainer, 2026-12-10): amd64 versions of all
   packages, built by `.github/workflows/deb.yml`, started by hand
   (`docs/packaging.md`). 0.2.1's are on apt, with
@@ -474,8 +474,13 @@ Not reopened without asking the maintainer.
   should be Github CI. But it should work properly." Every project has CI on
   `develop` and `main` only, and it passes. It is not a release gate:
   sanitizers, fuzzing and the matrix stay on the build nodes. It replaces
-  "no hosted CI" of 2026-12-07; arm64 only and linked packages stand.
+  "no hosted CI" of 2026-12-07; linked packages stand, and arm64 only stood
+  until the next decision.
   Reason: failing runs were mailing him, and he wants working ones.
+- (2026-12-11, the maintainer) Hosted CI builds and tests x86-64 as well as
+  arm64. Reason: Lir ships amd64 packages, and nothing else tests `develop`
+  there before a release. He also had pull request 3 closed: it bumped an
+  action that `ci.yml` no longer uses.
 - (2026-12-10) The client limits' defaults stay 10000 connections, 1000
   subscriptions and 10 s to the CONNECT. Reason, measured on one node: 10000
   idle clients take about 250 MiB, and one client at its limit 1.2 MiB. Not
