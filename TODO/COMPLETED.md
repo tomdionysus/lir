@@ -11,6 +11,26 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: a takeover missed behind a head notice
+
+- Dagda's current view can be older than the head a notice names, so a read
+  there just after a notice could miss a takeover, and no later change lists
+  it (Dagda, by reading, for 0.8.2 and 0.8.5). Fixed on `feature/client-ids`
+  (`86117a1`) as `2026-12-02-client-ids.md` says: read at the newest head told
+  of, and after a claim judge what the change itself showed.
+- Three tests force it on the real store, each run once without the fix, red,
+  and once with it, green: `ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
+  `ClientIds.ATakeoverToldOfDuringAClaimEndsTheFirst` (its red run was made
+  twice) and `ClientIds.ATakeoverToldOfDuringAPassEndsTheFirst`. The last was
+  asked for by the coordinator; its red run dropped the waiting notice in a
+  scratch copy, as the fix as written already handled it.
+- `feature/client-ids`, release, Dannan 0.14.1 and Dagda 0.8.2, the whole
+  suite once: 345 passed, 1 failed, 6 disabled. The failure is
+  `ClientIds.AfterAHealTheOlderConnectionEnds`, Dagda's defect in 0.8.2. The
+  third test was written after that run and is not in its count.
+- Merged without conflict into `feature/client-bounds` (`03e579a`) and
+  `feature/suback-bound` (`33d1312`).
+
 ## 2026-12-11: the plan cut to the current state
 
 - "Resume here" had grown to some 300 lines of finished work. What follows was

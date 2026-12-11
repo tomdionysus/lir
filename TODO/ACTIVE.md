@@ -39,19 +39,15 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**In progress (2026-12-11).** A takeover missed behind a head notice, on
-`feature/client-ids` (worktree `../lir-wt-bounds`, not committed yet):
-- The fix and what it rests on are in `2026-12-02-client-ids.md` on that
-  branch. Its two tests were red on `fa2cabf` and are green with it, once each
-  (release, Dannan 0.14.1, Dagda 0.8.2). The whole suite runs once now.
-- Then one more test, written and not run: a takeover told of while a pass of
-  reads is under way (`ClientIds.ATakeoverToldOfDuringAPassEndsTheFirst`).
-  Once green, and once red in a scratch copy that drops the waiting notice.
-- Then commit, merge into `feature/client-bounds` and `feature/suback-bound`,
-  push, and send the coordinator the red and green results and the count.
+**State (2026-12-11).** The missed takeover is fixed on `feature/client-ids`
+and merged into both branches cut from it (`COMPLETED.md`, 2026-12-11).
+Under way: a release build of each merged branch, with its client id and link
+tests once, on a build node (`/root/lir-work/view`, `merged.out`); the counts
+go to `COMPLETED.md`. The whole suite there runs on Dagda 0.8.5. Expected to
+fail: the tests named below the table.
 
-**Then, before 0.3.0, with nothing to wait for:**
-1. On `feature/retained`: tell the client when retained messages cannot be
+**Now, before 0.3.0, with nothing to wait for:**
+1. Next: on `feature/retained`, tell the client when retained messages cannot be
    read (Decisions, 2026-12-11; built as `2026-11-23-retained.md` says, "When
    a read fails"), tests first; then merge it up.
 2. Tests of a topic and a client id past ASCII, through write, read and
@@ -66,9 +62,9 @@ In short (the maintainer, 2026-11-19 and 20):
 |---|---|---|
 | `develop` (no Dagda) | 287 of 287 on arm64 and x86-64 | - |
 | `feature/retained` | `9479a6b` | Dagda 0.8.5 |
-| `feature/client-ids` | `fa2cabf` | Dagda 0.8.5 |
-| `feature/client-bounds`, from client-ids | `068f377` | client-ids merged |
-| `feature/suback-bound`, from client-ids | `b49c946` | Dannan 0.15.0 |
+| `feature/client-ids` | `86117a1` | Dagda 0.8.5 |
+| `feature/client-bounds`, from client-ids | `03e579a` | client-ids merged |
+| `feature/suback-bound`, from client-ids | `33d1312` | Dannan 0.15.0 |
 
 The first three take turns in `../lir-wt-bounds`; suback-bound is in
 `../lir-wt-clientids`. Tests expected to fail until then:
