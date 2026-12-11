@@ -89,15 +89,23 @@ instrumented() {
 case "$step" in
   check)
     cd "$top"
+    # A copy without its .git lists nothing, and would pass unread.
+    sources=$(git ls-files '*.h' '*.cpp' '*.h.in')
+    formatted=$(git ls-files '*.h' '*.cpp')
+    if [ -z "$sources" ] || [ -z "$formatted" ]; then
+      echo "no sources listed: $top is not a git checkout" >&2
+      exit 1
+    fi
     missing=0
-    for f in $(git ls-files '*.h' '*.cpp' '*.h.in'); do
+    for f in $sources; do
       if ! head -3 "$f" | grep -qx '// Lir - The Message Broker'; then
         echo "no header block: $f"
         missing=1
       fi
     done
     [ "$missing" = 0 ]
-    git ls-files '*.h' '*.cpp' | xargs clang-format --dry-run -Werror
+    echo "$formatted" | xargs clang-format --dry-run -Werror
+    echo "checked: $(echo "$sources" | wc -l) headers, $(echo "$formatted" | wc -l) files' format"
     ;;
   release)
     configure release -DCMAKE_BUILD_TYPE=Release
