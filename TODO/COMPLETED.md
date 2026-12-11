@@ -11,6 +11,21 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-11: the client told when its retained messages cannot be read
+
+- `feature/retained` at `90bf26b`, as `2026-11-23-retained.md` says ("When a
+  read fails") and the maintainer decided that day: the SUBACK waits for the
+  read's first page, a page is tried three times, a first page that fails
+  refuses the filter and a later one closes the connection. A read ends with
+  its subscription and never sends an older message after a newer one.
+- Its tests ran once on the old behaviour: the 14 that need the mend failed
+  (four of `Retained`, ten of `RetainedRead`), and the two of what it already
+  did passed, `Retained.AReadOfManyPagesIsWhole` and
+  `Retained.TopicsPastAsciiAreKeptThroughARestart`. Once with the mend: 16
+  passed of 16.
+- The whole suite once, release, Dannan 0.14.1 and Dagda 0.8.2: 326 passed
+  of 326, 6 disabled. It ran with `char` unsigned, as arm64 has it.
+
 ## 2026-12-11: a takeover missed behind a head notice
 
 - Dagda's current view can be older than the head a notice names, so a read

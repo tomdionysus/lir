@@ -46,39 +46,38 @@ the two that wait for Dannan 0.15.0 fail. The whole suite runs next on Dagda
 0.8.5, the third takeover test counted there.
 
 **Now, before 0.3.0, with nothing to wait for:**
-1. Next: on `feature/retained`, tell the client when retained messages cannot be
-   read (Decisions, 2026-12-11; built as `2026-11-23-retained.md` says, "When
-   a read fails"), tests first; then merge it up. `../lir-wt-bounds` is on that
-   branch with, uncommitted, the contract, the tests
-   (`Retained.AReadThat*`, `AReadNoLongerWanted*`, `APayloadsObject*`,
-   `AReadOfManyPagesIsWhole`, and all of `RetainedRead`), the mend
-   (`retained.cpp`, `link.cpp`) and `docs/contract.md`. The tests ran once
-   on the old behaviour (2026-12-11): the 14 that need the mend failed, the
-   two of what it already did passed. The mend is now in `src-ret` on the
-   build node (`view-ret.sh`), not yet built: those tests once, green, then
-   the suite once; then the commit and the merges up. Dagda opens a
-   space once in a node's run, so a test that needs one not open restarts the
-   node (`StoreCluster::opens_retained`, `retained_limits`).
+1. Next: merge `feature/retained` (`90bf26b`: the client is told when its
+   retained messages cannot be read) up into `feature/client-ids`, then
+   client-bounds and suback-bound. The first merge is under way, uncommitted,
+   in `../lir-wt-clientids`: both conflicts are resolved (`store_cluster.h`,
+   `tools/lir_node.cpp`). Left to do in `broker_retained_test.cpp`:
+   `ToldClient` passes `cluster.client_ids`, and a test that restarts a node
+   waits for `claiming` as well as `opened` before a client connects. Then a
+   release build and, once each, its `Retained*`, `ClientIds` and `Link`
+   tests. The whole suite waits for Dagda 0.8.5. Then tell the coordinator.
 2. Tests of a topic and a client id past ASCII, through write, read and
-   restart. The topic's is written on `feature/retained`
+   restart. The topic's is on `feature/retained`
    (`Retained.TopicsPastAsciiAreKeptThroughARestart`) and passes; the
-   client id's is to be written on `feature/client-ids`. One run of every
-   release gate has `char` signed and covers them: the hosted x86-64 job on the commit to be tagged, its failures read, or
-   `-fsigned-char` on a build node where that job cannot install a
-   dependency (the coordinator, 2026-12-11).
+   client id's is to be written on `feature/client-ids` after that merge (claim,
+   register read, takeover, restart on the kept store, read and takeover
+   again; its `Cluster` needs a way to give `keeps_backend`). One run of every
+   release gate has `char` signed and covers them: the hosted x86-64 job on
+   the commit to be tagged, its failures read, or `-fsigned-char` on a build
+   node where that job cannot install a dependency (the coordinator,
+   2026-12-11).
 
 **Branches**, each cut from the one before, on Dannan 0.14.1 and Dagda 0.8.2:
 
 | Branch | Tip | Waits for |
 |---|---|---|
 | `develop` (no Dagda) | 287 of 287 on arm64 and x86-64 | - |
-| `feature/retained` | `9479a6b` | Dagda 0.8.5 |
+| `feature/retained` | `90bf26b` | Dagda 0.8.5 |
 | `feature/client-ids` | `86117a1` | Dagda 0.8.5 |
 | `feature/client-bounds`, from client-ids | `03e579a` | client-ids merged |
 | `feature/suback-bound`, from client-ids | `33d1312` | Dannan 0.15.0 |
 
-The first three take turns in `../lir-wt-bounds`; suback-bound is in
-`../lir-wt-clientids`. Tests expected to fail until then:
+They take turns in two worktrees: `../lir-wt-bounds` is on retained and
+`../lir-wt-clientids` on client-ids, the merge under way. Tests expected to fail until then:
 `ClientIds.AfterAHealTheOlderConnectionEnds` on Dagda 0.8.2 (its defect), and
 `Delivery.ASlowPeerIsNamed` and `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`,
 on suback-bound only, before Dannan 0.15.0.
