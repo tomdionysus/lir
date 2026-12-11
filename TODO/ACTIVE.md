@@ -49,18 +49,16 @@ the two that wait for Dannan 0.15.0 fail. The whole suite runs next on Dagda
 1. Next: merge `feature/retained` (`90bf26b`: the client is told when its
    retained messages cannot be read) up into `feature/client-ids`, then
    client-bounds and suback-bound. The first merge is under way, uncommitted,
-   in `../lir-wt-clientids`: both conflicts are resolved (`store_cluster.h`,
-   `tools/lir_node.cpp`). Left to do in `broker_retained_test.cpp`:
-   `ToldClient` passes `cluster.client_ids`, and a test that restarts a node
-   waits for `claiming` as well as `opened` before a client connects. Then a
-   release build and, once each, its `Retained*`, `ClientIds` and `Link`
-   tests. The whole suite waits for Dagda 0.8.5. Then tell the coordinator.
+   in `../lir-wt-clientids`: conflicts resolved, tests adapted, staged, not
+   built. It needs a release build and, once each, its `Retained*`,
+   `ClientIds`, `Link` and `Delivery` tests. The whole suite waits for Dagda
+   0.8.5. Then tell the coordinator.
 2. Tests of a topic and a client id past ASCII, through write, read and
    restart. The topic's is on `feature/retained`
    (`Retained.TopicsPastAsciiAreKeptThroughARestart`) and passes; the
-   client id's is to be written on `feature/client-ids` after that merge (claim,
-   register read, takeover, restart on the kept store, read and takeover
-   again; its `Cluster` needs a way to give `keeps_backend`). One run of every
+   client id's is written on `feature/client-ids`
+   (`ClientIds.ClientIdsPastAsciiAreKeptThroughARestart`), unstaged beside the
+   merge and not run; it goes in as its own commit. One run of every
    release gate has `char` signed and covers them: the hosted x86-64 job on
    the commit to be tagged, its failures read, or `-fsigned-char` on a build
    node where that job cannot install a dependency (the coordinator,
