@@ -8,6 +8,7 @@
 #pragma once
 
 #include <boost/asio/any_io_executor.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -25,10 +26,13 @@ class ClientIds {
     std::string why;
   };
 
+  // The longest client id that can be claimed; the link refuses a longer one.
+  static constexpr size_t client_id_max_bytes = 8192;
+
   virtual ~ClientIds() = default;
 
-  // Claims `client_id` for a new connection, after any other connection
-  // with it [MQTT-3.1.4-3]. `done` is posted to `executor`, never called
+  // Claims `client_id`, of 1 to client_id_max_bytes bytes, for a new
+  // connection, after any other connection with it [MQTT-3.1.4-3]. `done` is posted to `executor`, never called
   // inline, with what it came to; once claimed, `taken` is posted to
   // `executor`, at most once, when a later connection anywhere holds the
   // client id. The token names the claim to release(). Waits on nothing.

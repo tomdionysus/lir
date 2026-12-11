@@ -29,6 +29,9 @@ struct ConnectionTokenTag {};
 
 constexpr int64_t nanoseconds_per_millisecond = 1'000'000;
 
+// A client id is its register's key.
+static_assert(contract::ClientIds::client_id_max_bytes <= dagda::heads::TreeLimits{}.key_max_bytes);
+
 // A register's value: a token of the connection that holds the client id,
 // made for it alone. The register's version names the node that wrote it.
 std::vector<uint8_t> owner_token() {
