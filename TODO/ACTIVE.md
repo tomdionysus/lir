@@ -41,11 +41,9 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **State (2026-12-11).** The missed takeover is fixed on `feature/client-ids`
 and merged into both branches cut from it (`COMPLETED.md`, 2026-12-11).
-client-bounds has passed its tests since the merge; suback-bound is next, its
-release build with its client id, link and delivery tests once, on a claim of
-its own (`/root/lir-work/view/view-sb.sh` on a build node, source in
-`src-sb`). The whole suite runs next on Dagda 0.8.5, the third takeover test
-counted there.
+Both have had their client id, link and delivery tests since the merge; only
+the two that wait for Dannan 0.15.0 fail. The whole suite runs next on Dagda
+0.8.5, the third takeover test counted there.
 
 **Now, before 0.3.0, with nothing to wait for:**
 1. Next: on `feature/retained`, tell the client when retained messages cannot be
@@ -63,8 +61,8 @@ counted there.
 2. Tests of a topic and a client id past ASCII, through write, read and
    restart. The topic's is written on `feature/retained`
    (`Retained.TopicsPastAsciiAreKeptThroughARestart`), not yet run; the
-   client id's is to be written on `feature/client-ids`. One run of every release gate has `char` signed and covers them:
-   the hosted x86-64 job on the commit to be tagged, its failures read, or
+   client id's is to be written on `feature/client-ids`. One run of every
+   release gate has `char` signed and covers them: the hosted x86-64 job on the commit to be tagged, its failures read, or
    `-fsigned-char` on a build node where that job cannot install a
    dependency (the coordinator, 2026-12-11).
 

@@ -33,6 +33,9 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 - `feature/client-bounds` at `03e579a`, release, Dannan 0.14.1 and Dagda
   0.8.2, its client id, link and delivery tests once, without the heal test
   that Dagda 0.8.2 fails: 125 passed of 125.
+- `feature/suback-bound` at `33d1312`, the same build and selection: 120
+  passed of 122. The two that failed, `Delivery.ASlowPeerIsNamed` and
+  `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, wait for Dannan 0.15.0.
 
 ## 2026-12-11: the plan cut to the current state
 
