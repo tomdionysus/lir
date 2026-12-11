@@ -7,9 +7,12 @@
 
 #include "lir/broker/client_ids.h"
 
+#include <algorithm>
 #include <atomic>
 #include <boost/asio/post.hpp>
 #include <boost/asio/strand.hpp>
+#include <chrono>
+#include <cstddef>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -32,6 +35,8 @@ constexpr int64_t nanoseconds_per_millisecond = 1'000'000;
 // A client id is its register's key.
 static_assert(contract::ClientIds::client_id_max_bytes <= dagda::heads::TreeLimits{}.key_max_bytes);
 
+static_assert(ClientIdSpace::owner_token_bytes == 2 * sizeof(dannan::identity::RandomId<ConnectionTokenTag>::bytes));
+
 // A register's value: a token of the connection that holds the client id,
 // made for it alone. The register's version names the node that wrote it.
 std::vector<uint8_t> owner_token() {
@@ -52,41 +57,137 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     std::optional<dagda::heads::RegisterVersion> version;
     boost::asio::any_io_executor executor;
     std::function<void()> taken;
+    // Before its version was known, its register was seen absent or another's.
+    bool questioned = false;
+
+    size_t bytes() const { return client_id.size() + owner.size(); }
+  };
+  // A claim that is not yet in a commit.
+  struct Waiting {
+    std::function<void(Claim)> done;
+    dannan::contract::TimePoint since;
   };
 
-  Inner(dagda::Context& context, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
-      : store(context), time(clock), strand(boost::asio::make_strand(std::move(executor))), logger(std::move(scoped)), limits(given) {}
+  Inner(dagda::Context& context, Commit commits, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
+      : store(context),
+        commit(std::move(commits)),
+        time(clock),
+        strand(boost::asio::make_strand(std::move(executor))),
+        logger(std::move(scoped)),
+        limits(given) {}
 
   int64_t expires() const { return store.registers().now() + limits.expiry.count() * nanoseconds_per_millisecond; }
 
   void claim(uint64_t token, Live live, std::function<void(Claim)> done) {
-    if (!space) {
-      return boost::asio::post(live.executor, [done = std::move(done)] { done({false, "the client ids' space is not open on this node"}); });
+    const auto refused = [&](std::string why, bool busy) {
+      boost::asio::post(live.executor, [done = std::move(done), why = std::move(why), busy] { done({false, why, busy}); });
+    };
+    if (!space) return refused("the client ids' space is not open on this node", false);
+    if (stopping()) return refused("the node is stopping", false);
+    const auto bytes = live.bytes();
+    // With no commit under way none waits, and this one goes at once.
+    if (committing && (waiting.size() >= limits.claims_waiting || waiting_bytes + bytes > limits.bytes_waiting)) {
+      logger.debug("client id " + live.client_id + " was refused: too many claims are waiting");
+      return refused("too many client ids are waiting to be claimed", true);
     }
-    const auto client_id = live.client_id;
-    auto ops = std::vector<dagda::heads::RegisterOp>{dagda::heads::RegisterOp::put(client_id, live.owner, {}, expires())};
-    live_by_id[client_id].insert(token);
+    live_by_id[live.client_id].insert(token);
     connections.emplace(token, std::move(live));
+    waiting.emplace(token, Waiting{std::move(done), time.now()});
+    waiting_bytes += bytes;
+    next_commit();
+    if (!waiting.empty() && !wait_armed) arm_wait(limits.wait);
+  }
+
+  // One commit of claims or of the refresh is under way at a time. The claims
+  // waiting and the refresh's pieces take turns, so neither holds the other
+  // up for more than one commit.
+  void next_commit() {
+    if (committing || stopping()) return;
+    if (!refreshing.empty() && (waiting.empty() || claims_last) && commit_refresh()) return;
+    if (!waiting.empty()) commit_claims();
+  }
+
+  void commit_ended(bool of_claims) {
+    committing = false;
+    claims_last = of_claims;
+    next_commit();
+  }
+
+  // Those waiting, in order, up to a commit's bounds and one for a client id:
+  // of two puts of one key Dagda keeps the later and says nothing. The puts
+  // have no condition, so no claim fails another.
+  void commit_claims() {
+    std::map<std::string, std::pair<uint64_t, std::function<void(Claim)>>> batch;
+    std::vector<dagda::heads::RegisterOp> ops;
+    size_t bytes = 0;
+    const auto until = expires();
+    for (auto it = waiting.begin(); it != waiting.end() && batch.size() < limits.claims_per_commit;) {
+      const auto& live = connections.at(it->first);
+      if (batch.contains(live.client_id)) {
+        ++it;
+        continue;
+      }
+      if (!batch.empty() && bytes + live.bytes() > limits.bytes_per_commit) break;
+      bytes += live.bytes();
+      ops.push_back(dagda::heads::RegisterOp::put(live.client_id, live.owner, {}, until));
+      batch.emplace(live.client_id, std::pair(it->first, std::move(it->second.done)));
+      it = waiting.erase(it);
+    }
+    waiting_bytes -= bytes;
+    committing = true;
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand,
-                             [self, token, client_id, done = std::move(done)](dagda::RegisterEvidence evidence) {
-                               auto it = self->connections.find(token);
-                               if (!evidence.mutation.finished) {
-                                 self->logger.warn("client id " + client_id + " was not claimed: " + evidence.mutation.why);
-                                 if (it == self->connections.end()) return;
-                                 auto executor = it->second.executor;
-                                 self->forget(token);
-                                 return boost::asio::post(executor, [done, why = evidence.mutation.why] { done({false, why}); });
-                               }
-                               ++self->claimed;
-                               if (it == self->connections.end()) return;  // released meanwhile
-                               if (const auto written = evidence.written.find(client_id); written != evidence.written.end())
-                                 it->second.version = written->second;
-                               boost::asio::post(it->second.executor, [done] { done({true, {}}); });
-                               // A later claim may already be in a notice read while this one was in
-                               // flight: what the view holds now decides.
-                               self->check(token);
-                             });
+    commit(*space, std::move(ops), limits.commit, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) {
+      if (!evidence.mutation.finished) self->logger.warn(std::to_string(batch.size()) + " client ids were not claimed: " + evidence.mutation.why);
+      for (const auto& [client_id, claim] : batch) {
+        const auto& [token, done] = claim;
+        const auto it = self->connections.find(token);
+        if (it == self->connections.end()) continue;  // released meanwhile
+        if (!evidence.mutation.finished) {
+          self->refuse(token, done, evidence.mutation.why);
+          continue;
+        }
+        if (const auto written = evidence.written.find(client_id); written != evidence.written.end()) it->second.version = written->second;
+        boost::asio::post(it->second.executor, [done] { done({true, {}}); });
+        // A later claim may have been in a notice read while this one was in
+        // flight: what the view holds now decides.
+        if (it->second.questioned) self->check(token);
+      }
+      if (evidence.mutation.finished) self->claimed += batch.size();
+      self->commit_ended(true);
+    });
+  }
+
+  void refuse(uint64_t token, std::function<void(Claim)> done, std::string why) {
+    auto executor = connections.at(token).executor;
+    forget(token);
+    boost::asio::post(executor, [done = std::move(done), why = std::move(why)] { done({false, why}); });
+  }
+
+  // Refuses the claims that began to wait at `before` or earlier.
+  void refuse_waiting(dannan::contract::TimePoint before, const std::string& why) {
+    std::vector<uint64_t> tokens;
+    for (const auto& [token, entry] : waiting)
+      if (entry.since <= before) tokens.push_back(token);
+    for (const auto token : tokens) refuse(token, std::move(waiting.at(token).done), why);
+  }
+
+  // One timer for all that wait, set for the oldest.
+  void arm_wait(std::chrono::milliseconds after) {
+    wait_armed = true;
+    std::weak_ptr<Inner> weak = shared_from_this();
+    time.after(after, [weak] {
+      if (auto self = weak.lock()) boost::asio::post(self->strand, [self] { self->waited(); });
+    });
+  }
+
+  void waited() {
+    wait_armed = false;
+    const auto now = time.now();
+    refuse_waiting(now - limits.wait, "the client id waited too long for a commit");
+    if (waiting.empty()) return;
+    auto oldest = now;
+    for (const auto& [token, entry] : waiting) oldest = std::min(oldest, entry.since);
+    arm_wait(std::chrono::ceil<std::chrono::milliseconds>(oldest + limits.wait - now));
   }
 
   // Reads the token's client id at the current view and applies it.
@@ -104,9 +205,13 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   // a read found it.
   void apply(uint64_t token, const std::optional<dagda::heads::Register>& found) {
     auto it = connections.find(token);
-    if (it == connections.end() || !it->second.version) return;
+    if (it == connections.end()) return;
     auto& live = it->second;
     const bool held = found && !found->tombstone && (!found->expires_ns || *found->expires_ns > store.registers().now());
+    if (!live.version) {
+      live.questioned = live.questioned || !held || found->value != live.owner;
+      return;
+    }
     if (!held) return reclaim(token);
     if (found->value == live.owner) {
       if (found->version() > *live.version) live.version = found->version();
@@ -132,7 +237,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     auto ops =
         std::vector<dagda::heads::RegisterOp>{dagda::heads::RegisterOp::put(client_id, live.owner, {}, expires(), dagda::heads::RegisterExpect::absent())};
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id](dagda::RegisterEvidence evidence) {
+    commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id](dagda::RegisterEvidence evidence) {
       if (evidence.conflict) return self->apply(token, evidence.found);
       if (!evidence.mutation.finished) return self->logger.warn("client id " + client_id + " was not claimed again: " + evidence.mutation.why);
       auto it = self->connections.find(token);
@@ -149,6 +254,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
       ids->second.erase(token);
       if (ids->second.empty()) live_by_id.erase(ids);
     }
+    if (waiting.erase(token) > 0) waiting_bytes -= it->second.bytes();
     connections.erase(it);
   }
 
@@ -228,61 +334,73 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     });
   }
 
-  // Every live connection's register put again with a new expiry, in one
-  // commit, each only if it still holds this node's version. Of two live
-  // connections with one client id, only the later is refreshed: the
-  // other is about to be told it was taken.
+  // Every live connection's register put again with a new expiry, each only
+  // if it still holds this node's version. Of two live connections with one
+  // client id, only the later is refreshed: the other is about to be told it
+  // was taken.
   void refresh() {
     if (stopping()) return;
-    std::map<std::string, uint64_t> newest;
     for (const auto& [token, live] : connections) {
       if (!live.version) continue;
-      auto [it, added] = newest.emplace(live.client_id, token);
+      auto [it, added] = refreshing.emplace(live.client_id, token);
       if (!added && *connections.at(it->second).version < *live.version) it->second = token;
     }
-    if (newest.empty()) return arm_refresh();
-    commit_refresh(std::move(newest));
+    if (refreshing.empty()) return arm_refresh();
+    next_commit();
   }
 
-  void commit_refresh(std::map<std::string, uint64_t> batch) {
+  // The refresh's next piece, within a commit's bounds. False when none of
+  // what was left is still live, and the refresh is over.
+  bool commit_refresh() {
+    std::map<std::string, uint64_t> batch;
     std::vector<dagda::heads::RegisterOp> ops;
+    size_t bytes = 0;
     const auto until = expires();
-    for (const auto& [client_id, token] : batch) {
-      const auto& live = connections.at(token);
-      ops.push_back(dagda::heads::RegisterOp::put(client_id, live.owner, {}, until, dagda::heads::RegisterExpect::at(*live.version)));
+    while (!refreshing.empty() && batch.size() < limits.claims_per_commit) {
+      const auto first = refreshing.begin();
+      const auto it = connections.find(first->second);
+      if (it == connections.end()) {
+        refreshing.erase(first);
+        continue;
+      }
+      const auto& live = it->second;
+      if (!batch.empty() && bytes + live.bytes() > limits.bytes_per_commit) break;
+      bytes += live.bytes();
+      ops.push_back(dagda::heads::RegisterOp::put(live.client_id, live.owner, {}, until, dagda::heads::RegisterExpect::at(*live.version)));
+      batch.insert(refreshing.extract(first));
     }
+    if (batch.empty()) {
+      arm_refresh();
+      return false;
+    }
+    committing = true;
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) mutable {
+    commit(*space, std::move(ops), limits.commit, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) mutable {
       if (evidence.conflict) {
         // All or nothing: the key whose condition failed is applied as found,
-        // and the rest, still live, are committed again.
-        const auto it = batch.find(*evidence.conflict);
-        if (it == batch.end()) {
+        // and the rest are put again in the next piece.
+        if (const auto it = batch.find(*evidence.conflict); it != batch.end()) {
+          const auto token = it->second;
+          batch.erase(it);
+          self->apply(token, evidence.found);
+          self->refreshing.merge(batch);
+        } else {
           self->logger.warn("the client ids' refresh conflicted on a key it did not write: " + *evidence.conflict);
-          return self->arm_refresh();
         }
-        const auto token = it->second;
-        batch.erase(it);
-        self->apply(token, evidence.found);
-        std::erase_if(batch, [&](const auto& entry) {
-          const auto live = self->connections.find(entry.second);
-          return live == self->connections.end() || !live->second.version;
-        });
-        if (batch.empty()) return self->arm_refresh();
-        return self->commit_refresh(std::move(batch));
+      } else if (!evidence.mutation.finished) {
+        self->logger.warn(std::to_string(batch.size()) + " client ids were not refreshed: " + evidence.mutation.why);
+      } else {
+        ++self->refreshed;
+        for (const auto& [client_id, version] : evidence.written) {
+          const auto it = batch.find(client_id);
+          if (it == batch.end()) continue;
+          if (auto live = self->connections.find(it->second); live != self->connections.end()) live->second.version = version;
+        }
       }
-      if (!evidence.mutation.finished) {
-        self->logger.warn("the client ids were not refreshed: " + evidence.mutation.why);
-        return self->arm_refresh();
-      }
-      ++self->refreshed;
-      for (const auto& [client_id, version] : evidence.written) {
-        const auto it = batch.find(client_id);
-        if (it == batch.end()) continue;
-        if (auto live = self->connections.find(it->second); live != self->connections.end()) live->second.version = version;
-      }
-      self->arm_refresh();
+      if (self->refreshing.empty()) self->arm_refresh();
+      self->commit_ended(false);
     });
+    return true;
   }
 
   bool stopping() {
@@ -291,6 +409,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   }
 
   dagda::Context& store;
+  const Commit commit;
   dannan::Time& time;
   boost::asio::strand<boost::asio::any_io_executor> strand;
   dannan::status::ScopedLogger logger;
@@ -299,6 +418,14 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   std::map<uint64_t, Live> connections;
   std::map<std::string, std::set<uint64_t>> live_by_id;
   std::deque<dagda::heads::HeadMoved> notices;
+  // By token, the order the claims were made in; every token is live.
+  std::map<uint64_t, Waiting> waiting;
+  size_t waiting_bytes = 0;
+  bool wait_armed = false;
+  // What the refresh has still to put again.
+  std::map<std::string, uint64_t> refreshing;
+  bool committing = false;
+  bool claims_last = false;
   std::atomic<uint64_t> next_token{1};
   std::atomic<uint64_t> claimed{0};
   std::atomic<uint64_t> taken{0};
@@ -311,14 +438,24 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   uint64_t watch = 0;
 };
 
-ClientIdSpace::ClientIdSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger,
-                             Limits limits)
-    : _inner(std::make_shared<Inner>(store, time, std::move(executor), std::move(logger), limits)) {}
+ClientIdSpace::Commit ClientIdSpace::commits_of(dagda::Context& store) {
+  return [&store](const dagda::heads::SpaceId& space, std::vector<dagda::heads::RegisterOp> ops, std::chrono::milliseconds deadline,
+                  boost::asio::any_io_executor executor, dagda::Context::Registers::Committed done) {
+    store.registers().commit(space, std::move(ops), deadline, std::move(executor), std::move(done));
+  };
+}
+
+ClientIdSpace::ClientIdSpace(dagda::Context& store, Commit commit, dannan::Time& time, boost::asio::any_io_executor executor,
+                             dannan::status::ScopedLogger logger, Limits limits)
+    : _inner(std::make_shared<Inner>(store, std::move(commit), time, std::move(executor), std::move(logger), limits)) {}
 
 ClientIdSpace::~ClientIdSpace() {
-  std::lock_guard lock(_inner->mutex);
-  _inner->stopped = true;
-  if (_inner->watched) _inner->store.heads().unwatch(*_inner->watched, _inner->watch);
+  {
+    std::lock_guard lock(_inner->mutex);
+    _inner->stopped = true;
+    if (_inner->watched) _inner->store.heads().unwatch(*_inner->watched, _inner->watch);
+  }
+  boost::asio::post(_inner->strand, [inner = _inner] { inner->refuse_waiting(inner->time.now(), "the node is stopping"); });
 }
 
 void ClientIdSpace::open(std::function<void(dagda::SpaceOpened)> done) {

@@ -7,12 +7,16 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "lir/broker/client_ids.h"
+#include "lir/test/fixtures/queued_commits.h"
 #include "lir/test/fixtures/store_cluster.h"
 
 // One connection per client id on Dagda's register map
@@ -28,8 +32,8 @@ using test::publish_of;
 namespace reason = mqtt::reason;
 
 struct Cluster : test::StoreCluster {
-  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}, std::optional<size_t> slow_node = {})
-      : test::StoreCluster(size, {}, 1, test::Cluster::faults(), limits, slow_node) {}
+  explicit Cluster(size_t size, ClientIdSpace::Limits limits = {}, std::optional<size_t> slow_node = {}, Commits commits = {})
+      : test::StoreCluster(size, {}, 1, test::Cluster::faults(), limits, slow_node, std::move(commits)) {}
   contract::AllowAll authenticator;
 };
 
@@ -38,7 +42,8 @@ class Client : public test::LinkClient {
   Client(Cluster& cluster, size_t node, Version version = Version::v5) : Client(cluster, node, *cluster.client_ids.at(node), version) {}
   Client(Cluster& cluster, size_t node, contract::ClientIds& client_ids, Version version = Version::v5)
       : test::LinkClient(cluster.world.io, cluster.stepper(), *cluster.deliveries.at(node), *cluster.retained.at(node), client_ids, cluster.authenticator,
-                         cluster.nodes.node(node).context(), version) {}
+                         cluster.nodes.node(node).context(), version),
+        speaks(version) {}
   ~Client() { link->closed(); }
 
   mqtt::Connack connect_as(std::string client_id) {
@@ -46,7 +51,17 @@ class Client : public test::LinkClient {
     packet.client_id = std::move(client_id);
     return connect(packet);
   }
+  // As connect_as, not waiting for the answer.
+  void begin(std::string client_id) {
+    mqtt::Connect packet;
+    packet.version = speaks;
+    packet.client_id = std::move(client_id);
+    send(packet);
+  }
+  uint8_t answer() { return expect<mqtt::Connack>().reason; }
   bool open() const { return !connection->closed; }
+
+  const Version speaks;
 };
 
 // Seconds, so a test can watch a refresh and an expiry pass.
@@ -283,8 +298,8 @@ TEST(ClientIds, AKeyReadAbsentIsClaimedAgain) {
 TEST(ClientIds, ARegisterNotWrittenRefusesTheConnect) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
-  ClientIdSpace unopened(cluster.stores->api(0), cluster.nodes.node(0).context().time(), cluster.world.io.get_executor(),
-                         cluster.nodes.node(0).context().logger("lir.clients"));
+  ClientIdSpace unopened(cluster.stores->api(0), ClientIdSpace::commits_of(cluster.stores->api(0)), cluster.nodes.node(0).context().time(),
+                         cluster.world.io.get_executor(), cluster.nodes.node(0).context().logger("lir.clients"));
   Client five(cluster, 0, unopened);
   EXPECT_EQ(five.connect_as("c").reason, reason::server_unavailable);
   EXPECT_TRUE(five.closes());
@@ -322,6 +337,353 @@ TEST(ClientIds, MQTT_3_1_3_8_AClientIdTooLongToClaimIsRefused) {
   EXPECT_TRUE(three.closes());
   Client after(cluster, 0);
   EXPECT_EQ(after.connect_as("c").reason, reason::success);
+}
+
+// Claims joined in one commit (TODO/2026-12-11-joined-claims.md), each commit
+// taking 25 ms of the world's time.
+using test::QueuedCommits;
+using Keys = std::vector<std::string>;
+
+std::string burst_id(size_t i) { return "burst-" + std::to_string(i); }
+
+// `count` clients connecting at once: how many were accepted.
+size_t burst(Cluster& cluster, std::vector<std::unique_ptr<Client>>& clients, size_t count) {
+  for (size_t i = 0; i < count; ++i) clients.push_back(std::make_unique<Client>(cluster, 0));
+  for (size_t i = 0; i < count; ++i) clients[i]->begin(burst_id(i));
+  size_t accepted = 0;
+  for (auto& client : clients) accepted += client->answer() == reason::success ? 1 : 0;
+  return accepted;
+}
+
+// One by one, 1000 commits of 25 ms take 25 s, past the 10 s a claim has. No
+// client's leaving is a commit.
+TEST(ClientIds, AThousandConnectsAtOnceAreAccepted) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  std::vector<std::unique_ptr<Client>> clients;
+  EXPECT_EQ(burst(cluster, clients, 1000), 1000u);
+  EXPECT_LE(commits.asked.size(), 3u);
+  const auto made = commits.asked.size();
+  clients.clear();
+  cluster.settle();
+  EXPECT_EQ(commits.asked.size(), made);
+  EXPECT_EQ(cluster.client_ids[0]->claimed(), 1000u);
+}
+
+// The same after a restart of the node, when each client id has a register
+// already.
+TEST(ClientIds, AThousandConnectsAtOnceWithTheirRegistersHeldAreAccepted) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  auto& api = cluster.stores->api(0);
+  std::vector<dagda::heads::RegisterOp> earlier;
+  for (size_t i = 0; i < 1000; ++i) earlier.push_back(dagda::heads::RegisterOp::put(burst_id(i), {1}));
+  std::optional<dagda::RegisterEvidence> written;
+  api.registers().commit(api.heads().id_of(client_id_space), std::move(earlier), 30s, cluster.world.io.get_executor(),
+                         [&](dagda::RegisterEvidence evidence) { written = std::move(evidence); });
+  ASSERT_TRUE(cluster.run([&] { return written.has_value(); }));
+  ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
+  std::vector<std::unique_ptr<Client>> clients;
+  EXPECT_EQ(burst(cluster, clients, 1000), 1000u);
+  EXPECT_LE(commits.asked.size(), 3u);
+  EXPECT_EQ(cluster.client_ids[0]->taken(), 0u);
+}
+
+// A client alone waits for no other: its claim is in a commit with no time
+// passed.
+TEST(ClientIds, AConnectAloneIsCommittedAtOnce) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  Client client(cluster, 0);
+  const auto before = cluster.nodes.node(0).context().time().now();
+  client.begin("c");
+  ASSERT_TRUE(cluster.run([&] { return !commits.asked.empty(); }));
+  EXPECT_TRUE(commits.asked[0].at == before);
+  EXPECT_EQ(client.answer(), reason::success);
+}
+
+// Two claims of one client id are never in one commit, which would keep the
+// later and say nothing: both are accepted, in order, and the first is then
+// taken over.
+TEST(ClientIds, TwoConnectsWaitingWithOneClientIdAreCommittedInOrder) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  QueuedCommits::Hold hold(commits);
+  Client other(cluster, 0);
+  other.begin("other");
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() == 1; }));
+  Client first(cluster, 0);
+  first.begin("c");
+  cluster.settle();
+  Client second(cluster, 0);
+  second.begin("c");
+  cluster.settle();
+  hold.release();
+  EXPECT_EQ(other.answer(), reason::success);
+  EXPECT_EQ(first.answer(), reason::success);
+  EXPECT_EQ(second.answer(), reason::success);
+  EXPECT_EQ(first.expect<mqtt::Disconnect>().reason, reason::session_taken_over);
+  EXPECT_TRUE(second.quiet());
+  EXPECT_TRUE(second.open());
+  ASSERT_EQ(commits.asked.size(), 3u);
+  EXPECT_EQ(commits.asked[1].keys, Keys{"c"});
+  EXPECT_EQ(commits.asked[2].keys, Keys{"c"});
+}
+
+TEST(ClientIds, NoConnackComesBeforeItsCommitHasFinished) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  QueuedCommits::Hold hold(commits);
+  Client one(cluster, 0), two(cluster, 0), three(cluster, 0);
+  one.begin("one");
+  two.begin("two");
+  three.begin("three");
+  EXPECT_TRUE(one.quiet());
+  EXPECT_TRUE(two.quiet());
+  EXPECT_TRUE(three.quiet());
+  EXPECT_EQ(commits.asked.size(), 1u);
+  hold.release();
+  EXPECT_EQ(one.answer(), reason::success);
+  EXPECT_EQ(two.answer(), reason::success);
+  EXPECT_EQ(three.answer(), reason::success);
+  EXPECT_EQ(commits.asked.size(), 2u);
+}
+
+TEST(ClientIds, ACommitNotFinishedRefusesItsOwnClaimsOnly) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  commits.refused = {1};
+  QueuedCommits::Hold hold(commits);
+  Client before(cluster, 0), one(cluster, 0), two(cluster, 0), after(cluster, 0);
+  before.begin("before");
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() == 1; }));
+  one.begin("one");
+  two.begin("two");
+  cluster.settle();
+  hold.release();
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() == 2; }));
+  after.begin("after");
+  EXPECT_EQ(before.answer(), reason::success);
+  EXPECT_EQ(one.answer(), reason::server_unavailable);
+  EXPECT_EQ(two.answer(), reason::server_unavailable);
+  EXPECT_EQ(after.answer(), reason::success);
+}
+
+// Dagda may land a commit past its deadline, before the next one starts. The
+// refused connection's claim does not end the newer one.
+TEST(ClientIds, ACommitThatLandsLateDoesNotEndTheNextConnection) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  commits.late = {0};
+  Client older(cluster, 0);
+  older.begin("c");
+  EXPECT_EQ(older.answer(), reason::server_unavailable);
+  Client newer(cluster, 0);
+  newer.begin("c");
+  EXPECT_EQ(newer.answer(), reason::success);
+  EXPECT_TRUE(newer.quiet());
+  EXPECT_TRUE(newer.open());
+  EXPECT_EQ(cluster.client_ids[0]->taken(), 0u);
+}
+
+// Past either bound of the claims waiting a CONNECT is told at once that the
+// server is busy, 3.1.1 with return code 3; those waiting are accepted, and so
+// is the client when it tries again.
+void refuses_past(ClientIdSpace::Limits limits, const std::string& id) {
+  QueuedCommits commits;
+  Cluster cluster(1, limits, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  QueuedCommits::Hold hold(commits);
+  std::vector<std::unique_ptr<Client>> waiting;
+  for (size_t i = 0; i < 4; ++i) {
+    waiting.push_back(std::make_unique<Client>(cluster, 0));
+    waiting.back()->begin(id + std::to_string(i));
+    cluster.settle(50ms);
+  }
+  // The first is in the commit under way; three wait.
+  ASSERT_EQ(commits.asked.size(), 1u);
+  Client five(cluster, 0);
+  five.begin(id + "5");
+  EXPECT_EQ(five.answer(), reason::server_busy);
+  EXPECT_TRUE(five.closes());
+  Client three(cluster, 0, Version::v3_1_1);
+  three.begin(id + "6");
+  EXPECT_EQ(three.answer(), 3);
+  EXPECT_TRUE(three.closes());
+  hold.release();
+  for (auto& client : waiting) EXPECT_EQ(client->answer(), reason::success);
+  Client again(cluster, 0);
+  again.begin(id + "5");
+  EXPECT_EQ(again.answer(), reason::success);
+}
+
+TEST(ClientIds, PastTheClaimsWaitingAConnectIsToldTheServerIsBusy) {
+  ClientIdSpace::Limits limits;
+  limits.claims_per_commit = 2;
+  limits.claims_waiting = 3;
+  refuses_past(limits, "c");
+}
+
+TEST(ClientIds, PastTheBytesWaitingAConnectIsToldTheServerIsBusy) {
+  ClientIdSpace::Limits limits;
+  limits.bytes_per_commit = 2500;
+  limits.bytes_waiting = 3500;  // three claims of 1000 bytes and a token
+  refuses_past(limits, std::string(1000, 'c'));
+}
+
+// A commit holds no more than either of its bounds.
+TEST(ClientIds, ACommitHoldsNoMoreThanItsBounds) {
+  ClientIdSpace::Limits by_count;
+  by_count.claims_per_commit = 2;
+  ClientIdSpace::Limits by_bytes;
+  by_bytes.bytes_per_commit = 2500;
+  for (const auto& limits : {by_count, by_bytes}) {
+    QueuedCommits commits;
+    Cluster cluster(1, limits, {}, commits.commits());
+    ASSERT_TRUE(cluster.joined);
+    QueuedCommits::Hold hold(commits);
+    std::vector<std::unique_ptr<Client>> clients;
+    for (size_t i = 0; i < 6; ++i) {
+      clients.push_back(std::make_unique<Client>(cluster, 0));
+      clients.back()->begin(std::string(1000, 'c') + std::to_string(i));
+      cluster.settle(50ms);
+    }
+    hold.release();
+    for (auto& client : clients) EXPECT_EQ(client->answer(), reason::success);
+    std::vector<size_t> sizes;
+    for (const auto& commit : commits.asked) sizes.push_back(commit.keys.size());
+    EXPECT_EQ(sizes, (std::vector<size_t>{1, 2, 2, 1}));
+  }
+}
+
+// A claim not in a commit in time is refused, though the one under way has
+// not ended, and is in none after.
+TEST(ClientIds, AClaimThatWaitsTooLongIsRefused) {
+  QueuedCommits commits;
+  ClientIdSpace::Limits limits;
+  limits.wait = 200ms;
+  Cluster cluster(1, limits, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  QueuedCommits::Hold hold(commits);
+  Client one(cluster, 0);
+  one.begin("one");
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() == 1; }));
+  Client two(cluster, 0);
+  two.begin("two");
+  cluster.settle();
+  hold.release();
+  EXPECT_EQ(two.answer(), reason::server_unavailable);
+  EXPECT_TRUE(two.closes());
+  EXPECT_EQ(one.answer(), reason::success);
+  cluster.settle();
+  EXPECT_EQ(commits.asked.size(), 1u);
+}
+
+TEST(ClientIds, AClientGoneWhileItsClaimWaitsIsNotCommitted) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  QueuedCommits::Hold hold(commits);
+  Client one(cluster, 0);
+  one.begin("one");
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() == 1; }));
+  auto gone = std::make_unique<Client>(cluster, 0);
+  gone->begin("gone");
+  Client stays(cluster, 0);
+  stays.begin("stays");
+  cluster.settle();
+  gone.reset();
+  cluster.settle();
+  hold.release();
+  EXPECT_EQ(one.answer(), reason::success);
+  EXPECT_EQ(stays.answer(), reason::success);
+  ASSERT_EQ(commits.asked.size(), 2u);
+  EXPECT_EQ(commits.asked[1].keys, Keys{"stays"});
+}
+
+// Every claim is answered when the space is destroyed, as a node stops: those
+// waiting refused, the one under way by its commit.
+TEST(ClientIds, DestroyingTheSpaceAnswersTheClaimsWaiting) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  QueuedCommits::Hold hold(commits);
+  std::vector<std::optional<contract::ClientIds::Claim>> answers(3);
+  for (size_t i = 0; i < answers.size(); ++i)
+    cluster.client_ids[0]->claim(
+        burst_id(i), cluster.world.io.get_executor(), [&answers, i](contract::ClientIds::Claim claim) { answers[i] = std::move(claim); }, [] {});
+  cluster.settle();
+  EXPECT_EQ(commits.asked.size(), 1u);
+  cluster.client_ids[0].reset();
+  cluster.settle();
+  hold.release();
+  ASSERT_TRUE(cluster.run([&] { return answers[0] && answers[1] && answers[2]; }));
+  EXPECT_TRUE(answers[0]->claimed);
+  EXPECT_FALSE(answers[1]->claimed);
+  EXPECT_FALSE(answers[2]->claimed);
+  cluster.settle();
+  EXPECT_EQ(commits.asked.size(), 1u);
+}
+
+// A refresh past one commit's bound puts every client id again, a commit at a
+// time.
+TEST(ClientIds, ARefreshLargerThanACommitRefreshesEveryClientId) {
+  QueuedCommits commits;
+  auto limits = brief();
+  limits.claims_per_commit = 3;
+  Cluster cluster(1, limits, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  std::vector<std::unique_ptr<Client>> clients;
+  ASSERT_EQ(burst(cluster, clients, 7), 7u);
+  const auto from = cluster.world.now_ms();
+  // Past the expiry of every register as it was claimed.
+  ASSERT_TRUE(cluster.run([&] { return cluster.world.now_ms() - from > 5000; }));
+  std::map<std::string, size_t> puts;
+  size_t largest = 0;
+  for (const auto& commit : commits.asked) {
+    largest = std::max(largest, commit.keys.size());
+    if (!commit.conditional) continue;
+    for (const auto& key : commit.keys) ++puts[key];
+  }
+  EXPECT_EQ(largest, 3u);
+  EXPECT_EQ(puts.size(), 7u);
+  for (const auto& [key, count] : puts) EXPECT_GE(count, 2u) << key;
+  for (size_t i = 0; i < clients.size(); ++i) {
+    EXPECT_TRUE(held(cluster, 0, burst_id(i)).has_value()) << i;
+    EXPECT_TRUE(clients[i]->open()) << i;
+  }
+}
+
+// A CONNECT during a refresh of several commits is in the next one.
+TEST(ClientIds, AConnectDuringARefreshIsInTheNextCommit) {
+  QueuedCommits commits;
+  auto limits = brief();
+  limits.claims_per_commit = 2;
+  Cluster cluster(1, limits, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  std::vector<std::unique_ptr<Client>> clients;
+  ASSERT_EQ(burst(cluster, clients, 4), 4u);
+  ASSERT_TRUE(cluster.run([&] { return commits.idle(); }));
+  const auto refreshing = commits.asked.size();
+  QueuedCommits::Hold hold(commits);
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() > refreshing; }));
+  ASSERT_TRUE(commits.asked[refreshing].conditional);
+  Client client(cluster, 0);
+  client.begin("new");
+  cluster.settle(100ms);
+  hold.release();
+  EXPECT_EQ(client.answer(), reason::success);
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() >= refreshing + 3; }));
+  EXPECT_EQ(commits.asked[refreshing + 1].keys, Keys{"new"});
+  EXPECT_TRUE(commits.asked[refreshing + 2].conditional);
+  EXPECT_EQ(commits.asked[refreshing + 2].keys.size(), 2u);
 }
 
 // What a client sends before its CONNACK waits for the claim, then is read

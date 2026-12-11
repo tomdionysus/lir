@@ -126,6 +126,12 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   - topic aliases on a connection, 64 (`mqtt.topic_alias_maximum`);
   - a topic name, 4096 bytes (Dannan's bound); past it the connection ends;
   - a client id, 8192 bytes; past it CONNACK 0x85 (3.1.1: return code 2);
+  - CONNECTs waiting on a node for their client ids to be claimed, 3000, or
+    2 MiB of client ids with 32 bytes added to each
+    (`client_ids.claims_waiting`, `client_ids.bytes_waiting`); past either,
+    CONNACK 0x89, Server busy (3.1.1: return code 3), at once. Trying again
+    later is right. One that waits 5 s for its turn, or whose commit does not
+    finish in another 5 s, is told 0x88, Server unavailable (return code 3);
   - bytes waiting for a slow reader over TCP or TLS, 4 MiB; past it the
     connection is closed. Over WebSocket there is no such bound yet;
   - a SUBACK waits up to 5 s for the other nodes, then refuses the filter.
