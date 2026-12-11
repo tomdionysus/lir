@@ -1,7 +1,7 @@
 # Client ids claimed together
 
 Status: approved by the coordinator (2026-12-11), 0x89 included, with the six
-points under "The review". No code for it is written.
+points under "The review", and its bounds. No code for it is written.
 For 0.3.0. Changes `lir/broker/client_ids.*` on `feature/client-ids`.
 
 ## The fault
@@ -197,6 +197,38 @@ does not hold up the code.
 
 The delay needs a seam: `ClientIdSpace` is handed the commit as a function by
 the composition root, the store's own there, one that takes 25 ms in a test.
+
+## The code
+
+Worked out by reading `lir/broker/client_ids.*` (2026-12-11); not written.
+
+- `ClientIdSpace::Limits` gains the four bounds, `commit` (5 s, a commit's
+  deadline, the refresh's too) and `wait` (5 s, the longest before one). The
+  constructor takes the commit function after the store; `tools/lir_node.cpp`
+  hands it the store's.
+- The waiting claims are a map by token, so a released one is taken out at
+  once and the order is that in which claims were made. One pass over it
+  fills a commit: the first claim of each client id, stopping at the first
+  that passes a bound.
+- One function starts the next commit when none is under way: claims first,
+  or the refresh's next piece if the last commit was of claims. Each
+  piece's entries are looked at again when it is made; a conflict takes its
+  key out and the rest wait their turn.
+- One timer, for the oldest claim waiting, refuses those past `wait`.
+- Destroying the space refuses the claims waiting.
+- `contract::ClientIds::Claim` gains `busy`, which the link answers with 0x89.
+- After a commit each claim's register is read again today, one read a claim on
+  the thread that makes the commits. It is needed only when a change was
+  seen for that client id, with another owner or absent, while the claim had
+  no version: mark that, and read only those.
+- The tests' store cluster takes a wrapper for the commit function: first in,
+  first out, 25 ms of the world's time each, refusing what waited past its
+  deadline, then the real commit; it keeps the keys of each commit. The space
+  is tested through the cluster's own `ClientIdSpace`, since Dagda refuses a
+  second open on one node.
+- Settings `client_ids.claims_per_commit`, `.bytes_per_commit`,
+  `.claims_waiting`, `.bytes_waiting`, checked in `lir_settings`.
+- With it: `docs/contract.md` (the limits, 0x89), and the settings' own text.
 
 ## Found on the way
 

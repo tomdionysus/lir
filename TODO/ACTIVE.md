@@ -57,8 +57,9 @@ the claim is released when it ends.
      refresh of one commit at a time (point 8). Before 0.3.0 is tagged, the
      rows of 1, 100 and 1000 are measured again on three build machines, with
      clients connected and publishing.
-  3. The tests the design lists, seen to fail, then the code, on
-     `feature/client-ids`. First among them: 1000 CONNECTs at once with a
+  3. Next: the tests the design lists, seen to fail, then the code, on
+     `feature/client-ids`; its shape is in the design, "The code". Nothing
+     of it is written. First among the tests: 1000 CONNECTs at once with a
      commit fixed at 25 ms on a stepped clock, and the same after a restart.
 - **A client id over 8192 bytes ends the node**: the claim's register
   operation throws and nothing catches it (the throw is shown by test, the
@@ -68,11 +69,10 @@ the claim is released when it ends.
      0x85 from the link, which is in the worktree and not committed. The
      suite with the fix ran out of its time; the rest of it is running
      (`cid2.log`). When it passes, commit the fix and push both.
-  2. Every other place, on the branches and on `develop`, where a length from
-     the network reaches a Dagda call that throws (topics, user names,
-     response topics, will fields): the list goes to the coordinator, with the
-     test's result. One guard at the link for each; never a catch-all around the
-     strand, which would hide the next one. The list, by reading:
+  2. No other place, on the branches or on `develop`, lets a length from the
+     network reach a Dagda call that throws, by reading (accepted by the
+     coordinator, 2026-12-11). Never a catch-all around the strand, which
+     would hide the next one:
      - `develop` names no Dagda call at all.
      - Only building a `RegisterOp` throws for a length on the caller's
        thread. Dagda's commits, register reads, lists and changes catch
@@ -465,6 +465,11 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-11, the coordinator) The joined claims' bounds: 1000 claims and
+  1 MiB a commit, 3000 claims and 2 MiB waiting, all settable. Reason: a claim
+  must be in a commit within 5 s, so a queue that admits more only refuses it
+  later. The refresh goes one commit at a time between claims, or it would
+  hold every new CONNECT for seconds.
 - (2026-12-11, the coordinator) CONNECTs refused in a burst are fixed in
   0.3.0 by committing the waiting claims together; the 10 s deadline is not
   raised. Reason: "A restart that refuses most of its clients is a fault to
