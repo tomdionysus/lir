@@ -52,13 +52,14 @@ pushes or merges until he says so.
 - 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
   relayed): document `GET /retained`'s entry shape, `qos` and `retain`
   included; deliver retained repairs to subscribers, deletions included; a
-  gap signal on lost messages; retry `catch_up`.
+  gap signal on lost messages; retry `catch_up`. As recorded they ship with
+  wills, which 0.3.0 is held for; splitting them is the maintainer's to rule.
+  Detail: the coordinator's `ACTIVE.md`, Decisions of 2026-12-15, and the
+  Tir ML session.
 - `time-sync.target`, Wants and After, in the units (the coordinator).
 - A liblir release on Dannan 0.15, not waiting for 0.16 (the coordinator).
-  It says every release now needs the maintainer's fresh yes; asked whether
-  that is his, as it would replace the ruling of 2026-12-07.
-- Dagda 0.8.6 is staged, its apt signature to come. Asked whether the runs
-  planned on 0.8.5 move to it, and whether the forge hold is over.
+- The suite, the heal test and the 1/100/1000 rows planned on Dagda 0.8.5 run
+  on 0.8.6 instead, once it is on apt and not before (the coordinator).
 - No branch of Lir uses Dannan's agreement or its commit stamps, so the
   stamp fault in Dannan 0.15.0 does not reach it.
 
@@ -105,11 +106,13 @@ and `../lir-wt-clientids` on suback-bound, its merge staged. Tests expected to f
 on suback-bound only, before Dannan 0.15.0.
 
 **Holds in force:**
-- Nothing is pushed to the forge until the coordinator says its live swap is
-  finished. GitHub is free. Then push there every branch moved since:
-  `develop` after `04df3b5`, and the feature branches.
+- Nothing is pushed anywhere while Lir is stopped. The forge has no hold of
+  its own: the coordinator withdrew it on 2026-12-13 (the maintainer: "Forge
+  is a carbon copy of Everything."). On resuming, push every branch moved
+  since to GitHub and the forge: `develop` after `04df3b5`, and the feature
+  branches.
 - No repin and no merge of retained or client ids before the coordinator says
-  Dagda 0.8.5 is staged. Build nodes stay on Dagda 0.8.2; no general
+  Dagda 0.8.6 is on apt. Build nodes stay on Dagda 0.8.2; no general
   `apt upgrade` there. 0.8.3 and 0.8.4 are skipped: 0.8.1 to 0.8.4 can delete
   live data on a store first written by 0.5.0. Lir has no such store.
 - No node's store is emptied on Lir's account without asking the coordinator:
@@ -488,6 +491,9 @@ Not reopened without asking the maintainer.
   fixed list of names. Reason: agreement is Dannan's; Lir fakes no prefix
   with an index register of its own, and the board keeps its format.
 
+- (2026-12-13, the maintainer, relayed) "have the agents wait": every tag,
+  bump, staging and release waits for his fresh yes. It replaces the ruling
+  of 2026-12-07 below to tag on a passing gate.
 - (2026-12-07, the maintainer) A minor or patch release is tagged on
   `main` as soon as its full gate passes, without asking; `main` and the
   tag go to origin and the forge, the debs to `tomcully-apt/incoming`,
