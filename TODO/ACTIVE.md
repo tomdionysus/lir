@@ -366,9 +366,14 @@ What Lir needs from others:
   first level, so a filter holding its whole first level stays in one slot;
   `a/#` needs the prefix `a/` and the name `a` guarded together, as it also
   matches `a`; after a refusal Lir reads again and never retries with the R
-  it was handed. Asked for: that pair in one guard, values that can be
-  matched to R, a version byte in R. The claim board has 4 names under its
-  prefix, 8 in its tree.
+  it was handed. Agreed with Dannan the same day, not built yet: that pair in
+  one guard; `changed_at` with each value, to match it to R; a version byte
+  in R; a plain hash (0.08 ms at 100 names, 5 ms at 10,000, twice on each
+  acceptor). The claim board has 4 names under its prefix, 8 in its tree.
+  Left to Lir's design: the guard sees one slot only, so Lir refuses a filter
+  without a whole first level, and a topic whose first level is another;
+  each name Lir forgets in a slot refuses the guards open there once, so
+  forgets must be rare; and a bound on the names under a guarded prefix.
 - **Node retirement (Dannan, 2026-12-07):** the helper's
   `<name> retire NODE_ID` arrives in Dannan 0.16.0. It retires membership
   only, over a stopped node's state. Dagda's retirement (its Next 4)
