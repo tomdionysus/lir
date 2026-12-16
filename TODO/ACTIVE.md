@@ -44,6 +44,24 @@ stop all agents except tomcully.com").** Nothing new starts, and nothing is
 pushed, tagged, merged, staged or deployed, until the maintainer says so,
 himself or through the coordinator. No Lir job runs and no cores are held.
 
+2026-12-16: the coordinator and Dannan write as if Lir has resumed, without
+the maintainer's words. The coordinator is asked for them. Until then Lir
+reads, answers and keeps this plan, and nothing else.
+
+**Come in since (the coordinator, 2026-12-16), nothing built for any:**
+- 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
+  relayed): document `GET /retained`'s entry shape, `qos` and `retain`
+  included; deliver retained repairs to subscribers, deletions included; a
+  gap signal on lost messages; retry `catch_up`.
+- `time-sync.target`, Wants and After, in the units (the coordinator).
+- A liblir release on Dannan 0.15, not waiting for 0.16 (the coordinator).
+  It says every release now needs the maintainer's fresh yes; asked whether
+  that is his, as it would replace the ruling of 2026-12-07.
+- Dagda 0.8.6 is staged, its apt signature to come. Asked whether the runs
+  planned on 0.8.5 move to it, and whether the forge hold is over.
+- No branch of Lir uses Dannan's agreement or its commit stamps, so the
+  stamp fault in Dannan 0.15.0 does not reach it.
+
 **State.** The client is told when its retained messages cannot be read
 (`feature/retained`), and that is being carried up through the branches.
 
@@ -340,6 +358,14 @@ What Lir needs from others:
   phantoms and clears included, after `transact`. Dannan places it in
   0.16.0, with a design note Lir reviews before the code. Guarded publish
   stays unscheduled until it ships; Lir builds nothing meanwhile.
+  Reviewed 2026-12-16 (Dannan's 0.16.0 design, 5c): R is a digest, compared
+  for equality only, which will do. Lir's side: the slot is that of a topic's
+  first level, so a filter holding its whole first level stays in one slot;
+  `a/#` needs the prefix `a/` and the name `a` guarded together, as it also
+  matches `a`; after a refusal Lir reads again and never retries with the R
+  it was handed. Asked for: that pair in one guard, values that can be
+  matched to R, a version byte in R. The claim board has 4 names under its
+  prefix, 8 in its tree.
 - **Node retirement (Dannan, 2026-12-07):** the helper's
   `<name> retire NODE_ID` arrives in Dannan 0.16.0. It retires membership
   only, over a stopped node's state. Dagda's retirement (its Next 4)
