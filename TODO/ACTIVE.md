@@ -44,9 +44,9 @@ stop all agents except tomcully.com").** Nothing new starts, and nothing is
 pushed, tagged, merged, staged or deployed, until the maintainer says so,
 himself or through the coordinator. No Lir job runs and no cores are held.
 
-2026-12-16: the coordinator and Dannan write as if Lir has resumed, without
-the maintainer's words. The coordinator is asked for them. Until then Lir
-reads, answers and keeps this plan, and nothing else.
+2026-12-16: asked whether Lir may resume, the maintainer answered "Stay
+stopped". Lir reads, answers other sessions and keeps this plan; no builds,
+pushes or merges until he says so.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
