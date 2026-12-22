@@ -46,9 +46,6 @@ is off the board (asked of the coordinator); its warm trees are gone. A fourth
 build node, corvus-mars, has joined the board; whether it joins the standing
 cluster is a change to that cluster and waits for the maintainer's word.
 
-**State.** The client is told when its retained messages cannot be read
-(`feature/retained`), and that is being carried up through the branches.
-
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
   relayed): document `GET /retained`'s entry shape, `qos` and `retain`
