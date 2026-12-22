@@ -39,14 +39,15 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**Stopped (2026-12-11, the maintainer's order, through the coordinator: "Ok,
-stop all agents except tomcully.com").** Nothing new starts, and nothing is
-pushed, tagged, merged, staged or deployed, until the maintainer says so,
-himself or through the coordinator. No Lir job runs and no cores are held.
+**Resumed 2026-12-22** at the maintainer's word ("Continue please"), after
+the stop of 2026-12-11 to 2026-12-22. Branches pushed to GitHub and the forge,
+client-bounds once its merge is tested. corvus-venus no longer answers ssh and
+is off the board (asked of the coordinator); its warm trees are gone. A fourth
+build node, corvus-mars, has joined the board; whether it joins the standing
+cluster is a change to that cluster and waits for the maintainer's word.
 
-2026-12-16: asked whether Lir may resume, the maintainer answered "Stay
-stopped". Lir reads, answers other sessions and keeps this plan; no builds,
-pushes or merges until he says so.
+**State.** The client is told when its retained messages cannot be read
+(`feature/retained`), and that is being carried up through the branches.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
@@ -56,7 +57,8 @@ pushes or merges until he says so.
   wills, which 0.3.0 is held for; splitting them is the maintainer's to rule.
   Detail: the coordinator's `ACTIVE.md`, Decisions of 2026-12-15, and the
   Tir ML session.
-- `time-sync.target`, Wants and After, in the units (the coordinator).
+- `time-sync.target`, Wants and After, in the units (the coordinator):
+  done on `develop` 2026-12-22.
 - A liblir release on Dannan 0.15, not waiting for 0.16 (the coordinator).
 - The suite, the heal test and the 1/100/1000 rows planned on Dagda 0.8.5 run
   on 0.8.6 instead, once it is on apt and not before (the coordinator).
@@ -106,11 +108,9 @@ and `../lir-wt-clientids` on suback-bound, its merge staged. Tests expected to f
 on suback-bound only, before Dannan 0.15.0.
 
 **Holds in force:**
-- Nothing is pushed anywhere while Lir is stopped. The forge has no hold of
-  its own: the coordinator withdrew it on 2026-12-13 (the maintainer: "Forge
-  is a carbon copy of Everything."). On resuming, push every branch moved
-  since to GitHub and the forge: `develop` after `04df3b5`, and the feature
-  branches.
+- The forge has no hold: the coordinator withdrew it on 2026-12-13 (the
+  maintainer: "Forge is a carbon copy of Everything."). Every branch goes to
+  GitHub and the forge after each commit.
 - No repin and no merge of retained or client ids before the coordinator says
   Dagda 0.8.6 is on apt. Build nodes stay on Dagda 0.8.2; no general
   `apt upgrade` there. 0.8.3 and 0.8.4 are skipped: 0.8.1 to 0.8.4 can delete
