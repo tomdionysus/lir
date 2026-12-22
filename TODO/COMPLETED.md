@@ -11,6 +11,28 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+
+## 2026-12-22: the retained mend carried up through the branches
+
+Lir resumed at the maintainer's word after the stop of 2026-12-11. Built on
+a build node with Dannan 0.14.2 and Dagda 0.8.5 (`-DLIR_DAGDA_VERSION=0.8.5`
+at configure, as Dagda's package takes only its exact version; the source
+still pins 0.8.2), release, arm64, once each, the heal test included:
+
+- `feature/client-bounds` `788787a` (client-ids merged, with the client id
+  test past ASCII): `Retained*`, `ClientIds*`, `Link*`, `Delivery*`,
+  `EdgeSettings*`, `EdgeWebSocket*`, `SystemViews*`: 203 passed of 204.
+- `feature/suback-bound` (client-ids merged, no conflict): `Retained*`,
+  `ClientIds*`, `Link*`, `Delivery*`, `EdgeServer*`: 166 passed of 169.
+  `Delivery.ASlowPeerIsNamed` and `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`
+  fail as before, waiting for Dannan 0.15.0.
+- The third in both: `ClientIds.AfterAHealTheOlderConnectionEnds`. On 0.8.5
+  it fails earlier than on 0.8.2: during the split node 0's CONNECT is
+  refused with 0x88, its register put failing. A finding for the
+  coordinator.
+- Both pushed to GitHub and the forge. The service units now start after
+  `time-sync.target` (`develop`).
+
 ## 2026-12-11: the client told when its retained messages cannot be read
 
 - `feature/retained` at `90bf26b`, as `2026-11-23-retained.md` says ("When a

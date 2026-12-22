@@ -54,8 +54,17 @@ HostKeyAlias=10.44.1.247 -o UserKnownHostsFile=...`), until it is in the
 usual file. Whether mars joins the standing cluster waits for the
 maintainer's word (asked by the coordinator).
 
-**In progress:** Lir holds 2 cores on mars for the two merges below
-(steps 1 and 2 of "When work resumes").
+**Next:**
+1. The heal test (`ClientIds.AfterAHealTheOlderConnectionEnds`) still fails
+   on Dagda 0.8.5, and earlier now: during the split, node 0's register put
+   fails and the first CONNECT is refused with 0x88, where on 0.8.2 it was
+   served. Sent to the coordinator as a finding (its rule for 0.8.5); not
+   Lir's to dig into. Whether one side of a split may take a client id is the
+   design's question too, if Dagda says this is meant.
+2. Tell the coordinator that the failed retained read is done and carried up.
+3. Dagda 0.8.6 on apt: the suite once, the heal test, the 1/100/1000 rows,
+   the repin and the squash merges ("Next" 1 below).
+4. Dannan 0.15.0's adoption: the four slow-peer tests, then suback-bound.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
@@ -76,23 +85,9 @@ maintainer's word (asked by the coordinator).
 **State.** The client is told when its retained messages cannot be read
 (`feature/retained`), and that is being carried up through the branches.
 
-**When work resumes:**
-1. client-bounds: the merge is committed on this machine only (`788787a`, in
-   `../lir-wt-bounds`), neither tested nor pushed. Its release build was cut
-   off at 35 of 44 steps with no error so far; no test had run. Build it and
-   run once: `Retained*`, `ClientIds*`, `Link*`, `Delivery*`, `EdgeSettings*`,
-   `EdgeWebSocket*`, `SystemViews*`, without the heal test. Not the whole
-   suite: that waits for Dagda 0.8.5. Then push.
-2. suback-bound: the merge of client-ids (`962939d`) is staged, not
-   committed, in `../lir-wt-clientids`. It had no conflict and was read; its
-   build had not begun. Build it and run once: `Retained*`, `ClientIds*`,
-   `Link*`, `Delivery*`, `EdgeServer*`, without the heal test; the two slow
-   peer tests are expected to fail. Then commit and push.
-   Both use `build/ci/merge-run.sh <tree> <filter> <bound s>` on a build
-   node, the trees synced by rsync; a warm one is on the node used last.
-3. Record the counts, and tell the coordinator that the failed retained read
-   is done.
-4. Tests of a topic and a client id past ASCII, through write, read and
+**Done since resuming:** both merges built and tested (`COMPLETED.md`,
+2026-12-22).
+- Tests of a topic and a client id past ASCII, through write, read and
    restart, are written and pass on retained and client-ids. One run of every
    release gate has `char` signed and covers them: the hosted x86-64 job on
    the commit to be tagged, its failures read, or `-fsigned-char` on a build
@@ -106,7 +101,7 @@ maintainer's word (asked by the coordinator).
 | `develop` (no Dagda) | 287 of 287 on arm64 and x86-64 | - |
 | `feature/retained` | `90bf26b` | Dagda 0.8.5 |
 | `feature/client-ids` | `962939d` | Dagda 0.8.5 |
-| `feature/client-bounds`, from client-ids | `03e579a` (`788787a` not pushed) | client-ids merged |
+| `feature/client-bounds`, from client-ids | `788787a` | client-ids merged |
 | `feature/suback-bound`, from client-ids | `33d1312` | Dannan 0.15.0 |
 
 They take turns in two worktrees: `../lir-wt-bounds` is on client-bounds
