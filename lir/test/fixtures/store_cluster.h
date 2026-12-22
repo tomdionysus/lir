@@ -51,8 +51,9 @@ struct StoreCluster {
     // runs on it, and Lir's part is gone before the store closes.
     nodes.host = [this, client_id_limits, slow_node, commits = std::move(commits)](size_t i, dannan::Node& node, bool) {
       deliveries[i] = std::make_unique<broker::Delivery>(node.context().channels());
-      retained[i] = std::make_unique<broker::RetainedSpace>(stores->api(i), world.io.get_executor(), node.context().logger("lir.retained"));
-      retained[i]->open([this, i](dagda::SpaceOpened space) { opened[i] = space.opened; });
+      retained[i] = std::make_unique<broker::RetainedSpace>(stores->api(i), node.context().time(), world.io.get_executor(),
+                                                            node.context().logger("lir.retained"), retained_limits);
+      if (opens_retained) open_retained(i);
       auto commit = broker::ClientIdSpace::commits_of(stores->api(i));
       if (commits) commit = commits(std::move(commit), node.context().time());
       client_ids[i] = std::make_unique<broker::ClientIdSpace>(stores->api(i), std::move(commit), node.context().time(),
@@ -89,6 +90,13 @@ struct StoreCluster {
   StoreCluster(const StoreCluster&) = delete;
   StoreCluster& operator=(const StoreCluster&) = delete;
 
+  // Opens node `i`'s retained space, as its start does unless told not to.
+  // Dagda opens a space once in a node's run and never closes it, so a test
+  // that needs one not open, or other limits, sets these and restarts a node.
+  void open_retained(size_t i) {
+    retained[i]->open([this, i](dagda::SpaceOpened space) { opened[i] = space.opened; });
+  }
+
   // Steps the world, paced, until `done` holds or `bound` of real time
   // passes.
   bool run(const std::function<bool()>& done, std::chrono::milliseconds bound = std::chrono::seconds(60)) {
@@ -119,6 +127,8 @@ struct StoreCluster {
   std::vector<std::unique_ptr<broker::RetainedSpace>> retained;
   std::vector<std::unique_ptr<broker::ClientIdSpace>> client_ids;
   std::vector<bool> opened;
+  bool opens_retained = true;
+  broker::RetainedSpace::Limits retained_limits;
   // Each node's client ids' space is open.
   std::vector<bool> claiming;
   std::unique_ptr<dagda::test::SimStore> stores;

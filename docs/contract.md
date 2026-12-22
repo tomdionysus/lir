@@ -134,7 +134,13 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
     finish in another 5 s, is told 0x88, Server unavailable (return code 3);
   - bytes waiting for a slow reader over TCP or TLS, 4 MiB; past it the
     connection is closed. Over WebSocket there is no such bound yet;
-  - a SUBACK waits up to 5 s for the other nodes, then refuses the filter.
+  - a SUBACK waits up to 5 s for the other nodes, then refuses the filter;
+  - it then waits for the first of the filter's retained messages to be read,
+    a page of them tried 3 times, 500 ms apart, each call into the store
+    within 5 s. If they cannot be read it refuses the filter, and the
+    subscription is gone. If a later page cannot be read the connection is
+    closed, with a reason in 5.0. MQTT 3.1 has no refusal, so there the
+    connection is closed either way.
 
   **Do not restore a node's state from a backup.** Two faults of Dagda's, in
   every version up to 0.8.5, allow the following, and nothing refuses it or
