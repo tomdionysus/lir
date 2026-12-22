@@ -41,10 +41,21 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **Resumed 2026-12-22** at the maintainer's word ("Continue please"), after
 the stop of 2026-12-11 to 2026-12-22. Branches pushed to GitHub and the forge,
-client-bounds once its merge is tested. corvus-venus no longer answers ssh and
-is off the board (asked of the coordinator); its warm trees are gone. A fourth
-build node, corvus-mars, has joined the board; whether it joins the standing
-cluster is a change to that cluster and waits for the maintainer's word.
+client-bounds once its merge is tested.
+
+**Build nodes now:** corvus-jupiter, saturn, neptune and mars (new, 4 cores).
+corvus-venus is retired for good (the maintainer, 2026-12-19, relayed): its
+warm trees are gone, so build cold on any free node. Every node has
+`libdannan-dev` 0.14.2 and `libdagda-dev` 0.8.5; the pins (0.14.1, 0.8.2)
+match by minor, so the branches build unchanged against them, which is not a
+repin. From this machine, mars's host key is in the coordinator's
+`../lir-develop-cluster/build/es1_known_hosts` (ssh `-o
+HostKeyAlias=10.44.1.247 -o UserKnownHostsFile=...`), until it is in the
+usual file. Whether mars joins the standing cluster waits for the
+maintainer's word (asked by the coordinator).
+
+**In progress:** Lir holds 2 cores on mars for the two merges below
+(steps 1 and 2 of "When work resumes").
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
