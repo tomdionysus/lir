@@ -54,6 +54,28 @@ Merging client ids, client-bounds and
 suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
 Dannan 0.15.0 (tagged) together, one way (the coordinator, 2026-12-23).
 
+**Dagda 0.9.0 is held for keep-both** (Decisions, 2026-12-24; no date). When a
+split heals, two writes to one register key are both kept until the key's
+owner settles them, and a write with no condition to such a key is refused.
+What that means for Lir, read from the code, not run:
+- Retained messages (`retained.cpp:92-120`, on `develop`): any node writes a
+  topic with no condition, so a topic written on both sides could not be
+  updated after the heal until settled.
+- Client ids (`client_ids.cpp:122-162`, on the branches): the same, and one
+  conflicted key would refuse every claim in its commit, up to 1000.
+- Wills (not built): one node puts a key, once, so two puts cannot meet. A put
+  meets a remove only if a will is put back at a heal, which is open.
+
+Lir's settlement is always the later write, by (stamp, node id). Asked of
+Dagda, 2026-12-24: whether a space's owner can declare that rule at `open`
+(perhaps the maintainer's to rule), or else what a refusal carries, how a key
+is settled and by two nodes at once, which pairs conflict, what reads and
+`changed` show, whether objects stay claimed, and how "kept, not yet safe"
+reads in the evidence. The settle path is written after the answers, tests
+first, on a feature branch against Dagda's develop with keep-both; Lir does not
+move to 0.9.0 without it. The heal test runs again on that Dagda: a result
+from the adoption's prefix is of the behaviour before it.
+
 **Meanwhile (the coordinator, 2026-12-23, on the maintainer's yes):** while a
 release is awaited, build and test against the upstream's develop from a
 private prefix, on a feature branch, behind critical-path work. Merge to
@@ -482,6 +504,12 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-24, the maintainer, relayed by the coordinator) Dagda 0.9.0 is not
+  tagged until keep-both is in and gated. A cut-off node's write is "Kept, not
+  yet safe"; kept-aside values go "Only when the owner settles"; a blind write
+  to a conflicted key is "Refuse, showing both". Reason: after a split longer
+  than `dead_after`, one of two acknowledged writes to a key was dropped with
+  no flag.
 - (2026-12-23, the maintainer, relayed by the coordinator) The password sign-on
   of the standalone admin pages is built once, in Dannan's kit, in 0.16.0. Lir
   writes none. Reason: every service's page needs the same one, and no code is
