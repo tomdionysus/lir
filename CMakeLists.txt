@@ -44,10 +44,10 @@ endif()
 # Dagda, the store: the broker's retained messages are its register map.
 # Only the broker links it; lir::mqtt and lir::client never do. Linked,
 # never copied in, as Dannan is: the installed package or a prefix on
-# CMAKE_PREFIX_PATH, found by minor, at least this patch (Dagda's
-# SameMinorVersion). Its release names the Dannan minor it is built on, and
+# CMAKE_PREFIX_PATH, found at exactly this release (Dagda's package config
+# is ExactVersion, so every patch is a repin). Its release names the Dannan minor it is built on, and
 # one Dannan runs in a process, so the two pins move together.
-set(LIR_DAGDA_VERSION "0.8.2" CACHE STRING "The Dagda release the broker is built against")
+set(LIR_DAGDA_VERSION "0.8.6" CACHE STRING "The Dagda release the broker is built against")
 if(LIR_BUILD_SERVER AND NOT TARGET dagda::dagda)
   find_package(dagda ${LIR_DAGDA_VERSION} CONFIG REQUIRED)
 endif()
