@@ -110,12 +110,28 @@ first when its prefix lands. The design is written:
 hand on `feature/admin-ui` (`../lir-wt-admin`, cut from `develop`), in `ui/`.
 1. Settled 2026-12-23, with reasons in the design: it ships in whichever
    release is ready first, payloads need `lir:admin`, limits are shown only.
-2. Waiting: Tir Admin's check of the routes and scopes; the maintainer, asked
-   by the coordinator, on where and when one password sign-on for every
-   standalone page is built. Both recommend Dannan's kit; Lir writes none.
-3. The screens against a stand-in; the API on a feature branch cut from the
-   adoption once that compiles, in a private prefix of Dannan's `develop` and
-   Dagda's `feature/dannan-0160`. Merged after both are tagged.
+2. The screens, both entries and their tests against a stand-in are written on
+   `feature/admin-ui` (`356cc45`), **never run**. Next, on 1 core of a build
+   node: `npm install` in `ui/` (commit the lock file it makes), `npm run
+   check`, each guarantee's test seen red once, and hosted CI for `ui/`.
+3. Tir Admin checked the routes and scopes (2026-12-23). Changed since, and
+   told to it: a retained message is `/retained/{id}`, and its payload is a
+   route of its own. Asked of it, not waited for: export the library's
+   `Shown`, `Heading` and `Copyable`, which would replace `ui/src/page.tsx`.
+4. Waiting: the maintainer, asked by the coordinator, on where and when one
+   password sign-on for every standalone page is built. Both recommend
+   Dannan's kit; Lir writes none. The page takes a configured token until then;
+   Lugh's sign-on on it waits for the same answer.
+5. The API on a feature branch cut from the adoption once that compiles, in a
+   private prefix of Dannan's `develop` and Dagda's `feature/dannan-0160`.
+   Merged after both are tagged. To check there: that `http::StaticSite`
+   serves `/.well-known/tir-admin.json`.
+
+**Found 2026-12-23, not fixed:** `edge/server.cpp:106` still advertises
+`retain_available: false` in `lir.figures`, though CONNACK has offered retained
+messages since `039899e`. `$lir/nodes/<id>` and the Nodes screen say it wrongly.
+A test of the advert against the CONNACK, red, then the line; with the
+adoption's build, on a branch of its own.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.4.0, before the claim board moves to it (the maintainer, 2026-12-15,
