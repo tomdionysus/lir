@@ -48,16 +48,20 @@ free node. Every node has `libdannan-dev` 0.14.2 and `libdagda-dev` 0.8.5.
 Dannan's 0.14.1 pin takes 0.14.2 by minor. Dagda's package config takes only
 its exact version, so a branch is configured with `-DLIR_DAGDA_VERSION=0.8.5`
 (`build/ci/merge-run.sh` passes extra CMake options); the source still pins
-0.8.2, which is not a repin. Whether the new node joins the standing cluster
-waits for the maintainer's word (asked by the coordinator).
+0.8.2, which is not a repin. The new node
+joined the standing cluster on 2026-12-23 (the maintainer's word, asked
+directly): four nodes again, 4 of 4 reachable, the retired node's id retired
+on every node.
 
 **Next:**
-1. Wait on the coordinator's answer to the heal-test finding: on Dagda 0.8.5
-   `ClientIds.AfterAHealTheOlderConnectionEnds` fails earlier than on 0.8.2,
-   node 0's register put failing during the split so its CONNECT is refused
-   with 0x88 (sent 2026-12-22). Not Lir's to dig into. If Dagda says a put on
-   one side of a split is meant to fail, client ids across a split is a design
-   question for the maintainer, by AskUserQuestion.
+1. The heal test: Dagda answered (2026-12-23) that nothing changed between
+   0.8.2 and 0.8.5. A node's first commit to a space still at genesis does a
+   converging read that waits on a peer cut off a moment ago until it is
+   known silent, past the CONNECT's deadline; a space already written to does
+   not wait. Dagda has taken the unbounded first commit to the coordinator
+   (bound it, or refuse at once with a reason). Lir's part: the test is
+   unchanged (a broker's first CONNECT on a node may come right after a
+   split, and must not hang), and nothing is worked round in Lir.
 2. Dagda 0.8.6 on apt: the suite once, the heal test, the 1/100/1000 rows,
    the repin and the squash merges ("Next, in this order" 1 below).
 3. Dannan 0.15.0's adoption: the slow-peer tests, then suback-bound.
@@ -112,7 +116,7 @@ Dannan 0.15.0.
 - No node's store is emptied on Lir's account without asking the coordinator:
   before Dagda 0.8.6 an empty node is not refilled with everything.
 - The standing cluster runs the old code (`4762186`, Dannan 0.9.2) on four
-  build nodes, majority 3. Every restart needs the maintainer's word.
+  build nodes, majority 3 (the newest joined 2026-12-23). Every restart needs the maintainer's word.
 - A clone of Dannan made before its history was rewritten (2026-12-11) is
   fetched with `git fetch --force --tags` and reset, never merged, from GitHub
   only. Lir pins by tag, so nothing moves.

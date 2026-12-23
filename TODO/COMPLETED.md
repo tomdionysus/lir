@@ -12,6 +12,16 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
 
+
+## 2026-12-23: a fourth node joins the standing cluster
+
+On the maintainer's word, asked directly: a new build node runs lir-node
+(the cluster's code, `4762186` on Dannan 0.9.2, copied from a running node),
+and the retired node's id is retired on every node, each restarted alone
+with the others' addresses as bootstrap, the acting scheduler's last. Every
+node reads 4 members, 4 reachable; each serves HTTP and MQTT on itself, and
+the board kept its claims throughout.
+
 ## 2026-12-22: the retained mend carried up through the branches
 
 Lir resumed at the maintainer's word after the stop of 2026-12-11. Built on
