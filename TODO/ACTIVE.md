@@ -102,6 +102,22 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
    squash merges ("Next, in this order" 1 below).
 3. In the same move, Dannan 0.15.0: the slow-peer tests, then suback-bound.
 
+**The Tir Admin plugin comes next** (the maintainer, relayed by the
+coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
+ahead of Lir's other work off the critical path; the adoption's build goes
+first when its prefix lands. No design or code yet.
+1. Write its design (`TODO/2026-12-23-admin-plugin.md`): routes, scopes,
+   screens, the plugin build, and which noun each reading comes from. Read
+   `../tir-admin/docs/admin-api.md` (the contract, normative) and
+   `plugins.md`, `../tir-admin-ui/docs/`, the dashboard's section of
+   `TODO/2026-11-20-rewrite-design.md`, and Dannan's kit, on its `develop` in
+   `dannan/admin/`. The kit serves whoami, cluster, node and the Dannan
+   screens' routes; Lir writes only its own.
+2. The maintainer's decisions in it, asked interactively; its routes and
+   scopes to Tir Admin.
+3. Build on Dannan's develop in a private prefix, once Dagda has a branch on
+   it; merged after Dannan 0.16.0 and Dagda's release on it are tagged.
+
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.4.0, before the claim board moves to it (the maintainer, 2026-12-15,
   relayed): document `GET /retained`'s entry shape, `qos` and `retain`
@@ -255,7 +271,8 @@ limits are in `docs/conformance.md`.
    - tests run on the real `steady_clock` (`edge_server_test.cpp`,
      `client_test.cpp`, `interop_mosquitto_test.cpp`);
    - `lir_node.cpp` waits on a future without a deadline.
-7. The status and admin dashboard, on Dannan's HTTP core. It is built from
+7. The status and admin dashboard, on Dannan's HTTP core (raised
+   2026-12-23: see "Resume here"). It is built from
    the start as a Tir Admin plugin that also runs standalone (the maintainer's
    plugin split, relayed 2026-12-11; `../tir-admin/docs/plugins.md` and
    `../tir-admin-ui/docs/using.md`, read before its design, which still
