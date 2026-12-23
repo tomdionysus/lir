@@ -39,52 +39,39 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**2026-12-23, done:** retained messages merged to `develop` on Dagda 0.8.6
-(`039899e`, both tests seen red then green, suite 326 of 326,
-`COMPLETED.md`). Nothing of Lir's is running, no claim held. Waiting on
-one move: the stack takes Dagda 0.9.0 and Dannan 0.15.0 together, one way
-(the coordinator, 2026-12-23), bringing client ids and client-bounds (the
-heal test) and suback-bound (the slow-peer tests) with it. Client ids and client-bounds take `develop` and the 0.8.6
-repin in when they are next built.
+**In hand (2026-12-23): hosted CI on `develop` is red, to be mended the same
+day.** Run 51396853596, on the retained merge: x86-64 passed; arm64 failed
+at "Install packages". Dagda 0.8.6's arm64 library needs `libdannan0.14 >=
+0.14.2` (its amd64 one only 0.14.1), and `ci.yml` holds `libdannan*` at
+Lir's pin, 0.14.1. The build nodes have 0.14.2, so their runs did not show
+it. The mend: pin Dannan 0.14.2 (`CMakeLists.txt`; `debian/control`, both
+`libdannan-dev (>= 0.14.1)` lines; `CHANGELOG.md`), the release the suite's
+326 of 326 ran on; its changelog is read (a patch, same ABI, faults of
+`http::Server` only). Then push, watch both jobs, record it in
+`COMPLETED.md`, and tell the coordinator (its earlier report did not mention
+CI) and Dagda (the two architectures' differing dependency).
 
-**2026-12-23:** the fourth node's lir-node died of SIGBUS while that
-machine ran out of memory (other sessions' builds and Tir ML's run, since
-removed); systemd restarted it and its state came through whole. The
-retained stream's loss at a rejoin is the old code's; `feature/retained`
-has none. The workflows' actions moved to v7.
+Retained messages are on `develop` (`039899e`, `COMPLETED.md`). No claim is
+held. Everything else waits on one move: the stack takes Dagda 0.9.0 (not
+tagged) and Dannan 0.15.0 (tagged) together, one way (the coordinator,
+2026-12-23). It brings client ids, client-bounds and suback-bound, which
+take `develop` in when next built.
 
-**Build nodes now:** three, and a fourth new one; the oldest warm node is
-retired for good (the maintainer, 2026-12-19, relayed), so build cold on any
-free node. Every node has `libdannan-dev` 0.14.2 and `libdagda-dev` 0.8.6 (0.8.5 kept);
-`develop` pins 0.8.6.
-Dannan's 0.14.1 pin takes 0.14.2 by minor. Dagda's package config takes only
-its exact version; a branch still pinning 0.8.2 is configured with
-`-DLIR_DAGDA_VERSION=0.8.6` until it takes `develop` in. The new node
-joined the standing cluster on 2026-12-23 (the maintainer's word, asked
-directly): four nodes again, 4 of 4 reachable, the retired node's id retired
-on every node.
+**Build nodes:** four, all in the standing cluster; none is preferred, build
+cold on any free one. Each has `libdannan-dev` 0.14.2 and `libdagda-dev`
+0.8.6. Dagda's package config takes only its exact version, so a branch still
+pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
+(`build/ci/merge-run.sh` passes extra CMake options).
 
 **Next:**
-1. The heal test: Dagda answered (2026-12-23) that nothing changed between
-   0.8.2 and 0.8.5. A node's first commit to a space still at genesis does a
-   converging read that waits on a peer cut off a moment ago until it is
-   known silent, past the CONNECT's deadline; a space already written to does
-   not wait. Dagda has taken the unbounded first commit to the coordinator
-   (bound it, or refuse at once with a reason). Accepted for Dagda 0.9.0:
-   the first commit's survey and founding share the caller's deadline, and
-   a survey that runs out is refused at once (Dagda `develop` cbe0fbf78,
-   2026-12-23, in 0.9.0, no tag yet: `MutationSettled::refused`, no
-   outcome, reason "not founded: the survey was cut short by the read's time
-   point: ...", nothing founded; Dagda's test
-   `SimStore.TheFirstCommitOnEachSideOfAFreshSplitFinishesWithinItsDeadline`). Forming a space while a peer is silent is Dagda's design: the
-   survey (2.5 s) then founds, and both sides' identical founding commits
-   merge at the heal. With the publish wait gone, Lir's 5 s register
-   deadline forms and the heal test is expected to pass on 0.9.0. A deadline
-   under about 3 s is refused ("not founded: the survey was cut short by the
-   read's time point: ..."), so Lir's client id deadline stays above it.
-   Nothing for the maintainer. Lir's part: the test is
-   unchanged (a broker's first CONNECT on a node may come right after a
-   split, and must not hang), and nothing is worked round in Lir.
+1. The heal test, once, on Dagda 0.9.0, and its result to Dagda. A node's
+   first commit to a space at genesis surveys its peers (2.5 s) within the
+   commit's deadline, then founds; a survey cut short is refused at once
+   (Dagda cbe0fbf78: `MutationSettled::refused`, "not founded: the survey was
+   cut short by the read's time point: ..."). Lir's 5 s client id deadline
+   stays above the 3 s or so this needs; a refusal already reaches the client
+   as its CONNECT refused, with the reason (`client_ids.cpp:148`, on the
+   branches). The test is unchanged and nothing is worked round.
 2. Dagda 0.9.0: client ids and client-bounds, each with the suite once,
    the 1/100/1000 rows, a red run of each new guarantee test, and the
    squash merges ("Next, in this order" 1 below).
@@ -131,12 +118,12 @@ Dannan 0.15.0.
 - The forge has no hold: the coordinator withdrew it on 2026-12-13 (the
   maintainer: "Forge is a carbon copy of Everything."). Every branch goes to
   GitHub and the forge after each commit.
-- No repin and no merge of retained or client ids before the coordinator says
-  Dagda 0.8.6 is on apt. No general `apt upgrade` on the build nodes. 0.8.3 and 0.8.4 are skipped: 0.8.1 to 0.8.4 can delete
-  live data on a store first written by 0.5.0. Lir has no such store.
-- No node's store is emptied on Lir's account without asking the coordinator:
-  before Dagda 0.8.6 an empty node is not refilled with everything.
-- The standing cluster runs the old code (`4762186`, Dannan 0.9.2) on four
+- No merge of client ids or client-bounds before Dagda 0.9.0. No general
+  `apt upgrade` on the build nodes. 0.8.1 to 0.8.4 can delete live data on a
+  store first written by 0.5.0; Lir has no such store.
+- No node's store is emptied on Lir's account without asking the coordinator.
+- The standing cluster runs the old code (`4762186`, Dannan 0.9.2), whose
+  `lir.retained` stream can lose retained messages at a rejoin, on four
   build nodes, majority 3 (the newest joined 2026-12-23). Every restart needs the maintainer's word.
 - A clone of Dannan made before its history was rewritten (2026-12-11) is
   fetched with `git fetch --force --tags` and reset, never merged, from GitHub
@@ -144,7 +131,7 @@ Dannan 0.15.0.
 
 **Released:** `main` and tag `0.2.1` (`e08008f`) hold `lir::mqtt` and
 `lir::client` on Dannan 0.14.1, on apt for arm64 and amd64. `develop` is the
-broker at QoS 0, with no retained messages, wills or session expiry; its
+broker at QoS 0, with retained messages, no wills or session expiry; its
 limits are in `docs/conformance.md`.
 
 **Open question, with the maintainer:** whether 0.1.0 is published at all.
