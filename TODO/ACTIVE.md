@@ -59,7 +59,12 @@ on every node.
    converging read that waits on a peer cut off a moment ago until it is
    known silent, past the CONNECT's deadline; a space already written to does
    not wait. Dagda has taken the unbounded first commit to the coordinator
-   (bound it, or refuse at once with a reason). Lir's part: the test is
+   (bound it, or refuse at once with a reason). Accepted for Dagda 0.9.0:
+   the first commit's survey and founding share the caller's deadline, and
+   a survey that runs out is refused at once with a reason (text and commit
+   to come). Asked Dagda whether the survey can still conclude the peer
+   silent within the budget; if not, a first CONNECT right after a split is
+   refused by design, which goes to the maintainer. Lir's part: the test is
    unchanged (a broker's first CONNECT on a node may come right after a
    split, and must not hang), and nothing is worked round in Lir.
 2. Dagda 0.8.6 on apt: the suite once, the heal test, the 1/100/1000 rows,
