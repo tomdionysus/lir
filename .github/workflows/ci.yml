@@ -59,3 +59,23 @@ jobs:
 
       - name: Build and test
         run: tools/ci.sh release
+
+  ui:
+    name: admin screens
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    container:
+      image: node:24-trixie
+    steps:
+      - uses: actions/checkout@v7
+
+      # The lock file names the screen library by ssh, for which a runner has no key.
+      - name: Install packages
+        working-directory: ui
+        run: |
+          git config --global url.https://github.com/.insteadOf ssh://git@github.com/
+          npm ci --no-audit --no-fund
+
+      - name: Type-check, test and build
+        working-directory: ui
+        run: npm run check
