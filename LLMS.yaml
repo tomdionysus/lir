@@ -56,7 +56,11 @@ project:
     assumptions:
       - The nodes of a cluster trust one another and share the cluster's key or certificates.
     constraints:
-      - The broker serves QoS 0 only, with no retained messages, wills or persistent sessions yet.
+      - >-
+        The broker serves QoS 0 only, with no wills or persistent sessions yet.
+        Retained messages are kept in Dagda; a read lists the node's own view,
+        which may lag the other nodes by about a second of the store's
+        exchange, and after a split the later write wins on every node.
       - >-
         Between nodes a message is delivered at most once, in order from any
         one node, and never replayed, so a node's death or a split loses what
@@ -75,8 +79,8 @@ stack:
       relationship: builds-on
       repository: https://github.com/tomdionysus/dannan
     - name: Dagda
-      description: The distributed store. It is to hold Lir's retained messages and sessions, and is not linked yet.
-      relationship: sister
+      description: The distributed store. The broker keeps its retained messages in Dagda's register map, and is to keep sessions there.
+      relationship: builds-on
       repository: https://github.com/tomdionysus/dagda
     - name: Lugh
       description: The directory and sign-on service. To Lir it is an optional identity provider.
@@ -274,8 +278,8 @@ standards:
     relationship: implements
     conformance: >-
       Partial. The codec covers every control packet. The broker serves QoS 0
-      only; it refuses wills and keeps no retained messages or sessions, and
-      says so to each client. The client library has no QoS 2. Each normative
+      only, with retained messages; it refuses wills and keeps no sessions,
+      and says so to each client. The client library has no QoS 2. Each normative
       statement is listed with its test, or as not yet proven, in
       docs/conformance.md.
     references:

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Retained messages: the broker keeps them in Dagda's register space
+  `lir/retained` (a payload past a register's bound as an object the
+  register names), sends them on SUBSCRIBE by Retain Handling, honours
+  Retain As Published and Message Expiry, and refuses the filter, or closes
+  the connection part way, when they cannot be read. After a split the later
+  write wins on every node. Built on Dagda 0.8.6 (`libdagda0.8.6`), held at
+  that release.
+- The node's key custody can be loaded from a systemd credential.
+- Built on Dannan 0.14.2, which Dagda 0.8.6's arm64 library requires.
 - The service units (`lir.service`, and the standing cluster's
   `lir-node.service`) start after `time-sync.target` and want it, so a node
   does not judge expiry and leases by a clock not yet set.

@@ -36,7 +36,7 @@ option(LIR_LUGH "Build the Lugh plugin and its tests" OFF)
 # SameMinorVersion). Its configuration brings the Boost it was built with,
 # exactly, and Threads. A project that already has Dannan keeps its own: one
 # Dannan a process.
-set(LIR_DANNAN_VERSION "0.14.1" CACHE STRING "The Dannan release Lir is built against")
+set(LIR_DANNAN_VERSION "0.14.2" CACHE STRING "The Dannan release Lir is built against")
 if(NOT TARGET dannan::dannan)
   find_package(dannan ${LIR_DANNAN_VERSION} CONFIG REQUIRED)
 endif()
