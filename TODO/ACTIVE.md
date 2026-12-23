@@ -103,15 +103,18 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
 3. In the same move, Dannan 0.15.0: the slow-peer tests, then suback-bound.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
-- 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
+- 0.4.0, before the claim board moves to it (the maintainer, 2026-12-15,
   relayed): document `GET /retained`'s entry shape, `qos` and `retain`
   included; deliver retained repairs to subscribers, deletions included; a
   gap signal on lost messages; retry `catch_up`. As recorded they ship with
-  wills, which 0.3.0 is held for; splitting them is the maintainer's to rule.
+  wills, which 0.4.0 is held for; splitting them is the maintainer's to rule.
   Detail: the coordinator's `ACTIVE.md`, Decisions of 2026-12-15, and the
   Tir ML session.
-- A liblir release on Dannan 0.15, not waiting for 0.16 (the coordinator);
-  it needs the maintainer's yes.
+- 0.3.0, the library release on Dannan 0.15.0 (`liblir-mqtt0.3`,
+  `liblir-client0.3`, `liblir-dev`), not waiting for 0.16 or for wills. The
+  number is settled; the release needs the maintainer's yes, and Dagda 0.9.0's
+  move first. Lugh waits for it, and has been sent the number and `391a379` to
+  build in its own prefix; a compile error comes back here.
 - No branch of Lir uses Dannan's agreement or its commit stamps, so the
   stamp fault in Dannan 0.15.0 does not reach it.
 
@@ -193,7 +196,7 @@ limits are in `docs/conformance.md`.
    its questions to the maintainer. Build nothing on any of it before.
 3. AthenaSIP's liveness scenario passes
    (`lir/test/scenario_liveness_test.cpp`).
-4. Release 0.3.0, a minor: tagged when the full matrix passes once.
+4. Release 0.4.0, a minor: tagged when the full matrix passes once.
    - The Lugh plugin is its own package on `lugh-dev`.
    - Known limits, Dagda's two included, unless 0.8.6 has fixed them: a node
      restored from a backup can lose acknowledged writes (the cure is an empty
@@ -207,7 +210,7 @@ limits are in `docs/conformance.md`.
      post-quantum yet, after checking the code. Its path goes to the
      coordinator before the tag.
    - arm64 packages from the tag on a build node, amd64 straight after by
-     `gh workflow run deb.yml -f version=0.3.0`; `deb.yml` installs Dagda by
+     `gh workflow run deb.yml -f version=0.4.0`; `deb.yml` installs Dagda by
      then, its version named. Try the installed package.
    - Tell the coordinator, Louhi, AthenaSIP and Lugh.
 5. Adopt the stack's post-quantum move (P0):
@@ -432,19 +435,24 @@ What Lir needs from others:
   placement (sessions), unscheduled.
 - **Lugh:** nothing. 0.8.0 is on apt for both architectures with `lugh-dev`
   and `lugh-topics-dev` (`lugh::client_topics`, which breaks the Lir and Lugh
-  cycle). Lir 0.3.0's plugin links `lugh-dev` only (Lugh, 2026-12-07), ships
+  cycle). Lir 0.4.0's plugin links `lugh-dev` only (Lugh, 2026-12-07), ships
   as its own package and copies no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
 
 What Lir owes others:
 
 - **Louhi and AthenaSIP:** the broker with retained messages and wills,
-  in Lir 0.3.0.
+  in Lir 0.4.0.
 - **The claim board:** the standing cluster on current code, after
   retained messages.
 
 ## Decisions
 
+- (2026-12-23, the maintainer) The library release on Dannan 0.15.0 is 0.3.0,
+  and the broker with wills, once held for 0.3.0, is 0.4.0. Reason:
+  `lir::client::Tls` changed incompatibly, a minor's patches keep the ABI, so
+  it cannot be 0.2.2; and Lugh's move need not wait for wills. The number
+  only: each tag and release still waits for their yes.
 - (2026-12-23, the coordinator) A merge is reported as done only with its
   hosted CI run: the retained merge was reported with CI red on arm64.
 - (2026-12-23, Lir's own, under P0's rule on external systems) lir-node
@@ -461,7 +469,7 @@ Not reopened without asking the maintainer.
   later. The refresh goes one commit at a time between claims, or it would
   hold every new CONNECT for seconds.
 - (2026-12-11, the coordinator) CONNECTs refused in a burst are fixed in
-  0.3.0 by committing the waiting claims together; the 10 s deadline is not
+  0.4.0 by committing the waiting claims together; the 10 s deadline is not
   raised. Reason: "A restart that refuses most of its clients is a fault to
   fix, not a deadline to raise." Lir joins them, not Dagda: Dagda's list of
   operations is made for it, and Dagda does not plan to join commits.
@@ -612,10 +620,11 @@ Not reopened without asking the maintainer.
   conditions, never on step counts or sleeps; a flaky run is a finding.
   Exact replay when Dagda moves its threads and disk onto the simulation's
   schedule.
-- (2026-11-23, the maintainer) The broker is released as 0.3.0 once it
+- (2026-11-23, the maintainer) The broker is released as 0.4.0 (0.3.0
+  until 2026-12-23) once it
   accepts retained messages and wills, not before: what Louhi and AthenaSIP
   need of it. Confirmed 2026-12-10, knowing that wills wait for Dagda's
-  fix to its lease table, after 0.8.4 and DurableStore: 0.3.0 is held for
+  fix to its lease table, after 0.8.4 and DurableStore: 0.4.0 is held for
   wills, and finished work goes to `develop` meanwhile.
 - (2026-11-23, the maintainer) QoS 0 travels on Dannan's ordered delivery,
   so every topic is ordered (MQTT-4.6.0-6); a late message is dropped, as
