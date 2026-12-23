@@ -135,17 +135,13 @@ Dannan (its `develop` at `eb23c577`):
   name gives the number. A request and its reply are two names:
   `lir/clients` and `lir/clients-reply`, and the same for one connection and
   for ending one. Every node registers them with the same rules.
-- The kit has no password sign-on. It takes a bearer credential; 0.16.0 ships
-  a verifier of configured tokens, and Lugh writes its own.
-
-## Open
-
-The standalone page's password sign-on, which the maintainer asked for on
-2026-11-20 beside Lugh's. Every service's page needs the same one, so it is not
-Lir's to write. The coordinator agrees (2026-12-23), recommends an adapter of
-the kit's `Verifier` port with its route, in Dannan's kit, and asks the
-maintainer where it lives and in which release. Until it is settled the page
-takes Lugh or a configured token.
+- The kit takes a bearer credential; 0.16.0 ships a verifier of configured
+  tokens, and Lugh writes its own.
+- The standalone page's password sign-on, which the maintainer asked for on
+  2026-11-20 beside Lugh's, is built once for every service, in Dannan's kit,
+  in 0.16.0 (the maintainer, 2026-12-23, relayed by the coordinator). Lir
+  writes none; its page gains the form when the kit has the route, and takes a
+  configured token until then.
 
 ## Order
 
