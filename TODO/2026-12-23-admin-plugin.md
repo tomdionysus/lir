@@ -51,7 +51,7 @@ All under `/api/v1/`, beside the kit's own.
 | `GET /clients/{connection}` | `lir:read` | One connection with its subscriptions; carries an ETag |
 | `DELETE /clients/{connection}` | `lir:clients.write` | Ends it: 5.0 with DISCONNECT 0x98 (Administrative action), 3.x by closing |
 | `GET /retained` | `lir:read` | Topic, size, QoS, publisher, when written, when it expires; no payload |
-| `GET /retained/{topic}` | see decision 2 | The same with the payload; carries an ETag, the register's version |
+| `GET /retained/{topic}` | `lir:admin` | The same with the payload; carries an ETag, the register's version |
 | `DELETE /retained/{topic}` | `lir:retained.write` | Removes it, if the version still stands |
 
 - `lir:admin` includes the others.
@@ -101,23 +101,35 @@ Changed from the earlier design, with the reason:
 - Every route refuses no credential (401) and a missing scope (403).
 - The screens, in both entries, against a stand-in of the API.
 
+## Settled (2026-12-23)
+
+The maintainer:
+1. The release: whichever is ready first. The plugin goes into 0.4.0 if it is
+   ready when wills are; if sooner, releasing it ahead of them is asked then.
+   No release is approved by this.
+2. A retained message's payload is read with `lir:admin` only, as it may hold
+   anything a client published. `lir:read` sees the rest.
+3. Limits are shown, never changed. They are each node's configuration, and a
+   change here would be lost, or disagree with the file, at the next restart.
+
+Dannan (its `develop` at `eb23c577`):
+- A hosted system registers a message by name before the node starts, and the
+  name gives the number. A request and its reply are two names:
+  `lir/clients` and `lir/clients-reply`, and the same for one connection and
+  for ending one. Every node registers them with the same rules.
+- The kit has no password sign-on. It takes a bearer credential; 0.16.0 ships
+  a verifier of configured tokens, and Lugh writes its own.
+
 ## Open
 
-With Dannan, before the code: the message type number Lir registers for the
-call, and whether a password sign-on for the standalone page is in the kit. The
-maintainer asked for both a password and Lugh (2026-11-20).
-
-For the maintainer:
-1. Which release carries it. The broker's 0.4.0 is held for wills.
-2. Who may read a retained message's payload. Recommended: `lir:admin` only, as
-   a payload may hold anything a client published; `lir:read` sees the rest.
-3. Whether the limits can be changed from the screen. Recommended: shown only.
-   They are each node's configuration, and a change there would be lost, or
-   disagree with the file, at the next restart.
+The standalone page's password sign-on, which the maintainer asked for on
+2026-11-20 beside Lugh's. Every service's page needs the same one, so it is not
+Lir's to write: raised with the coordinator. Until it is settled the page takes
+Lugh or a configured token.
 
 ## Order
 
-1. The decisions above, and the routes and scopes to Tir Admin.
+1. Done: the decisions above, and the routes and scopes sent to Tir Admin.
 2. The API, on a feature branch, against a private prefix of Dannan's `develop`
    and Dagda's `feature/dannan-0160`. It is cut from the 0.15.0 adoption, so
    that has to compile first.

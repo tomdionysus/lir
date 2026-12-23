@@ -107,10 +107,10 @@ coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
 ahead of Lir's other work off the critical path; the adoption's build goes
 first when its prefix lands. The design is written, no code:
 [`2026-12-23-admin-plugin.md`](2026-12-23-admin-plugin.md).
-1. The maintainer's three decisions in it, asked interactively: which release
-   carries it, who reads a retained payload, whether limits can be changed.
-2. Its routes and scopes to Tir Admin; to Dannan, the message type number and
-   whether the kit has a password sign-on.
+1. Settled 2026-12-23, with reasons in the design: it ships in whichever
+   release is ready first, payloads need `lir:admin`, limits are shown only.
+2. Waiting: Tir Admin's check of the routes and scopes; the coordinator, on
+   who builds a password sign-on for standalone pages (Dannan's kit has none).
 3. The screens against a stand-in; the API on a feature branch cut from the
    adoption once that compiles, in a private prefix of Dannan's `develop` and
    Dagda's `feature/dannan-0160`. Merged after both are tagged.
