@@ -48,7 +48,7 @@ record it in `COMPLETED.md` and tell the coordinator, whose report did not
 mention the failure. Dagda has been told of the differing dependency.
 
 Retained messages are on `develop` (`039899e`, `COMPLETED.md`). No claim is
-held (one wait for 2 cores is queued). Merging client ids, client-bounds and
+held. Merging client ids, client-bounds and
 suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
 Dannan 0.15.0 (tagged) together, one way (the coordinator, 2026-12-23).
 
@@ -65,9 +65,11 @@ test. All three branches took `develop` in on 2026-12-23, not yet built.
 
 The adoption is `feature/dannan-0.15` (local, in `../lir-wt-ids`, cut from
 client-ids `6b4bd2c`, no change on it yet). In order:
-1. The prefix, on a build node: Dannan 0.15.0 unpacked from its debs, Dagda
-   `cbe0fbf78` built on it. Aonbharr has queued nearly the same prefix (Dagda
-   `bbad838c9`, two commits older); it is asked to build `cbe0fbf78` for both.
+1. The prefix: Aonbharr builds it for both (agreed 2026-12-23), Dagda
+   `cbe0fbf78` on Dannan 0.15.0 with Dagda's test fixtures, and sends the
+   machine and path once installed. Copy it to Lir's own tree, never build
+   against it in place. Lir's own wait is cancelled; queue again for 2 cores
+   when it lands. The root to follow is in Dagda's README on `origin/develop`.
 2. The code, from Dannan's 0.15.0 and Dagda's 0.9.0 changelog sections. Known
    sites: `tools/lir_node.cpp` (the Suite to `run_node_program`; the wrap
    suite and storage key to `dagda::Node`; its clocks), `lir/edge/settings.cpp`
