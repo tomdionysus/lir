@@ -63,6 +63,23 @@ the two serves all three branches. Dannan's own develop is 0.16.0, which that
 Dagda does not take. First comes the adoption (item 5 below), then the heal
 test. All three branches took `develop` in on 2026-12-23, not yet built.
 
+The adoption is `feature/dannan-0.15` (local, in `../lir-wt-ids`, cut from
+client-ids `6b4bd2c`, no change on it yet). In order:
+1. The prefix, on a build node: Dannan 0.15.0 unpacked from its debs, Dagda
+   `cbe0fbf78` built on it. Aonbharr has queued nearly the same prefix (Dagda
+   `bbad838c9`, two commits older); it is asked to build `cbe0fbf78` for both.
+2. The code, from Dannan's 0.15.0 and Dagda's 0.9.0 changelog sections. Known
+   sites: `tools/lir_node.cpp` (the Suite to `run_node_program`; the wrap
+   suite and storage key to `dagda::Node`; its clocks), `lir/edge/settings.cpp`
+   and `.h` (`derive_v1`, `cluster_key`, `NodeOptions` wall and files),
+   `lir/edge/server.h:83` (the default clock), `lir/edge/server.cpp` and
+   `lir/client/client.cpp` (listener, connector, `ClientTrust`, TLS lists, log
+   sinks), `test/package/consumer.cpp`, `README.md:98`, and the fixtures
+   `cluster.h`, `servers.h`, `store_cluster.h`, `stream_client.h`. The search
+   was cut at 100 of 105 hits; the compiler finds the rest.
+3. The whole suite once, then the heal test and the slow-peer tests; then the
+   adoption is merged into client-bounds and suback-bound.
+
 **Build nodes:** four, all in the standing cluster; none is preferred, build
 cold on any free one. Each has `libdannan-dev` 0.14.2 and `libdagda-dev`
 0.8.6. Dagda's package config takes only its exact version, so a branch still
@@ -425,6 +442,9 @@ What Lir owes others:
   retained messages.
 
 ## Decisions
+
+- (2026-12-23, the coordinator) A merge is reported as done only with its
+  hosted CI run: the retained merge was reported with CI red on arm64.
 
 Not reopened without asking the maintainer.
 
