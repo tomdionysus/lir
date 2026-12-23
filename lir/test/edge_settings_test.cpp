@@ -93,6 +93,36 @@ TEST(EdgeSettings, ANodeNeedsAStateAndAWayToProveItself) {
   EXPECT_THROW(require_node(stated, config::node_config(stated)), config::ConfigError);
 }
 
+// The node's Dagda store: its state under the node's, heads on, a key from
+// the cluster key, and a DATA backend only where storage.data.path names one.
+TEST(EdgeSettings, TheStoreLivesUnderTheNodesStateWithItsKeyFromTheClusterKey) {
+  const auto raw = read_raw({"--cluster-state", "/var/lib/lir", "--cluster-key", key_path()});
+  const auto store = store_options(raw, config::node_config(raw));
+  EXPECT_EQ(store.state, std::filesystem::path("/var/lib/lir") / "dagda");
+  EXPECT_TRUE(store.key);
+  EXPECT_TRUE(store.heads);
+  EXPECT_TRUE(store.pool.backends.empty());
+}
+
+TEST(EdgeSettings, TheStoresDataBackendIsStorageData) {
+  const auto raw = read_raw({"--cluster-state", "/s", "--cluster-key", key_path(), "--storage-data-path", "/data", "--storage-data-limit", "1048576",
+                             "--storage-data-reserve-free", "4096"});
+  const auto store = store_options(raw, config::node_config(raw));
+  ASSERT_EQ(store.pool.backends.size(), 1u);
+  EXPECT_EQ(store.pool.backends[0].path, std::filesystem::path("/data"));
+  EXPECT_EQ(store.pool.backends[0].limit, 1048576u);
+  EXPECT_EQ(store.pool.backends[0].reserve_free, 4096u);
+}
+
+TEST(EdgeSettings, TheStoreNeedsAClusterKeyAndADataPathItsLimit) {
+  const auto unkeyed = read_raw({"--cluster-state", "/s"});
+  EXPECT_THROW(store_options(unkeyed, config::node_config(unkeyed)), config::ConfigError);
+  const auto unbounded = read_raw({"--cluster-state", "/s", "--cluster-key", key_path(), "--storage-data-path", "/data"});
+  EXPECT_THROW(store_options(unbounded, config::node_config(unbounded)), config::ConfigError);
+  const auto nowhere = read_raw({"--cluster-state", "/s", "--cluster-key", key_path(), "--storage-data-limit", "1048576"});
+  EXPECT_THROW(store_options(nowhere, config::node_config(nowhere)), config::ConfigError);
+}
+
 TEST(EdgeSettings, AnonymousClientsAreHeldToTheirFilters) {
   const auto settings = read({"--anonymous-allow", "--anonymous-subscribe", "public/#", "--anonymous-publish", "public/in"});
   ASSERT_TRUE(settings.anonymous);

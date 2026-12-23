@@ -8,6 +8,8 @@ Build-Depends:
  cmake,
  libdannan-dev (>= 0.14.1),
  libdannan-dev (<< 0.15~),
+ libdagda-dev (>= 0.8.6),
+ libdagda-dev (<< 0.8.7~),
  libgtest-dev <!nocheck>,
  mosquitto-clients <!nocheck>,
  openssl <!nocheck>,
@@ -82,6 +84,8 @@ Description: clustered MQTT broker
  hosted system on Dannan, the network layer. Every node is the same; a
  client may connect to any of them, and what it publishes reaches the
  subscribers on every node.
+ .
+ Retained messages are kept in Dagda, the store, which each node runs.
  .
  This package holds lir-node and its service, installed disabled: put the
  cluster's key in /etc/lir/cluster.key and set /etc/lir/config.yaml, then

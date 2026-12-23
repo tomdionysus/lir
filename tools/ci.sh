@@ -26,12 +26,14 @@
 # Builds go under build-ci/ (LIR_CI_OUT to move it), one job per CPU
 # (LIR_CI_JOBS to set it: 2 or fewer on the shared build nodes). Dannan is
 # linked, never copied in: the installed libdannan-dev, of the minor
-# CMakeLists.txt names. The sanitizer and fuzz steps link a Dannan instrumented
-# the same way, built from its tag into an install prefix under build-ci/
-# (from the sibling checkout when there is one, else LIR_DANNAN_REPOSITORY),
-# until the stack ships sanitized packages. Needs g++ cmake ninja-build
-# libdannan-dev libgtest-dev openssl mosquitto-clients, and for its step
-# clang, clang-format or lcov.
+# CMakeLists.txt names, and Dagda the same way for the broker (libdagda-dev,
+# or a prefix on CMAKE_PREFIX_PATH). The sanitizer and fuzz steps link a
+# Dannan instrumented the same way, and the sanitizer steps a Dagda, built
+# from their tags into an install prefix under build-ci/ (from the sibling
+# checkouts when there are, else LIR_DANNAN_REPOSITORY and
+# LIR_DAGDA_REPOSITORY), until the stack ships sanitized packages. Needs g++
+# cmake ninja-build libdannan-dev libdagda-dev libgtest-dev openssl
+# mosquitto-clients, and for its step clang, clang-format or lcov.
 
 set -eu
 
@@ -41,12 +43,20 @@ jobs=${LIR_CI_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo
 step=${1:-}
 # The pins, read where they are set.
 dannan_tag=$(sed -n 's/^set(LIR_DANNAN_VERSION "\([0-9.]*\)".*/\1/p' "$top/CMakeLists.txt")
+dagda_tag=$(sed -n 's/^set(LIR_DAGDA_VERSION "\([0-9.]*\)".*/\1/p' "$top/CMakeLists.txt")
 lir_version=$(sed -n 's/^project(lir VERSION \([0-9.]*\).*/\1/p' "$top/CMakeLists.txt")
 if [ -z "${LIR_DANNAN_REPOSITORY:-}" ]; then
   if [ -d "$top/../dannan/.git" ]; then
     LIR_DANNAN_REPOSITORY=$top/../dannan
   else
     LIR_DANNAN_REPOSITORY=https://github.com/tomdionysus/dannan.git
+  fi
+fi
+if [ -z "${LIR_DAGDA_REPOSITORY:-}" ]; then
+  if [ -d "$top/../dagda/.git" ]; then
+    LIR_DAGDA_REPOSITORY=$top/../dagda
+  else
+    LIR_DAGDA_REPOSITORY=https://github.com/tomdionysus/dagda.git
   fi
 fi
 
@@ -62,8 +72,9 @@ configure() {
 
 # Dannan at the pinned tag, built with its sanitizer switch ($2: address or
 # thread) and the caller's compiler, installed to $out/$1/prefix, which the
-# step puts on CMAKE_PREFIX_PATH. Built once a build tree; one directory a
-# step, as g++ and clang++ bring different sanitizer runtimes.
+# step puts on CMAKE_PREFIX_PATH; with $3 = dagda, Dagda at its pinned tag
+# the same way, on that Dannan, for the broker. Built once a build tree; one
+# directory a step, as g++ and clang++ bring different sanitizer runtimes.
 sanitized_dannan() {
   prefix="$out/$1/prefix"
   if [ ! -f "$prefix/.done" ]; then
@@ -73,6 +84,13 @@ sanitized_dannan() {
       -DDANNAN_SANITIZE="$2" -DCMAKE_INSTALL_PREFIX="$prefix"
     cmake --build "$out/$1/build" -j "$jobs"
     cmake --install "$out/$1/build"
+    if [ "${3:-}" = dagda ]; then
+      git clone --quiet --depth 1 --branch "$dagda_tag" "$LIR_DAGDA_REPOSITORY" "$out/$1/dagda-src"
+      cmake -S "$out/$1/dagda-src" -B "$out/$1/dagda" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDANNAN_SANITIZE="$2" \
+        -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_INSTALL_PREFIX="$prefix"
+      cmake --build "$out/$1/dagda" -j "$jobs"
+      cmake --install "$out/$1/dagda"
+    fi
     touch "$prefix/.done"
   fi
 }
@@ -122,7 +140,7 @@ case "$step" in
     # Dannan instrumented the same way; the check proves it before the
     # suite runs.
     flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
-    sanitized_dannan dannan-asan address
+    sanitized_dannan dannan-asan address dagda
     configure asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_WARNINGS_AS_ERRORS=OFF -DCMAKE_PREFIX_PATH="$out/dannan-asan/prefix" -DCMAKE_CXX_FLAGS="$flags" \
       -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
     instrumented dannan-asan __asan_
@@ -130,7 +148,7 @@ case "$step" in
     ;;
   tsan)
     flags="-fsanitize=thread -fno-omit-frame-pointer"
-    sanitized_dannan dannan-tsan thread
+    sanitized_dannan dannan-tsan thread dagda
     configure tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLIR_WARNINGS_AS_ERRORS=OFF -DCMAKE_PREFIX_PATH="$out/dannan-tsan/prefix" -DCMAKE_CXX_FLAGS="$flags" \
       -DCMAKE_EXE_LINKER_FLAGS="$flags" -DCMAKE_SHARED_LINKER_FLAGS="$flags"
     instrumented dannan-tsan __tsan_

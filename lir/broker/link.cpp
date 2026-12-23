@@ -7,6 +7,7 @@
 
 #include "lir/broker/link.h"
 
+#include <algorithm>
 #include <boost/asio/post.hpp>
 #include <stdexcept>
 #include <utility>
@@ -53,15 +54,17 @@ uint8_t connack_code_3x(uint8_t code) noexcept {
   }
 }
 
-std::shared_ptr<Link> Link::create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Authenticator& authenticator, dannan::Time& time,
-                                   std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger, Limits limits, system::Views* views) {
-  return std::shared_ptr<Link>(new Link(std::move(strand), delivery, authenticator, time, std::move(connection), std::move(logger), limits, views));
+std::shared_ptr<Link> Link::create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained,
+                                   contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
+                                   dannan::status::ScopedLogger logger, Limits limits, system::Views* views) {
+  return std::shared_ptr<Link>(new Link(std::move(strand), delivery, retained, authenticator, time, std::move(connection), std::move(logger), limits, views));
 }
 
-Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Authenticator& authenticator, dannan::Time& time,
+Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::Authenticator& authenticator, dannan::Time& time,
            std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger, Limits limits, system::Views* views)
     : _strand(std::move(strand)),
       _delivery(delivery),
+      _retained(retained),
       _authenticator(authenticator),
       _time(time),
       _connection(std::move(connection)),
@@ -233,8 +236,8 @@ void Link::accept(std::shared_ptr<const contract::Grant> grant, std::optional<mq
   mqtt::Connack connack;
   if (is5(_version)) {
     auto& p = connack.properties;
-    p.maximum_qos = 0;       // [MQTT-3.2.2-9]
-    p.retain_available = 0;  // [MQTT-3.2.2-13]
+    p.maximum_qos = 0;  // [MQTT-3.2.2-9]
+    // Retain Available is left out: 1, its default [MQTT-3.2.2-13].
     p.shared_subscription_available = 0;
     p.subscription_identifier_available = 0;
     if (_limits.maximum_packet_size < protocol_maximum_packet_size) p.maximum_packet_size = _limits.maximum_packet_size;
@@ -292,14 +295,20 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
       // [MQTT-3.8.4-3]: the same filter replaces the subscription's options;
       // the cluster already holds, or is being asked to hold, its interest.
       it->second.options = subscription;
-      // Retain Handling 0 sends the views again; 1 and 2 do not, the
-      // subscription existing [MQTT-3.3.1-9], [MQTT-3.3.1-10].
-      if (it->second.view && subscription.retain_handling == 0) send_views(it->second.token, filter);
-      if (it->second.held) {
-        answer(suback, i, reason::granted_qos_0);
-      } else {
-        it->second.waiting.emplace_back(suback, i);
+      // Retain Handling 0 sends the views and the retained messages again;
+      // 1 and 2 do not, the subscription existing [MQTT-3.3.1-9],
+      // [MQTT-3.3.1-10].
+      if (subscription.retain_handling == 0) {
+        if (it->second.view) {
+          send_views(it->second.token, filter);
+        } else {
+          const uint64_t id = _next_read++;
+          it->second.reads.try_emplace(id);
+          if (it->second.held) begin_read(filter, it->second.token, id);
+        }
       }
+      it->second.waiting.emplace_back(suback, i);
+      grant(it->second);
     } else {
       const uint64_t token = _next_token++;
       Held held;
@@ -314,7 +323,7 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
             },
             _limits.subscribe_deadline, _strand,
             [weak, token, filter](dannan::membership::Pushed pushed) {
-              if (auto self = weak.lock()) self->on_held(token, filter, !pushed.missed.empty());
+              if (auto self = weak.lock()) self->on_held(token, filter, !pushed.missed.empty(), pushed.slow.size());
             });
       } catch (const std::invalid_argument&) {
         answer(suback, i, reason::topic_filter_invalid);
@@ -328,7 +337,12 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
           if (auto self = weak.lock()) self->deliver_view(token, filter, publish);
         });
       }
+      // Retain Handling 0 and 1 send what is retained for a new
+      // subscription, 2 never [MQTT-3.3.1-9] to [MQTT-3.3.1-11]: a system
+      // filter's from the views, any other's from the retained messages,
+      // read once the cluster holds it.
       const bool views = held.view != 0;
+      if (!views && subscription.retain_handling != 2) held.reads.try_emplace(_next_read++);
       _filters.emplace(filter, std::move(held));
       if (views && subscription.retain_handling != 2) send_views(token, filter);
     }
@@ -336,7 +350,7 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
   answer(suback, subscribe.subscriptions.size(), reason::granted_qos_0);
 }
 
-void Link::on_held(uint64_t token, const std::string& filter, bool missed) {
+void Link::on_held(uint64_t token, const std::string& filter, bool missed, size_t slow) {
   auto it = _filters.find(filter);
   if (it == _filters.end() || it->second.token != token) return;
   if (missed) {
@@ -345,9 +359,25 @@ void Link::on_held(uint64_t token, const std::string& filter, bool missed) {
     _logger.debug(_peer.address + ": subscription to " + filter + " not held in time");
     return drop(it, reason::unspecified_error);
   }
+  // A slow peer (Dannan 0.13.0) was sent the interest and holds it once it
+  // lands; it is not waited for, and the grant stands.
+  if (slow > 0) _logger.debug(_peer.address + ": subscription to " + filter + " granted with " + std::to_string(slow) + " slow peer(s)");
   it->second.held = true;
-  auto waiting = std::move(it->second.waiting);
-  it->second.waiting.clear();
+  for (const auto& [id, read] : it->second.reads) begin_read(filter, token, id);
+  grant(it->second);
+}
+
+void Link::begin_read(const std::string& filter, uint64_t token, uint64_t id) {
+  std::weak_ptr<Link> weak = weak_from_this();
+  _retained.matching(filter, _filters.at(filter).reads.at(id).wanted, _strand, [weak, token, filter, id](contract::Retained::Page page) {
+    if (auto self = weak.lock()) self->on_retained(token, filter, id, std::move(page));
+  });
+}
+
+void Link::grant(Held& held) {
+  if (!held.held || std::any_of(held.reads.begin(), held.reads.end(), [](const auto& read) { return read.second.awaited; })) return;
+  auto waiting = std::move(held.waiting);
+  held.waiting.clear();
   for (const auto& [suback, index] : waiting) answer(suback, index, reason::granted_qos_0);
 }
 
@@ -402,9 +432,6 @@ void Link::on_publish(const mqtt::Publish& publish) {
   // Maximum QoS 0 until Dagda's log [MQTT-3.2.2-11]; 3.x cannot be told, so
   // it is closed.
   if (publish.qos != QoS::at_most_once) return fail(reason::qos_not_supported, "PUBLISH above QoS 0");
-  // Retain Available 0 until Dagda's register map [MQTT-3.2.2-14]; a 3.x
-  // retained publish is closed for the same reason as its QoS.
-  if (publish.retain) return fail(reason::retain_not_supported, "retained PUBLISH");
   // [MQTT-3.3.4-6]: a client does not send Subscription Identifiers.
   if (!publish.properties.subscription_identifiers.empty()) return fail(reason::protocol_error, "subscription identifier from a client");
   // A topic alias stands for a topic on this connection only [MQTT-3.3.2-7]:
@@ -448,6 +475,9 @@ void Link::on_publish(const mqtt::Publish& publish) {
     // invalid (0x90) says. Only this connection ends.
     return fail(reason::topic_name_invalid, std::string("topic not carried: ") + error.what());
   }
+  // Delivered live as any publish, and kept as the topic's retained message,
+  // or removed by an empty payload [MQTT-3.3.1-5] to [MQTT-3.3.1-7].
+  if (out.retain) _retained.retain(out, _client_id);
   if (_views) _views->published();
 }
 
@@ -470,6 +500,10 @@ void Link::deliver(uint64_t token, const std::string& filter, const mqtt::Publis
   out.packet_id = 0;
   // [MQTT-3.3.1-12], [MQTT-3.3.1-13]
   out.retain = it->second.options.retain_as_published && publish.retain;
+  // A read of the filter still going on may have found the one before this.
+  if (publish.retain) {
+    for (auto& [id, read] : it->second.reads) read.settled.insert(publish.topic);
+  }
   if (is5(_version)) {
     out.properties.topic_alias.reset();
     out.properties.subscription_identifiers.clear();
@@ -477,6 +511,41 @@ void Link::deliver(uint64_t token, const std::string& filter, const mqtt::Publis
     out.properties = {};
   }
   send(out);
+}
+
+void Link::on_retained(uint64_t token, const std::string& filter, uint64_t id, contract::Retained::Page page) {
+  if (_state != State::connected) return;
+  auto it = _filters.find(filter);
+  if (it == _filters.end() || it->second.token != token) return;
+  auto read = it->second.reads.find(id);
+  if (read == it->second.reads.end()) return;
+  if (page.end == contract::Retained::Page::End::failed) {
+    // Before the SUBACK it refuses the filter; after it, only the end of the
+    // connection can say so (the maintainer, 2026-12-11).
+    if (!read->second.awaited) return fail(reason::unspecified_error, "the retained messages under " + filter + " could not all be read");
+    _logger.debug(_peer.address + ": subscription to " + filter + " refused: its retained messages could not be read");
+    return drop(it, reason::unspecified_error);
+  }
+  std::erase_if(page.messages, [&](const mqtt::Publish& publish) { return read->second.settled.contains(publish.topic); });
+  read->second.awaited = false;
+  if (page.end == contract::Retained::Page::End::done) it->second.reads.erase(read);
+  grant(it->second);
+  // A 3.1 SUBACK that could not refuse another filter closes the connection.
+  if (_state != State::connected) return;
+  for (auto& publish : page.messages) {
+    publish.dup = false;
+    publish.qos = QoS::at_most_once;
+    publish.packet_id = 0;
+    // Sent because of a subscription: RETAIN 1 [MQTT-3.3.1-9].
+    publish.retain = true;
+    if (is5(_version)) {
+      publish.properties.topic_alias.reset();
+      publish.properties.subscription_identifiers.clear();
+    } else {
+      publish.properties = {};
+    }
+    send(publish);
+  }
 }
 
 void Link::deliver_view(uint64_t token, const std::string& filter, const mqtt::Publish& publish) {

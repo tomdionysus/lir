@@ -42,7 +42,8 @@ esac
 
 if [ "$1" = "configure" ] && [ -z "${2:-}" ]; then
     echo "lir is installed and disabled. Put the cluster's key in $CONFDIR/cluster.key (root:lir, 0640),"
-    echo "set cluster.bootstrap in $CONFDIR/config.yaml on every node but the first, then: systemctl enable --now lir"
+    echo "set cluster.bootstrap in $CONFDIR/config.yaml on every node but the first, make the node's key custody"
+    echo "(lir-node(1), KEY CUSTODY), then: systemctl enable --now lir"
 fi
 
 exit 0

@@ -19,7 +19,8 @@ record of 2026-11-20. The packages are:
   `/etc/lir/config.yaml` as a conffile (`config/config.yaml`), and
   `/etc/lir/secrets.yaml` made empty by postinst and never part of the
   package. The operator puts the cluster's key in `/etc/lir/cluster.key`
-  (and any TLS pair in `/etc/lir/tls`), then enables the service. A purge
+  (and any TLS pair in `/etc/lir/tls`), makes the node's key custody once
+  (`lir-node(1)`, "KEY CUSTODY"), then enables the service. A purge
   removes `/etc/lir` and keeps `/var/lib/lir`, the node's identity. The
   status and admin dashboard joins it when it exists.
 - Debug symbols for each, as `-dbgsym` packages.

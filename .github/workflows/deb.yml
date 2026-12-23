@@ -67,6 +67,11 @@ jobs:
           test -n "$dannan"
           echo "Dannan $dannan, for >= $low and << $high"
           apt-get install -y --no-install-recommends "libdannan-dev=$dannan"
+          # Dagda's CMake package takes only its exact release: the one
+          # debian/control's range admits, held so build-dep keeps it.
+          low=$(sed -nE 's/^ libdagda-dev \(>= ([^)]+)\),?$/\1/p' debian/control | head -n 1)
+          printf 'Package: libdagda*\nPin: version %s\nPin-Priority: 1001\n' "$low" > /etc/apt/preferences.d/dagda
+          apt-get install -y --no-install-recommends "libdagda-dev=$low"
           apt-get build-dep -y ./
 
       - name: Build

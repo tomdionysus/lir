@@ -9,6 +9,7 @@ add_executable(lir_tests
   auth_anonymous_test.cpp
   broker_delivery_test.cpp
   broker_link_test.cpp
+  broker_retained_test.cpp
   client_test.cpp
   edge_server_test.cpp
   edge_settings_test.cpp
@@ -28,7 +29,7 @@ add_executable(lir_tests
   ../fuzz/properties_fuzz.cpp
   ../fuzz/topic_fuzz.cpp
 )
-target_link_libraries(lir_tests PRIVATE lir lir_client dannan::testing GTest::gtest_main lir_warnings)
+target_link_libraries(lir_tests PRIVATE lir lir_client dagda::test_fixtures dannan::testing GTest::gtest_main lir_warnings)
 if(LIR_LUGH)
   target_sources(lir_tests PRIVATE auth_lugh_test.cpp)
   target_link_libraries(lir_tests PRIVATE lir_lugh)
