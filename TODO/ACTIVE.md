@@ -72,8 +72,11 @@ on every node.
    not wait. Dagda has taken the unbounded first commit to the coordinator
    (bound it, or refuse at once with a reason). Accepted for Dagda 0.9.0:
    the first commit's survey and founding share the caller's deadline, and
-   a survey that runs out is refused at once with a reason (text and commit
-   to come). Forming a space while a peer is silent is Dagda's design: the
+   a survey that runs out is refused at once (Dagda `develop` cbe0fbf78,
+   2026-12-23, in 0.9.0, no tag yet: `MutationSettled::refused`, no
+   outcome, reason "not founded: the survey was cut short by the read's time
+   point: ...", nothing founded; Dagda's test
+   `SimStore.TheFirstCommitOnEachSideOfAFreshSplitFinishesWithinItsDeadline`). Forming a space while a peer is silent is Dagda's design: the
    survey (2.5 s) then founds, and both sides' identical founding commits
    merge at the heal. With the publish wait gone, Lir's 5 s register
    deadline forms and the heal test is expected to pass on 0.9.0. A deadline
