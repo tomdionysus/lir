@@ -62,12 +62,16 @@ on every node.
    (bound it, or refuse at once with a reason). Accepted for Dagda 0.9.0:
    the first commit's survey and founding share the caller's deadline, and
    a survey that runs out is refused at once with a reason (text and commit
-   to come). Asked Dagda whether the survey can still conclude the peer
-   silent within the budget; if not, a first CONNECT right after a split is
-   refused by design, which goes to the maintainer. Lir's part: the test is
+   to come). Forming a space while a peer is silent is Dagda's design: the
+   survey (2.5 s) then founds, and both sides' identical founding commits
+   merge at the heal. With the publish wait gone, Lir's 5 s register
+   deadline forms and the heal test is expected to pass on 0.9.0. A deadline
+   under about 3 s is refused ("not founded: the survey was cut short by the
+   read's time point: ..."), so Lir's client id deadline stays above it.
+   Nothing for the maintainer. Lir's part: the test is
    unchanged (a broker's first CONNECT on a node may come right after a
    split, and must not hang), and nothing is worked round in Lir.
-2. Dagda 0.8.6 on apt: the suite once, the heal test, the 1/100/1000 rows,
+2. Dagda 0.8.6 on apt (the heal test on 0.9.0): the suite once, the 1/100/1000 rows,
    the repin and the squash merges ("Next, in this order" 1 below).
 3. Dannan 0.15.0's adoption: the slow-peer tests, then suback-bound.
 
