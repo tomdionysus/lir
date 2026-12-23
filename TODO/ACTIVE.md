@@ -110,18 +110,17 @@ first when its prefix lands. The design is written:
 hand on `feature/admin-ui` (`../lir-wt-admin`, cut from `develop`), in `ui/`.
 1. Settled 2026-12-23, with reasons in the design: it ships in whichever
    release is ready first, payloads need `lir:admin`, limits are shown only.
-2. The screens, both entries and their tests against a stand-in are written on
-   `feature/admin-ui` (`356cc45`), **never run**. Next, on 1 core of a build
-   node: `npm install` in `ui/` (commit the lock file it makes), `npm run
-   check`, each guarantee's test seen red once, and hosted CI for `ui/`.
+2. Done on `feature/admin-ui`, 2026-12-23: the screens, both entries, their
+   lock file and a hosted CI job. On a build node: type-check and both builds
+   clean, 20 of 20 tests, each guarantee seen red. The hosted job has not run:
+   it runs on `develop` and `main` only, so first at the merge.
 3. Tir Admin checked the routes and scopes (2026-12-23). Changed since, and
    told to it: a retained message is `/retained/{id}`, and its payload is a
    route of its own. Asked of it, not waited for: export the library's
-   `Shown`, `Heading` and `Copyable`, which would replace `ui/src/page.tsx`.
-4. Waiting: the maintainer, asked by the coordinator, on where and when one
-   password sign-on for every standalone page is built. Both recommend
-   Dannan's kit; Lir writes none. The page takes a configured token until then;
-   Lugh's sign-on on it waits for the same answer.
+   `Shown`, `Heading` and `Copyable` (in its library's plan), which would replace `ui/src/page.tsx`.
+4. The standalone page's password sign-on comes with Dannan's kit (Decisions,
+   2026-12-23). The page takes a configured token until then. Lir's page needs
+   its form once the kit's route is on Dannan's `develop`.
 5. The API on a feature branch cut from the adoption once that compiles, in a
    private prefix of Dannan's `develop` and Dagda's `feature/dannan-0160`.
    Merged after both are tagged. To check there: that `http::StaticSite`
@@ -480,6 +479,10 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-23, the maintainer, relayed by the coordinator) The password sign-on
+  of the standalone admin pages is built once, in Dannan's kit, in 0.16.0. Lir
+  writes none. Reason: every service's page needs the same one, and no code is
+  duplicated between the projects.
 - (2026-12-23, the maintainer) The library release on Dannan 0.15.0 is 0.3.0,
   and the broker with wills, once held for 0.3.0, is 0.4.0. Reason:
   `lir::client::Tls` changed incompatibly, a minor's patches keep the ABI, so
