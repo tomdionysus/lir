@@ -126,11 +126,13 @@ hand on `feature/admin-ui` (`../lir-wt-admin`, cut from `develop`), in `ui/`.
    Merged after both are tagged. To check there: that `http::StaticSite`
    serves `/.well-known/tir-admin.json`.
 
-**Found 2026-12-23, not fixed:** `edge/server.cpp:106` still advertises
-`retain_available: false` in `lir.figures`, though CONNACK has offered retained
-messages since `039899e`. `$lir/nodes/<id>` and the Nodes screen say it wrongly.
-A test of the advert against the CONNACK, red, then the line; with the
-adoption's build, on a branch of its own.
+**The figures advert** (found 2026-12-23): on `develop`, `edge/server.cpp:106`
+says `retain_available: false` in `lir.figures`, though CONNACK has offered
+retained messages since `039899e`, so `$lir/nodes/<id>` says it wrongly.
+`feature/figures-retain` (`../lir-wt-figures`) has the test (`e3ca39a`), then
+the line (`0b0c143`), **not yet built**; queued for 2 cores. In order: the
+test red at `e3ca39a`, green at `0b0c143`, the suite once, a squash merge, and
+hosted CI.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.4.0, before the claim board moves to it (the maintainer, 2026-12-15,
