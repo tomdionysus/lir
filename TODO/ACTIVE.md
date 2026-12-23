@@ -60,15 +60,17 @@ Dagda does not take. First comes the adoption (item 5 below), then the heal
 test. All three branches took `develop` in on 2026-12-23, not yet built.
 
 The adoption is `feature/dannan-0.15` (local, in `../lir-wt-ids`, cut from
-client-ids `6b4bd2c`, no change on it yet). In order:
+client-ids `6b4bd2c`; its first commit is the listeners' half, not yet
+compiled). In order:
 1. The prefix: Aonbharr builds it for both (agreed 2026-12-23), Dagda
    `cbe0fbf78` on Dannan 0.15.0 with Dagda's test fixtures, and sends the
    machine and path once installed. Copy it to Lir's own tree, never build
    against it in place. Lir's own wait is cancelled; queue again for 2 cores
    when it lands. The root to follow is in Dagda's README on `origin/develop`.
-2. The code. No line of it is written yet; the contracts are read (exact
-   sources unpacked in `build/ref/dannan-0.15.0` and
-   `build/ref/dagda-cbe0fbf78`, untracked), and it is to be:
+2. The code. `lir/edge/server.*` and `servers.h` are written; the rest below
+   is not. The contracts are all read (exact sources unpacked in
+   `build/ref/dannan-0.15.0` and `build/ref/dagda-cbe0fbf78`, untracked). It
+   is to be:
    - `tools/lir_node.cpp`, the root: a `crypto::openssl::StandardSuite`, a
      `SystemWallClock`, a `PosixFileSystem` and a `PosixLocalStoreFiles`, made
      before everything they are lent to; `suite()` third to
@@ -81,22 +83,29 @@ client-ids `6b4bd2c`, no change on it yet). In order:
      Dannan asks that a root loading v1 WARN once at startup, naming the store.
    - `lir/edge/settings.*`: `store_options` no longer sets a key, and
      `NodeOptions::wall`, `files` and `store_files` are the root's to set.
-   - `lir/edge/server.*`: `time` a required reference; `ServerConfig` gains
-     the `TlsTuning` for mqtts and wss, required with either.
+   - Written: `lir/edge/server.*`, `time` a required reference and
+     `ServerConfig::tls`, the `TlsTuning` for mqtts and wss, required with
+     either.
    - Public TLS: Dannan now refuses a classical certificate or group unless a
      named `Relaxation` allows it: allowed by default, a WARN at each use, and
      refused by `tls.relaxations.<name>.refuse`. MQTT clients in the field are
      classical, so lir-node names three: its own certificate, the groups, and
-     a client's certificate. A classical group or signature algorithm is
-     listed only while its relaxation is not refused, for a refused one that
-     is listed fails the listener's start. New settings: `docs`, `LLMS.yaml`,
-     the settings tests, and a test of each refusal.
+     a client's certificate (`mqtt.certificate`, `mqtt.groups`,
+     `mqtt.client_certificate`). A refused classical group that is listed
+     fails the listener's start, so classical groups are listed only while
+     theirs is not refused. Classical signature algorithms are listed unless
+     both certificate relaxations are refused: Dannan judges each certificate
+     itself, its own at the start and a client's at the handshake
+     (`dannan/listen/certificates.cpp:215-290`). New settings: `docs`,
+     `LLMS.yaml`, the settings tests, and a test of each refusal.
    - `lir/client/client.*`: `Tls` gains the `TlsTuning` and, for an empty
      `trust`, the `config::Environment` the system's store is found by.
    - Fixtures: `dagda/test/fixtures/root.h` (`TestPorts`) and Dannan's
      `tls_tuning.h` (`classical_tuning`) and `root_ports.h` serve Lir's tests.
-     Dagda's `sim_nodes.h` from line 250 and Dannan's `sim/nodes.h` from line
-     190 (their constructors) are not read yet.
+     The constructors of `SimNodes` and `SimStore` are unchanged.
+   - Random ids (`client_ids.cpp:44`, `link.cpp:166`): `RandomId::random()`
+     still compiles; `random(crypto::Entropy&)` is the injected form, an IoC
+     finding to take after the adoption builds, not in it.
    - `test/package/consumer.cpp` and `README.md:98` make their own clock and
      sink. The compiler finds the rest.
 3. The whole suite once, then the heal test and the slow-peer tests; then the
@@ -153,7 +162,7 @@ Dannan 0.14.1 and Dagda 0.8.2:
 | `feature/client-bounds`, from client-ids | `33ae688` | 203 of 204 before the merge (2026-12-22, Dagda 0.8.5) | client-ids merged |
 | `feature/suback-bound`, from client-ids | `257ff0b` | 166 of 169 before the merge (2026-12-22, Dagda 0.8.5) | Dannan 0.15.0 |
 
-Worktrees, all clean: `../lir-wt-ids` on client-ids, `../lir-wt-bounds` on
+Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound. Tests expected to fail until then: the heal test
 (above), and `Delivery.ASlowPeerIsNamed` and
 `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, on suback-bound only, before
@@ -467,6 +476,11 @@ What Lir owes others:
 
 - (2026-12-23, the coordinator) A merge is reported as done only with its
   hosted CI run: the retained merge was reported with CI red on arm64.
+- (2026-12-23, Lir's own, under P0's rule on external systems) lir-node
+  allows classical TLS towards MQTT clients by default, through three named
+  relaxations, each logged as a warning at every use and each refused by its
+  own setting: MQTT clients and operators' certificates are classical, and
+  Lir cannot change them.
 
 Not reopened without asking the maintainer.
 
