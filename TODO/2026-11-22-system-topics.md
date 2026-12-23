@@ -45,8 +45,8 @@ does not have).
     RETAIN 1 (section 3.3.1.3: a message sent because of a new subscription
     carries RETAIN 1), as its Retain Handling says: sent for 0, only for a
     subscription that did not exist for 1, never for 2 (MQTT-3.3.1-9 to
-    -11). These are rendered state, not stored retained messages, so Retain
-    Available 0 in CONNACK stays true of what clients publish;
+    -11). These are rendered state, never stored; what clients publish with
+    RETAIN is Dagda's, and CONNACK has offered it since 2026-12-23;
   - then gets each view change from `Views`, posted to the Link's strand;
   - is also a Delivery subscription as usual, for the connection events,
     which travel on the channel.

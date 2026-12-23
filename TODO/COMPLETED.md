@@ -11,8 +11,27 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-23: the admin screens, on `feature/admin-ui`, not merged
 
+The Tir Admin plugin's screens and both entries (the console's plugin, the
+standalone page with a token), in `ui/`, at `44601c4`. Tested against a
+stand-in of the API only: the API is not written, so they have never read a
+real node. Tir Admin checked the routes; a retained message's `{id}` and the
+payload's own route came after, and it agreed to them.
 
+| On a build node, 1 core | Result |
+|---|---|
+| Type-check, and the page and plugin builds | clean |
+| Tests | 20 of 20 |
+| Guarantees broken one at a time | each test red |
+
+The first red pass found three tests that stayed green. Two were weak and
+were strengthened: the payload of bytes also held a control character, and
+the stand-in ignored the host. The third broke Lir's own filter of the
+sections, which repeated the library's; it was removed, and a section's scope
+is what the test now guards. The first type-check found times
+given to the library's `when`, which takes text; Lir formats the API's
+milliseconds itself. The hosted CI job has not run.
 
 ## 2026-12-23: hosted CI green again, on Dannan 0.14.2
 

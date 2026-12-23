@@ -39,12 +39,18 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**In hand (2026-12-23): the adoption of Dannan 0.15.0 and Dagda's develop**,
-on `feature/dannan-0.15` (below). Hosted CI on `develop` is green on both
-architectures.
+**In progress and next, 2026-12-23 (each is detailed below):**
+1. The figures advert's mend, `feature/figures-retain`: queued for 2 cores on
+   any build node (claim name `figures`).
+2. The adoption of Dannan 0.15.0 and Dagda's develop, `feature/dannan-0.15`:
+   waits for Aonbharr's prefix, and goes before 3 when it lands.
+3. The Tir Admin plugin's API: waits for 2 to compile. Its screens are done.
 
-Retained messages are on `develop` (`039899e`, `COMPLETED.md`). No claim is
-held. Merging client ids, client-bounds and
+Nothing is open with the maintainer from Lir. Their yes is still needed for
+every tag and release and for the standing cluster's upgrade. Hosted CI on
+`develop` was green on both architectures at its last code change (`588044e`).
+
+Merging client ids, client-bounds and
 suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
 Dannan 0.15.0 (tagged) together, one way (the coordinator, 2026-12-23).
 
@@ -105,23 +111,18 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
 **The Tir Admin plugin comes next** (the maintainer, relayed by the
 coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
 ahead of Lir's other work off the critical path; the adoption's build goes
-first when its prefix lands. The design is written:
-[`2026-12-23-admin-plugin.md`](2026-12-23-admin-plugin.md). The screens are in
-hand on `feature/admin-ui` (`../lir-wt-admin`, cut from `develop`), in `ui/`.
-1. Settled 2026-12-23, with reasons in the design: it ships in whichever
-   release is ready first, payloads need `lir:admin`, limits are shown only.
-2. Done on `feature/admin-ui`, 2026-12-23: the screens, both entries, their
-   lock file and a hosted CI job. On a build node: type-check and both builds
-   clean, 20 of 20 tests, each guarantee seen red. The hosted job has not run:
-   it runs on `develop` and `main` only, so first at the merge.
-3. Tir Admin checked the routes and scopes (2026-12-23). Changed since, and
-   told to it: a retained message is `/retained/{id}`, and its payload is a
-   route of its own. Asked of it, not waited for: export the library's
-   `Shown`, `Heading` and `Copyable` (in its library's plan), which would replace `ui/src/page.tsx`.
-4. The standalone page's password sign-on comes with Dannan's kit (Decisions,
-   2026-12-23). The page takes a configured token until then. Lir's page needs
-   its form once the kit's route is on Dannan's `develop`.
-5. The API on a feature branch cut from the adoption once that compiles, in a
+first when its prefix lands. The design is
+`TODO/2026-12-23-admin-plugin.md`, newer on `feature/admin-ui`
+(`../lir-wt-admin`) than here: read that one.
+1. Done: the screens, on that branch, unmerged (`COMPLETED.md`). Their hosted
+   CI job runs on `develop` and `main` only, so first at the merge.
+2. Asked of Tir Admin and in its library's plan, not waited for: export
+   `Shown`, `Heading` and `Copyable`, which would replace `ui/src/page.tsx`.
+3. The standalone page's password sign-on comes with Dannan's kit (Decisions,
+   2026-12-23). The page takes a configured token until then, and needs the
+   form once the kit's route is on Dannan's `develop`. Lugh's sign-on on the
+   page is not written either.
+4. The API on a feature branch cut from the adoption once that compiles, in a
    private prefix of Dannan's `develop` and Dagda's `feature/dannan-0160`.
    Merged after both are tagged. To check there: that `http::StaticSite`
    serves `/.well-known/tir-admin.json`.
