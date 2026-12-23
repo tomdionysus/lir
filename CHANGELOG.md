@@ -10,6 +10,7 @@
   write wins on every node. Built on Dagda 0.8.6 (`libdagda0.8.6`), held at
   that release.
 - The node's key custody can be loaded from a systemd credential.
+- Built on Dannan 0.14.2, which Dagda 0.8.6's arm64 library requires.
 - The service units (`lir.service`, and the standing cluster's
   `lir-node.service`) start after `time-sync.target` and want it, so a node
   does not judge expiry and leases by a clock not yet set.
