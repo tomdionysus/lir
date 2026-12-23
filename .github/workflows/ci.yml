@@ -51,8 +51,11 @@ jobs:
           dannan=$(sed -n 's/^set(LIR_DANNAN_VERSION "\([0-9.]*\)".*/\1/p' CMakeLists.txt)
           test -n "$dannan"
           printf 'Package: libdannan*\nPin: version %s\nPin-Priority: 1001\n' "$dannan" > /etc/apt/preferences.d/dannan
+          dagda=$(sed -n 's/^set(LIR_DAGDA_VERSION "\([0-9.]*\)".*/\1/p' CMakeLists.txt)
+          test -n "$dagda"
+          printf 'Package: libdagda*\nPin: version %s\nPin-Priority: 1001\n' "$dagda" > /etc/apt/preferences.d/dagda
           apt-get install -y --no-install-recommends \
-            g++ cmake ninja-build openssl mosquitto-clients libgtest-dev "libdannan-dev=$dannan"
+            g++ cmake ninja-build openssl mosquitto-clients libgtest-dev "libdannan-dev=$dannan" "libdagda-dev=$dagda"
 
       - name: Build and test
         run: tools/ci.sh release
