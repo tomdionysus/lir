@@ -124,8 +124,10 @@ Dannan (its `develop` at `eb23c577`):
 
 The standalone page's password sign-on, which the maintainer asked for on
 2026-11-20 beside Lugh's. Every service's page needs the same one, so it is not
-Lir's to write: raised with the coordinator. Until it is settled the page takes
-Lugh or a configured token.
+Lir's to write. The coordinator agrees (2026-12-23), recommends an adapter of
+the kit's `Verifier` port with its route, in Dannan's kit, and asks the
+maintainer where it lives and in which release. Until it is settled the page
+takes Lugh or a configured token.
 
 ## Order
 

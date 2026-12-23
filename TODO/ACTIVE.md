@@ -105,12 +105,14 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
 **The Tir Admin plugin comes next** (the maintainer, relayed by the
 coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
 ahead of Lir's other work off the critical path; the adoption's build goes
-first when its prefix lands. The design is written, no code:
-[`2026-12-23-admin-plugin.md`](2026-12-23-admin-plugin.md).
+first when its prefix lands. The design is written:
+[`2026-12-23-admin-plugin.md`](2026-12-23-admin-plugin.md). The screens are in
+hand on `feature/admin-ui` (`../lir-wt-admin`, cut from `develop`), in `ui/`.
 1. Settled 2026-12-23, with reasons in the design: it ships in whichever
    release is ready first, payloads need `lir:admin`, limits are shown only.
-2. Waiting: Tir Admin's check of the routes and scopes; the coordinator, on
-   who builds a password sign-on for standalone pages (Dannan's kit has none).
+2. Waiting: Tir Admin's check of the routes and scopes; the maintainer, asked
+   by the coordinator, on where and when one password sign-on for every
+   standalone page is built. Both recommend Dannan's kit; Lir writes none.
 3. The screens against a stand-in; the API on a feature branch cut from the
    adoption once that compiles, in a private prefix of Dannan's `develop` and
    Dagda's `feature/dannan-0160`. Merged after both are tagged.
