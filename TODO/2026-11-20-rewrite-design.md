@@ -111,6 +111,8 @@ Dannan by the rule.
 
 ## The status and admin dashboard (the maintainer, 2026-11-20)
 
+The design is now `2026-12-23-admin-plugin.md`, which wins where they differ.
+
 The maintainer, to Lir, Louhi, Mimir and Kvasir: "You will expose an optional
 (configurable) Status/Admin dashboard, served via an API over http, written
 in React. The base directory of this react build must be configurable, and

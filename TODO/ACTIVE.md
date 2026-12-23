@@ -105,18 +105,15 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
 **The Tir Admin plugin comes next** (the maintainer, relayed by the
 coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
 ahead of Lir's other work off the critical path; the adoption's build goes
-first when its prefix lands. No design or code yet.
-1. Write its design (`TODO/2026-12-23-admin-plugin.md`): routes, scopes,
-   screens, the plugin build, and which noun each reading comes from. Read
-   `../tir-admin/docs/admin-api.md` (the contract, normative) and
-   `plugins.md`, `../tir-admin-ui/docs/`, the dashboard's section of
-   `TODO/2026-11-20-rewrite-design.md`, and Dannan's kit, on its `develop` in
-   `dannan/admin/`. The kit serves whoami, cluster, node and the Dannan
-   screens' routes; Lir writes only its own.
-2. The maintainer's decisions in it, asked interactively; its routes and
-   scopes to Tir Admin.
-3. Build on Dannan's develop in a private prefix, once Dagda has a branch on
-   it; merged after Dannan 0.16.0 and Dagda's release on it are tagged.
+first when its prefix lands. The design is written, no code:
+[`2026-12-23-admin-plugin.md`](2026-12-23-admin-plugin.md).
+1. The maintainer's three decisions in it, asked interactively: which release
+   carries it, who reads a retained payload, whether limits can be changed.
+2. Its routes and scopes to Tir Admin; to Dannan, the message type number and
+   whether the kit has a password sign-on.
+3. The screens against a stand-in; the API on a feature branch cut from the
+   adoption once that compiles, in a private prefix of Dannan's `develop` and
+   Dagda's `feature/dannan-0160`. Merged after both are tagged.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.4.0, before the claim board moves to it (the maintainer, 2026-12-15,
