@@ -37,6 +37,12 @@ An administrator sees the whole cluster from whichever node answers.
 - A node that does not answer within the call's deadline is named in
   `unanswered`, beside `items`. The list is then what the others hold, and the
   screen says so. It is never shown as the whole.
+- A node that stops answering between two pages is named on each page it missed.
+  The cursor still holds, being a key and not a place in any node's list: the
+  others' clients are neither repeated nor missed. The clients of a node that
+  answers again are listed from the cursor on, and those before it stay missing,
+  as the earlier page said. So a list read to its end is whole only if no page
+  named a node.
 - A node of an earlier release has no handler for the call, and is named in
   `unanswered` the same way.
 
@@ -105,7 +111,8 @@ Changed from the earlier design, with the reason:
 
 - A client on each of three nodes is listed whole from any one of them, and
   paged and sorted across them with none repeated or missed.
-- A node cut off is named in `unanswered`, and the rest are listed.
+- A node cut off is named in `unanswered`, and the rest are listed; cut off
+  between two pages, the others' clients are still each listed once.
 - A client on another node is ended with 0x98; a stale ETag ends nothing (412).
 - A retained message rewritten since it was read is not cleared (412).
 - A clear reaches a live subscriber, and a new subscriber gets nothing.
@@ -142,7 +149,8 @@ takes Lugh or a configured token.
 
 ## Order
 
-1. Done: the decisions above, and the routes and scopes sent to Tir Admin.
+1. Done: the decisions above; the routes and scopes, checked by Tir Admin
+   (2026-12-23) before a retained message was given an `{id}`.
 2. The API, on a feature branch, against a private prefix of Dannan's `develop`
    and Dagda's `feature/dannan-0160`. It is cut from the 0.15.0 adoption, so
    that has to compile first.

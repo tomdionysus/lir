@@ -40,5 +40,5 @@ export default defineConfig(({ mode }) => ({
 		mode === "plugin"
 			? { outDir: "../build/ui", emptyOutDir: false, lib: { entry: "src/plugin.tsx", formats: ["es"] }, rollupOptions: { output: { entryFileNames: "plugin-[hash].js" } } }
 			: { outDir: "../build/ui", emptyOutDir: true },
-	test: { environment: "jsdom", include: ["test/**/*.test.tsx"] },
+	test: { environment: "jsdom", include: ["test/**/*.test.tsx"], setupFiles: ["./test/setup.ts"] },
 }));
