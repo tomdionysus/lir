@@ -40,7 +40,19 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **Resumed 2026-12-22** at the maintainer's word ("Continue please"), after
-the stop of 2026-12-11 to 2026-12-22. Nothing of Lir's is running.
+the stop of 2026-12-11 to 2026-12-22. Nothing of Lir's is running, and no
+claim is held. Waiting on: the coordinator (Dagda 0.8.6 on apt), Dagda
+(0.9.0, the heal test), Dannan (0.15.0).
+
+**2026-12-23:** the fourth node's lir-node died of SIGBUS while that
+machine ran out of memory (other sessions' builds and Tir ML's run, since
+removed); systemd restarted it and its state and clock ceiling came through
+whole (journal read for the coordinator). The coordinator asked whether a
+rejoining node loses retained messages: the old code's `lir.retained`
+stream does; `feature/retained` has no such stream (Dagda's space), with
+`Retained.AfterAHealEveryNode`, and ships in the next minor with the
+retained merge. The workflows' actions moved to v7 (the maintainer's
+dependency order, `COMPLETED.md`).
 
 **Build nodes now:** three, and a fourth new one; the oldest warm node is
 retired for good (the maintainer, 2026-12-19, relayed), so build cold on any
