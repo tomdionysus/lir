@@ -83,7 +83,14 @@ on every node.
    Nothing for the maintainer. Lir's part: the test is
    unchanged (a broker's first CONNECT on a node may come right after a
    split, and must not hang), and nothing is worked round in Lir.
-2. Dagda 0.8.6 on apt (the heal test on 0.9.0): the suite once, the 1/100/1000 rows,
+2. Dagda 0.8.6 (tagged 2026-12-15, in the apt pool; the build nodes still
+   had 0.8.5 on 2026-12-22, the coordinator's to move) gates retained only:
+   repin, the suite once, and before the merge `Retained.AfterAHealEveryNode`
+   and `Retained.TopicsPastAsciiAreKeptThroughARestart` each hand-broken
+   (the rejoining node skips the space; the restart skips it), run red, then
+   green, both recorded (the maintainer's rule that every test is seen red
+   once, the coordinator 2026-12-23). Client ids and client-bounds wait for
+   Dagda 0.9.0 (the heal test). Then the suite once, the 1/100/1000 rows,
    the repin and the squash merges ("Next, in this order" 1 below).
 3. Dannan 0.15.0's adoption: the slow-peer tests, then suback-bound.
 
