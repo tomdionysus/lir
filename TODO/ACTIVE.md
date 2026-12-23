@@ -1,6 +1,6 @@
 # Lir - Active Work
 
-Last updated: 2026-12-10. `COMPLETED.md` is the record of what landed;
+Last updated: 2026-12-11. `COMPLETED.md` is the record of what landed;
 what this file said before is in its history.
 
 ## The goal
@@ -39,166 +39,151 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**State (2026-12-10).** In progress: the heal test, 10 times on Dagda `1d9ab558`, which Dagda 0.8.4's
-tag waits for, on a build node under the claim `bounds`
-(`/root/lir-work/simclock/heal084.log`, ends "FINISHED"); stop at a failure
-and send its log to Dagda and the coordinator (below). 0.3.0 is held for wills (Decisions).
-The repin, the squash merges and wills wait on Dagda. All branches are pushed
-to both servers; each is cut from the one before:
+**In hand (2026-12-23): hosted CI on `develop` is red, to be mended the same
+day.** Run 51396853596, on the retained merge: x86-64 passed; arm64 failed
+at "Install packages". Dagda 0.8.6's arm64 library needs `libdannan0.14 >=
+0.14.2` (its amd64 one only 0.14.1), and `ci.yml` holds `libdannan*` at
+Lir's pin, 0.14.1. The build nodes have 0.14.2, so their runs did not show
+it. The mend: pin Dannan 0.14.2 (`CMakeLists.txt`; `debian/control`, both
+`libdannan-dev (>= 0.14.1)` lines; `CHANGELOG.md`), the release the suite's
+326 of 326 ran on; its changelog is read (a patch, same ABI, faults of
+`http::Server` only). Then push, watch both jobs, record it in
+`COMPLETED.md`, and tell the coordinator (its earlier report did not mention
+CI) and Dagda (the two architectures' differing dependency).
 
-- `feature/retained` (`6d0dccb`) and `feature/client-ids` (`4dabc7e`), on the
-  installed Dannan 0.14.1 and Dagda 0.8.2. `feature/client-bounds`
-  (`ddbbcbf`) and `feature/suback-bound` (`314d84e`) are both cut from
-  client-ids. All four have merged `develop`'s fix. The first three take turns
-  in the worktree `../lir-wt-bounds`; suback-bound is in
-  `../lir-wt-clientids`.
-- `feature/suback-bound` (last tested at `f6b7dea`, not built since its
-  merges): the bound, with a real-time test of it at
-  Delivery and one at the SUBACK, which pass, and the same two in simulated
-  time, which fail until Dannan 0.15.0. On client-ids itself the bound is
-  reverted (`797bb16`).
-- Its last full suite, on `f6b7dea`: 322 passed, 3 failed, 6 disabled. The
-  failures:
-  - `Delivery.ASlowPeerIsNamed` and
-    `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, the simulated-time pair;
-  - `ClientIds.AfterAHealTheOlderConnectionEnds`, on Dagda 0.8.3's
-    fixture; it passes on the fixed one (below). It asks for the takeover
-    within 30 s of world time after the heal.
-- **The crash on stop is fixed on `develop`** (`COMPLETED.md`, 2026-12-10).
-  To do: merge it down into `feature/retained`, `feature/client-ids`,
-  `feature/client-bounds` and `feature/suback-bound`, then build and test
-  `feature/client-bounds`.
-  - Why the drain runs out is Dannan's: each `Fanout::unsubscribe` sorts and
-    advertises every prefix left, so N filters cost N squared, and all the
-    io threads wait in it (stacks, 2026-12-10). Dannan confirms the cause
-    and proposes one advert for a burst of changes, in 0.16.0 (not 0.15.0;
-    it waits on the maintainer's word), with nothing for Lir to change.
-    Until then, a node with that many subscriptions may end
-    by the 30 s bound. Lir works round nothing.
-  - Open, apart from the crash: on a loaded build node, three measuring runs
-    ended early because a CONNECT was refused with 0x88 (after 746, 2790 and
-    3240 clients): Dagda's commit of the client id passed its deadline. Look
-    at it again on Dagda 0.8.4 before telling its session.
-- basemind stays at 0.26.0 with its present tool names (the coordinator,
-  2026-12-10): 0.34.0 has no build for this machine and was rolled back.
-  Nothing needs reopening or renaming. Lir does not update it itself.
-- The repin skips Dagda 0.8.3 for 0.8.4. Nobody installs either on a build
-  node, and Lir does not repin or merge, before the coordinator lifts the
-  hold.
-- `LLMS.yaml` is on `develop`, in format 0.7.0, and its checker passes. It
-  refers and does not contain (the maintainer, 2026-12-10: "the file should
-  REFER to other things"). Edits that are known:
-  - with the merge of retained messages: Dagda among the dependencies, and
-    the conformance notes;
-  - with `feature/client-bounds`: the limits under its `MQTT listener`;
-  - with Dannan 0.15.0: post-quantum TLS, once a test proves a client
-    listener negotiates it (Lugh finds that 0.14.1 sets no groups, so
-    OpenSSL's defaults apply; not checked in Lir);
-  - at 0.3.0: the `lir` package, "no release holds the broker" dropped, and
-    `checked_against` once the whole file is compared;
-  - `manifest` on Dannan, Dagda, Lugh and Louhi, once each gives its own.
-  Name or link only projects whose repository is public on GitHub.
-- The heal test passes 10 of 10 on Dagda's fixed fixture (`dd8c200`, to be
-  0.8.4). Each run converged about 24 s after the heal (worked out from run
-  times), against the test's 30 s and Dagda's bound of 10 s. Dagda has
-  reproduced it (2026-12-10): a split that starts while the space is being
-  founded takes 25 to 26 s to agree after the heal, the same split after
-  founding 0.3 to 4.8 s. Dagda and Dannan both wait up to 30 s on calls to
-  the peer that was cut off; which wait holds it back is not settled. The
-  heal is to end the wait, no bound is stretched, and Lir's 30 s stays.
-  Dagda sends the cause and the fix before it tags 0.8.4, and the repin
-  waits for both.
-- The suite's segfault came with Dannan's `b6377f0` and is gone with Dannan's
-  locked simulated clock, which goes into 0.15.0. With both, all four
-  slow-peer tests pass, so `feature/suback-bound` waits only for that tag.
-- Hosted CI (approved by the maintainer, 2026-12-10): `.github/workflows/ci.yml`,
-  one job, arm64 in `debian:trixie`, on a push to `develop` or `main` that
-  changes code. Its commands passed first in a clean container on a build
-  node, and its first run passed in 8 minutes (48633251109). A failure is
-  fixed the same day or the job is disabled. `main` gets
-  it at the next release. `develop` now builds only on published packages,
-  so the Dagda repin reaches it only once those are on apt. An x86-64 job
-  can follow now; it cannot be proven on a build node
-  first.
-- Intel packages (the maintainer, 2026-12-10): amd64 versions of all
-  packages, built by `.github/workflows/deb.yml`, started by hand
-  (`docs/packaging.md`). 0.2.1's are built and staged beside its arm64 ones,
-  for the maintainer to sign. Every release from now on gets its amd64
-  packages straight after its tag. Whether 0.1.0 is published at all is with
-  the maintainer.
-- Long jobs on a build node run detached with a log file there, so that
-  closing the session does not end them.
-- The standing cluster was read after its nodes' reboot (2026-12-10): all
-  four members up, in the majority and agreed on the roster.
+Retained messages are on `develop` (`039899e`, `COMPLETED.md`). No claim is
+held. Everything else waits on one move: the stack takes Dagda 0.9.0 (not
+tagged) and Dannan 0.15.0 (tagged) together, one way (the coordinator,
+2026-12-23). It brings client ids, client-bounds and suback-bound, which
+take `develop` in when next built.
 
-- `develop` (code at `fbd37b6`, release 286 of 286, 6
-  disabled; no Dagda). It is the broker, step 2
-  of the design:
-  - one client's protocol (`lir::broker::Link`) over Dannan's streams
-    (`lir::edge`), with every node alike (`lir::edge::Server`);
-  - QoS 0 across nodes, on Dannan's ordered delivery;
-  - wildcards, subscription options, topic aliases, keep-alive and
-    enhanced authentication;
-  - MQTT over TCP, TLS and WebSocket;
-  - anonymous clients by filter, the optional Lugh plugin and the system
-    topics;
-  - `lir-node` on Dannan's node-program helper, packaged as `lir`.
+**Build nodes:** four, all in the standing cluster; none is preferred, build
+cold on any free one. Each has `libdannan-dev` 0.14.2 and `libdagda-dev`
+0.8.6. Dagda's package config takes only its exact version, so a branch still
+pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
+(`build/ci/merge-run.sh` passes extra CMake options).
 
-  Its limits, stated in MQTT's terms: Maximum QoS 0, Retain Available 0,
-  every will refused, and session expiry answered as 0. The last full
-  matrix was on Dannan 0.12.0 (2026-11-24). Conformance: 128 of 5.0's 252
-  statements are proven.
-- `main` and tag `0.2.1` (`e08008f`): `lir::mqtt` and `lir::client` on
-  the installed Dannan 0.14.1, on apt (arm64), as 0.2.0 is (arm64 and
-  amd64). 0.1.0 is superseded and was never published.
-- The standing cluster that carries the claim board runs the old code
-  (`4762186`, Dannan 0.9.2) on four build nodes, majority 3 of 4.
-  - Every restart of it needs the maintainer's word
-    (`deploy/test-cluster/README.md`).
-  - Moving it onto current code needs retained messages and its HTTP
-    endpoints (`docs/contract.md`, section 7).
+**Next:**
+1. The heal test, once, on Dagda 0.9.0, and its result to Dagda. A node's
+   first commit to a space at genesis surveys its peers (2.5 s) within the
+   commit's deadline, then founds; a survey cut short is refused at once
+   (Dagda cbe0fbf78: `MutationSettled::refused`, "not founded: the survey was
+   cut short by the read's time point: ..."). Lir's 5 s client id deadline
+   stays above the 3 s or so this needs; a refusal already reaches the client
+   as its CONNECT refused, with the reason (`client_ids.cpp:148`, on the
+   branches). The test is unchanged and nothing is worked round.
+2. Dagda 0.9.0: client ids and client-bounds, each with the suite once,
+   the 1/100/1000 rows, a red run of each new guarantee test, and the
+   squash merges ("Next, in this order" 1 below).
+3. In the same move, Dannan 0.15.0: the slow-peer tests, then suback-bound.
+
+**Come in since (the coordinator, 2026-12-16), nothing built for any:**
+- 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
+  relayed): document `GET /retained`'s entry shape, `qos` and `retain`
+  included; deliver retained repairs to subscribers, deletions included; a
+  gap signal on lost messages; retry `catch_up`. As recorded they ship with
+  wills, which 0.3.0 is held for; splitting them is the maintainer's to rule.
+  Detail: the coordinator's `ACTIVE.md`, Decisions of 2026-12-15, and the
+  Tir ML session.
+- A liblir release on Dannan 0.15, not waiting for 0.16 (the coordinator);
+  it needs the maintainer's yes.
+- No branch of Lir uses Dannan's agreement or its commit stamps, so the
+  stamp fault in Dannan 0.15.0 does not reach it.
+
+**State.** Retained messages are on `develop` (2026-12-23), the client told
+when they cannot be read. Tests of
+a topic and a client id past ASCII, through write, read and restart, pass on
+retained and client-ids. One run of every release gate has `char` signed:
+the hosted x86-64 job on the commit to be tagged, its failures read, or
+`-fsigned-char` on a build node where that job cannot install a dependency
+(the coordinator, 2026-12-11).
+
+**Branches**, each cut from the one before, pinned to Dannan 0.14.1, all on
+GitHub and the forge (the feature branches still pin Dagda 0.8.2):
+
+| Branch | Tip | Last run | Waits for |
+|---|---|---|---|
+| `develop` (Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
+| `feature/client-ids` | `962939d` | | Dagda 0.9.0 |
+| `feature/client-bounds`, from client-ids | `788787a` | 203 of 204 (2026-12-22, Dagda 0.8.5) | client-ids merged |
+| `feature/suback-bound`, from client-ids | `6f9d109` | 166 of 169 (2026-12-22, Dagda 0.8.5) | Dannan 0.15.0 |
+
+Worktrees: `../lir-wt-bounds` on client-bounds, `../lir-wt-clientids` on
+suback-bound, both clean. Tests expected to fail until then: the heal test
+(above), and `Delivery.ASlowPeerIsNamed` and
+`Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, on suback-bound only, before
+Dannan 0.15.0.
+
+**Holds in force:**
+- The forge has no hold: the coordinator withdrew it on 2026-12-13 (the
+  maintainer: "Forge is a carbon copy of Everything."). Every branch goes to
+  GitHub and the forge after each commit.
+- No merge of client ids or client-bounds before Dagda 0.9.0. No general
+  `apt upgrade` on the build nodes. 0.8.1 to 0.8.4 can delete live data on a
+  store first written by 0.5.0; Lir has no such store.
+- No node's store is emptied on Lir's account without asking the coordinator.
+- The standing cluster runs the old code (`4762186`, Dannan 0.9.2), whose
+  `lir.retained` stream can lose retained messages at a rejoin, on four
+  build nodes, majority 3 (the newest joined 2026-12-23). Every restart needs the maintainer's word.
+- A clone of Dannan made before its history was rewritten (2026-12-11) is
+  fetched with `git fetch --force --tags` and reset, never merged, from GitHub
+  only. Lir pins by tag, so nothing moves.
+
+**Released:** `main` and tag `0.2.1` (`e08008f`) hold `lir::mqtt` and
+`lir::client` on Dannan 0.14.1, on apt for arm64 and amd64. `develop` is the
+broker at QoS 0, with retained messages, no wills or session expiry; its
+limits are in `docs/conformance.md`.
+
+**Open question, with the maintainer:** whether 0.1.0 is published at all.
 
 **Next, in this order.**
-1. Repin to Dagda 0.8.4, once Dagda has tagged it and the
-   coordinator says it is staged. Lir asks for an exact version, so
-   `LIR_DAGDA_VERSION` moves too. Read its changelog, rerun
-   the suite, and expect the heal test to pass. Then squash-merge
-   retained, then client ids, to `develop`. The SUBACK bound is
-   not merged then: it waits for Dannan 0.15.0 (item 5). One hazard stays open: a
-   retained payload's object whose commit then fails stays unclaimed, and
-   only Dagda can free it.
-2. Wills: the design is `TODO/2026-12-10-wills.md`, not built. It
-   recommends one lease per node with the wills in a register space, in
-   place of a lease per will. The maintainer sent three of its questions
-   to Dagda (2026-12-10). Answered: no base rule allows the limit on leases;
-   it is Dagda's fault and Dagda fixes it. Also
-   answered: both sides of a split can take a lease once `dead_after` has
-   passed, on purpose, so the design's section on splits is wrong and is to
-   be redone. A commit cannot tell "no other node" from "none answered"
-   today: Dagda counts it as its gap and proposes evidence that names the
-   holders that confirmed, with "alone" judged against the agreed roster.
-   That adds to its public contract, so the maintainer decides it with
-   0.8.4's report; build nothing on it before. Its fix for the lease limit
-   removes a lease's record on release; the design is still owed, as is
-   what a node sees at a heal. Then the questions go back to the
-   maintainer.
-   It waits on Dagda for a register put that answers that another node
-   holds it, without a majority.
-3. Bound what one client, or many, can take from a node; for 0.3.0 (the
-   coordinator's finding, 2026-12-10: a node may admit anonymous clients, and
-   `develop` sets no limit):
-   - Written and tested on `feature/client-bounds`: connections per node,
-     subscriptions per client, a deadline to the CONNECT, bounds on a slow
-     WebSocket reader, on an unread message and on what is kept while a
-     client id is claimed (`COMPLETED.md`, 2026-12-10). The figures are in
-     `$lir/nodes/<id>`, `lir-node(1)`, `config.yaml` and `docs/contract.md`
-     there.
-   - It merges after client ids, at the repin.
-4. AthenaSIP's liveness scenario passes
-   (`lir/test/scenario_liveness_test.cpp`). Then release 0.3.0 (a minor:
-   tagged when the full matrix passes once), with the Lugh plugin as its
-   own package on `lugh-dev`, and tell Louhi,
-   AthenaSIP and Lugh.
+1. Dagda 0.9.0 for client ids and client-bounds (the heal test, and the
+   rows, which time client id claims); retained merged on 0.8.6 (2026-12-23):
+   - the whole suite once on each branch; a heal test failure on 0.9.0 is a
+     finding for the coordinator;
+   - one commit of 1, 100 and 1000 claims, timed once on three build
+     machines with a disk each, with clients connected and publishing
+     (`build/ci/rows/README.md`; the tools are written, not run). If the worst
+     times are above those in `2026-12-11-joined-claims.md`, or 1000 at once
+     are not all accepted, the table goes to the coordinator before any bound
+     is changed;
+   - repin: read its changelog, move `LIR_DAGDA_VERSION` and `debian/control`,
+     hold every `libdagda*` at the pin in `ci.yml` and `deb.yml` (an
+     unversioned `libdagda-dev` on amd64 is 0.8.4, live by accident);
+   - squash-merge client ids, then client-bounds, to `develop`,
+     each branch deleted after its check. `LLMS.yaml` changes with them: Dagda
+     among the dependencies, the conformance notes, the limits under its
+     `MQTT listener`.
+   One hazard stays open: a retained payload's object whose commit fails stays
+   unclaimed, and only Dagda can free it.
+2. Wills: `2026-12-10-wills.md`, not built, and its section on splits is
+   wrong. Owed by Dagda: the design of its fix to the lease limit (a released
+   lease's record goes away), evidence that names the holders that confirmed
+   a commit, a register put that answers that another node holds the key
+   without a majority, and what a node sees at a heal. Known: both sides of a
+   split can take a lease once `dead_after` has passed, on purpose; and
+   0.8.6's guard can refuse a restored node's lease calls until its peers are
+   heard (the coordinator passes on the error). Then redo the design and put
+   its questions to the maintainer. Build nothing on any of it before.
+3. AthenaSIP's liveness scenario passes
+   (`lir/test/scenario_liveness_test.cpp`).
+4. Release 0.3.0, a minor: tagged when the full matrix passes once.
+   - The Lugh plugin is its own package on `lugh-dev`.
+   - Known limits, Dagda's two included, unless 0.8.6 has fixed them: a node
+     restored from a backup can lose acknowledged writes (the cure is an empty
+     file `author-chain-broken` in each space's directory under `heads/`
+     before its first start), and a removed key can come back from a node
+     older than the tombstone window of 30 days. They are in
+     `docs/contract.md`, section 6, on the branches.
+   - `LLMS.yaml`: the `lir` package; "no release holds the broker" dropped;
+     `project.version` added; `checked_against` set once the whole file is
+     compared; one sentence on whether what Lir serves over TLS is
+     post-quantum yet, after checking the code. Its path goes to the
+     coordinator before the tag.
+   - arm64 packages from the tag on a build node, amd64 straight after by
+     `gh workflow run deb.yml -f version=0.3.0`; `deb.yml` installs Dagda by
+     then, its version named. Try the installed package.
+   - Tell the coordinator, Louhi, AthenaSIP and Lugh.
 5. Adopt the stack's post-quantum move (P0):
    - On Dannan 0.15.0: merge `feature/suback-bound` once all four of its
      slow-peer tests pass.
@@ -214,9 +199,9 @@ to both servers; each is cut from the one before:
      reference from the root (`lir_node.cpp` passes a pointer), and fix
      `test/package/consumer.cpp` and the README's example. The root builds
      `SteadyTimeSource` and `SystemWallClock` itself, and an options clock
-     left null throws (Dannan `b4f9240`).
+     left null throws (Dannan `05d2a0f`).
    - A peer stopped cleanly no longer makes its neighbour read as a
-     minority (Dannan `237b3f2`): check what Lir's status topics say then.
+     minority (Dannan `a4ef1b9`): check what Lir's status topics say then.
    - The store key: up to Dagda 0.8.2 it is `StorageKey::derive_v1(node.key)`
      (`lir/edge/settings.cpp`, on the branches). Dagda 0.9.0 (the v19
      prepare, on Dannan 0.15.0) removes `derive_v1`: the root builds the
@@ -241,8 +226,14 @@ to both servers; each is cut from the one before:
    - tests run on the real `steady_clock` (`edge_server_test.cpp`,
      `client_test.cpp`, `interop_mosquitto_test.cpp`);
    - `lir_node.cpp` waits on a future without a deadline.
-7. The status and admin dashboard, on `@lugh/admin-ui` and Dannan's HTTP
-   core. Then move the standing cluster onto current code, with a plan for
+7. The status and admin dashboard, on Dannan's HTTP core. It is built from
+   the start as a Tir Admin plugin that also runs standalone (the maintainer's
+   plugin split, relayed 2026-12-11; `../tir-admin/docs/plugins.md` and
+   `../tir-admin-ui/docs/using.md`, read before its design, which still
+   names `@lugh/admin-ui`). Lir's HTTP, the claim board's endpoints included,
+   answers CORS ("Every API needs to do CORS", the maintainer, relayed the
+   same day) from Dannan 0.16.0's HTTP core, never Lir's own, and requires
+   its own scope in the token. Then move the standing cluster onto current code, with a plan for
    the board's claims brought to the coordinator before any restart.
 8. The later pieces:
    - shared subscriptions on Dannan's placement;
@@ -272,8 +263,8 @@ to both servers; each is cut from the one before:
 - Features land on `develop` as one squash commit each, from a
   `feature/<name>` branch (the maintainer, 2026-11-20).
 - Test runs (the maintainer, 2026-12-01):
-  - Test once. A test is repeated only for a stated reason, and never more
-    than 10 times: no `--gtest_repeat` over 10, no loops of runs.
+  - Test once. A new test of a race runs once red without the fix and once
+    green with it, then the suite once; no repeats (Decisions, 2026-12-11).
   - A suspected flake is found by reading the code and making its cause
     deterministic (injected time, explicit ordering, a forced
     interleaving), never by running it until it fails. No flaky test is
@@ -360,10 +351,9 @@ to both servers; each is cut from the one before:
 What Lir needs from others:
 
 - **Dannan 0.15.0:** the tag. Its simulated clocks now fire a
-  `contract::TimeWait` in world time (`b6377f0` on `feature/crypto-ports`,
-  pushed 2026-12-10, its suite 1599 of 1599). Lir's run of its two
-  simulated slow-peer tests against it is under way (Resume here). If one still fails there, the
-  failure goes to Dannan. `sim::Time` and `NodeClock` now take a `World&`
+  `contract::TimeWait` in world time (`efe1126` on `feature/crypto-ports`,
+  pushed 2026-12-10, its suite 1599 of 1599). Lir's four slow-peer tests pass
+  with it and the locked simulated clock; they are rerun on the 0.15.0 tag. `sim::Time` and `NodeClock` now take a `World&`
   that is not const.
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
   Lir adopts it as in "Next" 5.
@@ -378,6 +368,19 @@ What Lir needs from others:
   phantoms and clears included, after `transact`. Dannan places it in
   0.16.0, with a design note Lir reviews before the code. Guarded publish
   stays unscheduled until it ships; Lir builds nothing meanwhile.
+  Reviewed 2026-12-16 (Dannan's 0.16.0 design, 5c): R is a digest, compared
+  for equality only, which will do. Lir's side: the slot is that of a topic's
+  first level, so a filter holding its whole first level stays in one slot;
+  `a/#` needs the prefix `a/` and the name `a` guarded together, as it also
+  matches `a`; after a refusal Lir reads again and never retries with the R
+  it was handed. Agreed with Dannan the same day, not built yet: that pair in
+  one guard; `changed_at` with each value, to match it to R; a version byte
+  in R; a plain hash (0.08 ms at 100 names, 5 ms at 10,000, twice on each
+  acceptor). The claim board has 4 names under its prefix, 8 in its tree.
+  Left to Lir's design: the guard sees one slot only, so Lir refuses a filter
+  without a whole first level, and a topic whose first level is another;
+  each name Lir forgets in a slot refuses the guards open there once, so
+  forgets must be rare; and a bound on the names under a guarded prefix.
 - **Node retirement (Dannan, 2026-12-07):** the helper's
   `<name> retire NODE_ID` arrives in Dannan 0.16.0. It retires membership
   only, over a stopped node's state. Dagda's retirement (its Next 4)
@@ -390,22 +393,21 @@ What Lir needs from others:
     at 50,000 filters a node);
   - DTLS and UDP for `dannan::listen` (the MQTT-SN DTLS gateway); tell
     the coordinator if MQTT-SN needs them sooner.
-- **Dagda 0.8.3:** prompt convergence after a heal. Dagda is testing the
-  fix (2026-12-10); Dagda or the coordinator says when it is staged, and
-  Lir repins at once ("Next" 1).
-  Nobody installs 0.8.3 on a build node until the coordinator lifts the
-  hold: Lugh's and Ilmarinen's package builds need 0.8.2 there. Lir builds
-  against the 0.8.3 debs unpacked under its own work directory.
+- **Dagda 0.8.5:** prompt convergence after a heal, and the collector's
+  fix ("Next" 1).
+- **Dagda 0.8.6:** a head being read is held, with a typed "head not held";
+  a notice only after the view has moved; the guard for a restored node. And
+  for wills, "Next" 2.
+- **Dannan 0.16.0:** one advert for a burst of unsubscribes (until then a node
+  with very many subscriptions may end by the 30 s bound when it stops), and
+  CORS in its HTTP core. It waits on the maintainer's word.
 - **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
   v20 cut in 0.10.0 (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
   placement (sessions), unscheduled.
-- **Lugh:** `lugh-dev` (`lugh::client`, no Lir dependency) is in Lugh's
-  plan for its next release, unnumbered; `lugh-topics-dev`
-  (`lugh::client_topics`, on `lugh-dev` and `liblir-dev`), the
-  coordinator's decision that breaks the Lir and Lugh cycle, goes into
-  Lugh's plan beside `lugh-dev` in 0.8.0. Lir 0.3.0's plugin links
-  `lugh-dev` only (Lugh, 2026-12-07), ships as its own package and copies
-  no Lugh source.
+- **Lugh:** nothing. 0.8.0 is on apt for both architectures with `lugh-dev`
+  and `lugh-topics-dev` (`lugh::client_topics`, which breaks the Lir and Lugh
+  cycle). Lir 0.3.0's plugin links `lugh-dev` only (Lugh, 2026-12-07), ships
+  as its own package and copies no Lugh source.
 - **OASIS:** an approved MQTT-SN 2.0 Committee Specification.
 
 What Lir owes others:
@@ -419,6 +421,16 @@ What Lir owes others:
 
 Not reopened without asking the maintainer.
 
+- (2026-12-11, the coordinator) The joined claims' bounds: 1000 claims and
+  1 MiB a commit, 3000 claims and 2 MiB waiting, all settable. Reason: a claim
+  must be in a commit within 5 s, so a queue that admits more only refuses it
+  later. The refresh goes one commit at a time between claims, or it would
+  hold every new CONNECT for seconds.
+- (2026-12-11, the coordinator) CONNECTs refused in a burst are fixed in
+  0.3.0 by committing the waiting claims together; the 10 s deadline is not
+  raised. Reason: "A restart that refuses most of its clients is a fault to
+  fix, not a deadline to raise." Lir joins them, not Dagda: Dagda's list of
+  operations is made for it, and Dagda does not plan to join commits.
 - (2026-12-10, the maintainer; relayed, then confirmed here) "we need intel
   versions of all the packages - and all the versions of all the packages."
   They are built on GitHub's runners by a workflow started by hand, as no
@@ -432,8 +444,23 @@ Not reopened without asking the maintainer.
   should be Github CI. But it should work properly." Every project has CI on
   `develop` and `main` only, and it passes. It is not a release gate:
   sanitizers, fuzzing and the matrix stay on the build nodes. It replaces
-  "no hosted CI" of 2026-12-07; arm64 only and linked packages stand.
+  "no hosted CI" of 2026-12-07; linked packages stand, and arm64 only stood
+  until the next decision.
   Reason: failing runs were mailing him, and he wants working ones.
+- (2026-12-11, the maintainer) When the retained messages for a SUBSCRIBE
+  cannot be read after a bounded number of tries, the client is told: the
+  SUBACK reports failure for that filter and the subscription is dropped;
+  when it fails part way through the list, the connection is closed, with a
+  reason in 5.0. 3.1 has no failure code, so there it is always closed.
+  Reason: a subscriber left believing it has everything is the worst outcome.
+- (2026-12-11, the maintainer, through the coordinator) No brute force
+  repetition of tests. A race is found by reading and shown by a test that
+  forces it: once red without the fix, once green with it, then the suite
+  once. A test that needs repeating to fail does not force the order yet.
+- (2026-12-11, the maintainer) Hosted CI builds and tests x86-64 as well as
+  arm64. Reason: Lir ships amd64 packages, and nothing else tests `develop`
+  there before a release. He also had pull request 3 closed: it bumped an
+  action that `ci.yml` no longer uses.
 - (2026-12-10) The client limits' defaults stay 10000 connections, 1000
   subscriptions and 10 s to the CONNECT. Reason, measured on one node: 10000
   idle clients take about 250 MiB, and one client at its limit 1.2 MiB. Not
@@ -451,9 +478,6 @@ Not reopened without asking the maintainer.
   on its branch and merges with the move to Dannan 0.15.0, when the two in
   simulated time pass. They are not moved to a branch of their own to merge
   it sooner.
-- (2026-12-10, the coordinator) The SUBACK bound leaves `feature/client-ids`
-  for its own branch and is proven in real time now. Reason: client ids
-  then waits only on Dagda 0.8.3.
 - (2026-12-10) A SUBACK waits at most 1 s for any one peer, or four round
   trips to it if that is longer, inside the 5 s deadline. A peer past its
   bound is slow: the grant stands, the peer is named in the log, and it
@@ -473,51 +497,23 @@ Not reopened without asking the maintainer.
   when its register value, without the payload, exceeds 64 KiB, or when
   its payload exceeds one object's extent. Otherwise the object would be
   orphaned, or Dagda's throw would go uncaught.
-- (2026-12-07, the maintainer, through the coordinator) Every project
-  gets up to date on Dannan and Dagda first, and development unrelated to
-  that is paused (item numbers here are that day's). For Lir only Next 1 goes ahead (the Dagda 0.8.2 repin,
-  on unpacked debs until apt has it), with the one logged `ClientIds` run
-  that proves the `held()` lead, and a fix by cause. Then Dannan 0.15.0
-  and Dagda's post-quantum releases as each lands (Next 5, the
-  `steady_time_source` removal included, since 0.15.0 forces it). The
-  rest (Next 3, 4, 6 onward, the 0.3.0 broker) is paused. Restated by
-  the maintainer the same day: the crypto update is every project's
-  single focus.
-
 - (2026-12-07, the maintainer) Guarded publish's prefix guard ("nothing
   under this filter written or cleared since R", names created after R
   included) is Dannan's to add, after `transact`, which guards only a
   fixed list of names. Reason: agreement is Dannan's; Lir fakes no prefix
   with an index register of its own, and the board keeps its format.
 
-- (2026-12-07, the coordinator) The stack moves to Dagda 0.8.2 together;
-  the coordinator installs it on every build node at once. No project
-  installs Dagda on the nodes; an earlier build uses debs unpacked into a
-  prefix in its own build tree. Reason: Tir ML, Aonbharr and Lugh are
-  mid-work on 0.7.1.
-
+- (2026-12-13, the maintainer, relayed) "have the agents wait": every tag,
+  bump, staging and release waits for his fresh yes. It replaces the ruling
+  of 2026-12-07 below to tag on a passing gate.
 - (2026-12-07, the maintainer) A minor or patch release is tagged on
   `main` as soon as its full gate passes, without asking; `main` and the
   tag go to origin and the forge, the debs to `tomcully-apt/incoming`,
   and the coordinator and the dependent projects are told. A major bump
   still needs his word. Reason: releases were waiting on him for nothing.
-- (2026-12-07, the maintainer; the first part replaced 2026-12-10) No hosted
-  CI and arm64 only: the GitHub
-  workflows that cloned Dannan and Dagda are deleted, and the debs are
-  built on a build node. Reason: the stack ships arm64, and the hosted
-  jobs copied dependencies in.
 - (2026-12-07, the maintainer, relayed) The build nodes' priority is
   Dannan, Ilmarinen, Dagda, Manannan, Lir, Lugh, with P0 first; Tir ML
   holds 1 core a node.
-- (2026-12-07, the coordinator) The Lir and Lugh packages are ordered so
-  neither depends on the other in a cycle: Lir 0.2.1 (`liblir-dev`, no
-  Lugh), then Lugh 0.8.0 (`lugh-dev`, `lugh-topics-dev`), then Lir 0.3.0
-  with the plugin as its own package.
-
-- (2026-12-07, the maintainer) Lir 0.2.1 is cut from `main`, with only
-  `lir::mqtt` and `lir::client`, on Dannan 0.14.1 by `find_package`. This
-  is so Lugh links `liblir-dev` instead of fetching Lir. 0.3.0 stays the
-  broker's release.
 - (2026-12-07, the maintainer) Every Lir branch and tag is mirrored on the
   forge, remote `forge` over HTTPS with the token kept outside the
   repository, and pushed after each commit. `git lfs push --all` too. No
@@ -660,8 +656,10 @@ Not reopened without asking the maintainer.
 - The rewrite's design: [`2026-11-20-rewrite-design.md`](2026-11-20-rewrite-design.md),
   with what Lir needs up and down the stack in
   [`2026-11-20-requirements.md`](2026-11-20-requirements.md).
-- Designs being built: [`2026-11-23-retained.md`](2026-11-23-retained.md)
-  and [`2026-12-02-client-ids.md`](2026-12-02-client-ids.md); built:
+- Designs being built: [`2026-11-23-retained.md`](2026-11-23-retained.md),
+  [`2026-12-02-client-ids.md`](2026-12-02-client-ids.md) and
+  [`2026-12-11-joined-claims.md`](2026-12-11-joined-claims.md); waiting:
+  [`2026-12-10-wills.md`](2026-12-10-wills.md); built:
   [`2026-11-22-system-topics.md`](2026-11-22-system-topics.md).
 - History, superseded by the rewrite and kept for the record, in
   [`archive/`](archive/): the maintainer's original design
