@@ -8,8 +8,11 @@
 [Unit]
 Description=Lir, one node of the MQTT broker
 Documentation=https://github.com/tomdionysus/lir
-After=network-online.target
-Wants=network-online.target
+# Lir judges time (expiry, leases, Dannan's clock bound), so it starts after
+# the clock is set where a time-sync service says so (time-sync.target is
+# reached only once synchronised with systemd-time-wait-sync or its like).
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
 
 [Service]
 Type=simple

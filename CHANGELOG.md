@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The service units (`lir.service`, and the standing cluster's
+  `lir-node.service`) start after `time-sync.target` and want it, so a node
+  does not judge expiry and leases by a clock not yet set.
+
 ## 0.2.1
 
 No change to `lir::mqtt` or `lir::client`'s code or API.

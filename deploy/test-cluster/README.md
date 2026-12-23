@@ -15,10 +15,10 @@ are kept out of the repository, in the untracked `CLAUDE.local.md`.
 Any node serves any client; the cluster is one broker. Connect to whichever
 is up. The ports keep clear of other sessions' test nodes on Dannan's 7437.
 
-Four nodes, a majority of 3 of 4 through any one loss. The first node-d
-served from 2026-11-15, left the build cluster on 2026-11-24 and was
-retired on 2026-12-01. A new node-d, on another build node, joined on
-2026-12-01 (the maintainer's word).
+Four nodes, a majority of 3 of 4 through any one loss. node-d has been
+three build nodes in turn: the first served from 2026-11-15 and left on
+2026-11-24, the second joined on 2026-12-01 and was retired on 2026-12-19,
+and the third joined on 2026-12-23 (each on the maintainer's word).
 
 On the old code a retirement is local to each node. A node joining later
 learns the retired ids from its peers and counts them as members. After
@@ -39,7 +39,7 @@ tools rather than by hand:
 3. When no machine has the cores, wait in the queue
    (`claim-board wait <host...|--any> --cores <n|all> --job "..." --for 2h`,
    in the background; it exits once the claim is yours). The queue is run
-   by `claim-board-scheduler.service` beside `lir-node` on all three nodes,
+   by `claim-board-scheduler.service` beside `lir-node` on every node,
    one acting and the others standing by; it only reads and writes the
    board. The schedulers and the plugin are the coordinating session's (`../coordination`).
 4. Release your claim the moment you finish, and keep `until` honest.
