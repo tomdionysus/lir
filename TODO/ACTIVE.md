@@ -41,9 +41,10 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **2026-12-23, done:** retained messages merged to `develop` on Dagda 0.8.6
 (`039899e`, both tests seen red then green, suite 326 of 326,
-`COMPLETED.md`). Nothing of Lir's is running, no claim held. Waiting on:
-Dagda 0.9.0 (client ids and client-bounds, the heal test), Dannan 0.15.0
-(suback-bound). Client ids and client-bounds take `develop` and the 0.8.6
+`COMPLETED.md`). Nothing of Lir's is running, no claim held. Waiting on
+one move: the stack takes Dagda 0.9.0 and Dannan 0.15.0 together, one way
+(the coordinator, 2026-12-23), bringing client ids and client-bounds (the
+heal test) and suback-bound (the slow-peer tests) with it. Client ids and client-bounds take `develop` and the 0.8.6
 repin in when they are next built.
 
 **2026-12-23:** the fourth node's lir-node died of SIGBUS while that
@@ -84,7 +85,7 @@ on every node.
 2. Dagda 0.9.0: client ids and client-bounds, each with the suite once,
    the 1/100/1000 rows, a red run of each new guarantee test, and the
    squash merges ("Next, in this order" 1 below).
-3. Dannan 0.15.0's adoption: the slow-peer tests, then suback-bound.
+3. In the same move, Dannan 0.15.0: the slow-peer tests, then suback-bound.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.3.0, before the claim board moves to it (the maintainer, 2026-12-15,
