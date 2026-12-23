@@ -39,23 +39,29 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**In hand (2026-12-23): hosted CI on `develop` is red, to be mended the same
-day.** Run 51396853596, on the retained merge: x86-64 passed; arm64 failed
-at "Install packages". Dagda 0.8.6's arm64 library needs `libdannan0.14 >=
-0.14.2` (its amd64 one only 0.14.1), and `ci.yml` holds `libdannan*` at
-Lir's pin, 0.14.1. The build nodes have 0.14.2, so their runs did not show
-it. The mend: pin Dannan 0.14.2 (`CMakeLists.txt`; `debian/control`, both
-`libdannan-dev (>= 0.14.1)` lines; `CHANGELOG.md`), the release the suite's
-326 of 326 ran on; its changelog is read (a patch, same ABI, faults of
-`http::Server` only). Then push, watch both jobs, record it in
-`COMPLETED.md`, and tell the coordinator (its earlier report did not mention
-CI) and Dagda (the two architectures' differing dependency).
+**In hand (2026-12-23): hosted CI on `develop`.** Run 51396853596, on the
+retained merge, failed on arm64 at "Install packages": Dagda 0.8.6's arm64
+library needs `libdannan0.14 >= 0.14.2` (its amd64 one 0.14.1), and `ci.yml`
+held `libdannan*` at Lir's pin, 0.14.1. `588044e` pins 0.14.2, and arm64 now
+installs. Run 51438698099 is building and testing both jobs. When it ends:
+record it in `COMPLETED.md` and tell the coordinator, whose report did not
+mention the failure. Dagda has been told of the differing dependency.
 
 Retained messages are on `develop` (`039899e`, `COMPLETED.md`). No claim is
-held. Everything else waits on one move: the stack takes Dagda 0.9.0 (not
-tagged) and Dannan 0.15.0 (tagged) together, one way (the coordinator,
-2026-12-23). It brings client ids, client-bounds and suback-bound, which
-take `develop` in when next built.
+held (one wait for 2 cores is queued). Merging client ids, client-bounds and
+suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
+Dannan 0.15.0 (tagged) together, one way (the coordinator, 2026-12-23).
+
+**Meanwhile (the coordinator, 2026-12-23, on the maintainer's yes):** while a
+release is awaited, build and test against the upstream's develop from a
+private prefix, on a feature branch, behind critical-path work. Merge to
+`develop` only after the tag; nothing is packaged, released or deployed on an
+untagged pin; an integration fault goes to the upstream session and the
+coordinator at once. For Lir: Dagda's pushed develop (`cbe0fbf78`, read
+`origin/develop`, the local branch lags) needs Dannan 0.15.0, so one prefix of
+the two serves all three branches. Dannan's own develop is 0.16.0, which that
+Dagda does not take. First comes the adoption (item 5 below), then the heal
+test. All three branches took `develop` in on 2026-12-23, not yet built.
 
 **Build nodes:** four, all in the standing cluster; none is preferred, build
 cold on any free one. Each has `libdannan-dev` 0.14.2 and `libdagda-dev`
@@ -98,18 +104,18 @@ the hosted x86-64 job on the commit to be tagged, its failures read, or
 `-fsigned-char` on a build node where that job cannot install a dependency
 (the coordinator, 2026-12-11).
 
-**Branches**, each cut from the one before, pinned to Dannan 0.14.1, all on
-GitHub and the forge (the feature branches still pin Dagda 0.8.2):
+**Branches**, all on GitHub and the forge. The feature branches still pin
+Dannan 0.14.1 and Dagda 0.8.2:
 
 | Branch | Tip | Last run | Waits for |
 |---|---|---|---|
-| `develop` (Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
-| `feature/client-ids` | `962939d` | | Dagda 0.9.0 |
-| `feature/client-bounds`, from client-ids | `788787a` | 203 of 204 (2026-12-22, Dagda 0.8.5) | client-ids merged |
-| `feature/suback-bound`, from client-ids | `6f9d109` | 166 of 169 (2026-12-22, Dagda 0.8.5) | Dannan 0.15.0 |
+| `develop` (Dannan 0.14.2, Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
+| `feature/client-ids` | `6b4bd2c` | not since the merge | Dagda 0.9.0 |
+| `feature/client-bounds`, from client-ids | `33ae688` | 203 of 204 before the merge (2026-12-22, Dagda 0.8.5) | client-ids merged |
+| `feature/suback-bound`, from client-ids | `257ff0b` | 166 of 169 before the merge (2026-12-22, Dagda 0.8.5) | Dannan 0.15.0 |
 
-Worktrees: `../lir-wt-bounds` on client-bounds, `../lir-wt-clientids` on
-suback-bound, both clean. Tests expected to fail until then: the heal test
+Worktrees, all clean: `../lir-wt-ids` on client-ids, `../lir-wt-bounds` on
+client-bounds, `../lir-wt-clientids` on suback-bound. Tests expected to fail until then: the heal test
 (above), and `Delivery.ASlowPeerIsNamed` and
 `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, on suback-bound only, before
 Dannan 0.15.0.
@@ -124,7 +130,8 @@ Dannan 0.15.0.
 - No node's store is emptied on Lir's account without asking the coordinator.
 - The standing cluster runs the old code (`4762186`, Dannan 0.9.2), whose
   `lir.retained` stream can lose retained messages at a rejoin, on four
-  build nodes, majority 3 (the newest joined 2026-12-23). Every restart needs the maintainer's word.
+  build nodes, majority 3 (the newest joined 2026-12-23). Every restart needs
+  the maintainer's word.
 - A clone of Dannan made before its history was rewritten (2026-12-11) is
   fetched with `git fetch --force --tags` and reset, never merged, from GitHub
   only. Lir pins by tag, so nothing moves.
