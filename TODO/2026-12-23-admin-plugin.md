@@ -150,5 +150,5 @@ Dannan (its `develop` at `eb23c577`):
 2. The API, on a feature branch, against a private prefix of Dannan's `develop`
    and Dagda's `feature/dannan-0160`. It is cut from the 0.15.0 adoption, so
    that has to compile first.
-3. The screens, which need only the stand-in, so they can go alongside.
+3. Done, 2026-12-23: the screens, tested against the stand-in only.
 4. Merged once Dannan 0.16.0 and Dagda's release on it are tagged.
