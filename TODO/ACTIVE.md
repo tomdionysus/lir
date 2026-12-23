@@ -1,6 +1,6 @@
 # Lir - Active Work
 
-Last updated: 2026-12-11. `COMPLETED.md` is the record of what landed;
+Last updated: 2026-12-23. `COMPLETED.md` is the record of what landed;
 what this file said before is in its history.
 
 ## The goal
@@ -39,13 +39,9 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**In hand (2026-12-23): hosted CI on `develop`.** Run 51396853596, on the
-retained merge, failed on arm64 at "Install packages": Dagda 0.8.6's arm64
-library needs `libdannan0.14 >= 0.14.2` (its amd64 one 0.14.1), and `ci.yml`
-held `libdannan*` at Lir's pin, 0.14.1. `588044e` pins 0.14.2, and arm64 now
-installs. Run 51438698099 is building and testing both jobs. When it ends:
-record it in `COMPLETED.md` and tell the coordinator, whose report did not
-mention the failure. Dagda has been told of the differing dependency.
+**In hand (2026-12-23): the adoption of Dannan 0.15.0 and Dagda's develop**,
+on `feature/dannan-0.15` (below). Hosted CI on `develop` is green on both
+architectures.
 
 Retained messages are on `develop` (`039899e`, `COMPLETED.md`). No claim is
 held. Merging client ids, client-bounds and

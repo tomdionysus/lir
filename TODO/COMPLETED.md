@@ -14,6 +14,21 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 
 
 
+## 2026-12-23: hosted CI green again, on Dannan 0.14.2
+
+The retained merge's hosted run (51396853596) failed on arm64 at "Install
+packages", and the merge had been reported as done without looking at it.
+Dagda 0.8.6's arm64 library needs `libdannan0.14 >= 0.14.2` (its amd64 one
+0.14.1), and `ci.yml` held `libdannan*` at Lir's pin, 0.14.1. `588044e` pins
+0.14.2 (`CMakeLists.txt`, `debian/control`, `CHANGELOG.md`). Dagda was told:
+the floor follows the Dannan on the machine that builds the package, and
+0.9.0 builds both architectures against one.
+
+| Run 51438698099, on `588044e` | Result |
+|---|---|
+| gcc (arm64) | 326 of 326, 6 disabled, 447 s |
+| gcc (x86-64) | 326 of 326, 6 disabled, 451 s |
+
 ## 2026-12-23: retained messages merged, on Dagda 0.8.6
 
 `feature/retained` squash-merged to `develop` (`039899e`) and deleted after
