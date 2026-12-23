@@ -13,7 +13,10 @@
 
 #include "dagda/node.h"
 #include "dannan/config/config.h"
+#include "dannan/crypto/suite.h"
+#include "dannan/listen/certificates.h"
 #include "dannan/node.h"
+#include "dannan/status/log.h"
 #include "lir/auth/anonymous.h"
 #include "lir/broker/client_ids.h"
 #include "lir/edge/server.h"
@@ -31,6 +34,10 @@
 //     (8443) when given their pair; ws (8080) when given a port.
 //   mqtt.advertise, mqtt.client_certificates (never, optional, required),
 //     mqtt.maximum_packet_size, mqtt.topic_alias_maximum
+//   tls.relaxations.<name>.refuse, for mqtt.certificate, mqtt.groups and
+//     mqtt.client_certificate: refuses classical TLS on mqtts and wss, in the
+//     server's certificate, the key exchange and a client's certificate. Each
+//     is allowed by default, with a warning logged at each use.
 //   anonymous.allow, anonymous.publish, anonymous.retain, anonymous.subscribe
 //   lugh.issuers, lugh.audience, lugh.ca (with the Lugh plugin)
 //   storage.data.path, storage.data.limit, storage.data.reserve_free: the
@@ -74,12 +81,18 @@ void require_node(const dannan::config::Settings& settings, const dannan::NodeCo
 // not allowed, or Lugh settings without the plugin or without an audience.
 LirSettings lir_settings(const dannan::config::Settings& settings);
 
+// The TLS of mqtts and wss: the Suite's algorithms, then the classical ones
+// that no relaxation refuses, each use of those logged through `logger`.
+// `server.tls` is the root's to set from it.
+dannan::listen::TlsTuning tls_tuning(const dannan::config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite, dannan::status::ScopedLogger logger);
+
 // The node's Dagda store (TODO/2026-11-23-retained.md, "Settled since"): its
-// state in "dagda" under the node's state directory, its storage key derived
-// from the cluster key (StorageKey::derive_v1), heads on, and the DATA
-// backend storage.data.* names; everything else Dagda's defaults. Throws
-// dannan::config::ConfigError without a cluster key, for a DATA path without
-// its limit, or a limit or reserve without a path.
+// state in "dagda" under the node's state directory, heads on, and
+// the DATA backend storage.data.* names; everything else Dagda's defaults.
+// The clock, the files and the storage key are the root's to give. Throws
+// dannan::config::ConfigError without a cluster key, which the storage key is
+// derived from, for a DATA path without its limit, or a limit or reserve
+// without a path.
 dagda::NodeOptions store_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node);
 
 }  // namespace lir::edge

@@ -92,10 +92,11 @@ every callback there:
 ```cpp
 #include "lir/client/client.h"
 
+const dannan::contract::SteadyTimeSource time;  // the program's one clock, made at its root
 lir::client::ClientConfig config;
 config.nodes = &nodes;  // Dannan's roster; or config.host and config.port
 config.client_id = "kitchen";
-lir::client::Client client(io.get_executor(), config, dannan::contract::steady_time_source(), logger);
+lir::client::Client client(io.get_executor(), config, time, logger);
 client.on_state([](const lir::client::StateChange& change) { /* connected or not, and why */ });
 client.start();
 client.subscribe("sensors/+", lir::mqtt::QoS::at_most_once, [](const lir::client::Message& message) { /* ... */ });

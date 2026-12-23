@@ -176,7 +176,7 @@ interfaces:
     kind: protocol
     direction: provides
     role: broker
-    description: The MQTT listener inside TLS. A client may also present a certificate, where the node asks for one.
+    description: The MQTT listener inside TLS, post-quantum key exchange (X25519MLKEM768) preferred. Classical key exchange and certificates are allowed with a logged warning, unless tls.relaxations refuses them. A client may also present a certificate, where the node asks for one.
     transports: [tls]
     requirements:
       - The operator has given the node a certificate and key, with no RSA in the chain.

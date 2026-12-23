@@ -10,6 +10,7 @@
 // and libraries alone.
 #include <boost/asio/io_context.hpp>
 #include <cstdio>
+#include <memory>
 #include <variant>
 
 #include "lir/client/client.h"
@@ -26,14 +27,16 @@ int main() {
   if (!back || !(*back == publish) || !matches("sensors/+", back->topic)) return 1;
   std::printf("consumer linked lir::mqtt: %s\n", back->topic.c_str());
 
+  const dannan::contract::SteadyTimeSource time;
+  const dannan::contract::SystemWallClock wall;
+  const auto sink = std::make_shared<dannan::status::ConsoleSink>(wall);
   boost::asio::io_context io;
   lir::client::ClientConfig config;
   config.host = "127.0.0.1";
   config.client_id = "consumer";
   bool stopped = false;
   {
-    lir::client::Client client(io.get_executor(), config, dannan::contract::steady_time_source(),
-                               dannan::status::ScopedLogger(dannan::status::null_sink(), "consumer"));
+    lir::client::Client client(io.get_executor(), config, time, dannan::status::ScopedLogger(sink, "consumer"));
     client.stop([&] { stopped = true; });
     io.run_for(std::chrono::seconds(5));
   }

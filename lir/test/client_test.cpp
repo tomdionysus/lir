@@ -27,6 +27,7 @@
 #include "dannan/test/fixtures/recording_sink.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 #include "lir/client/roster.h"
 #include "lir/contract/endpoints.h"
 
@@ -711,7 +712,7 @@ TEST_F(ClientTest, ConnectsOverTls) {
       " -addext subjectAltName=IP:127.0.0.1 -keyout " +
       key.string() + " -out " + certificate.string() + " >/dev/null 2>&1";
   ASSERT_EQ(std::system(command.c_str()), 0);
-  config.tls = Tls{certificate, "", certificate, key};
+  config.tls = Tls{certificate, "", certificate, key, dannan::test::classical_tuning(sink)};
   make(mqtt::Version::v5, std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{certificate, key, {}}));
   connect();
   EXPECT_TRUE(broker->sessions[0]->stream->is_tls());
@@ -720,8 +721,18 @@ TEST_F(ClientTest, ConnectsOverTls) {
 
 TEST_F(ClientTest, AnUnreadableTrustBundleIsRefusedAtConstruction) {
   ClientConfig bad;
-  bad.tls = Tls{"/nonexistent/trust.pem", "", "", ""};
+  bad.tls = Tls{"/nonexistent/trust.pem", "", "", "", dannan::test::suite_tuning()};
   EXPECT_THROW(Client(io.get_executor(), bad, time, dannan::status::ScopedLogger(sink, "x")), std::runtime_error);
+}
+
+// Nothing is defaulted: not the system's store, nor OpenSSL's algorithms.
+TEST_F(ClientTest, TlsWithoutATrustOrItsAlgorithmsIsRefusedAtConstruction) {
+  ClientConfig untrusting;
+  untrusting.tls = Tls{"", "", "", "", dannan::test::suite_tuning()};
+  EXPECT_THROW(Client(io.get_executor(), untrusting, time, dannan::status::ScopedLogger(sink, "x")), std::invalid_argument);
+  ClientConfig untuned;
+  untuned.tls = Tls{"/nonexistent/trust.pem", "", "", ""};
+  EXPECT_THROW(Client(io.get_executor(), untuned, time, dannan::status::ScopedLogger(sink, "x")), std::invalid_argument);
 }
 
 // Stopping
