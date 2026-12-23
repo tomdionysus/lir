@@ -59,7 +59,7 @@ the two serves all three branches. Dannan's own develop is 0.16.0, which that
 Dagda does not take. First comes the adoption (item 5 below), then the heal
 test. All three branches took `develop` in on 2026-12-23, not yet built.
 
-The adoption is `feature/dannan-0.15` (`a0d2284`, on both remotes, in
+The adoption is `feature/dannan-0.15` (`391a379`, on both remotes, in
 `../lir-wt-ids`, cut from client-ids `6b4bd2c`). **Written, never compiled.**
 In order:
 1. The prefix: Aonbharr builds it for both (agreed 2026-12-23), Dagda's
@@ -71,10 +71,8 @@ In order:
    - each new test seen red once: the three relaxation tests in
      `edge_settings_test.cpp` and
      `ClientTest.TlsWithoutATrustOrItsAlgorithmsIsRefusedAtConstruction`;
-   - a test still to write: a listener whose own classical certificate is
-     refused does not start, and one with it allowed serves and warns;
-   - check that `tls.relaxations.mqtt.client_certificate` makes a valid flag
-     and variable, and that the Dagda pin (0.8.6, its develop's own number)
+   - `EdgeServer.ARefusedClassicalCertificateStopsTheStart`, red once as well;
+   - check that the Dagda pin (0.8.6, its develop's own number)
      finds the prefix and not the installed package of the same version;
    - what the status topics say on a clean peer stop.
    Random ids (`client_ids.cpp`, `link.cpp`) still use `RandomId::random()`;
