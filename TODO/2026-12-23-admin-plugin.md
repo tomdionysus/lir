@@ -48,30 +48,41 @@ All under `/api/v1/`, beside the kit's own.
 |---|---|---|
 | `GET /nodes` | `lir:read` | Each Lir node's figures and limits, and whether the limits agree |
 | `GET /clients` | `lir:read` | Clients connected now, as above |
-| `GET /clients/{connection}` | `lir:read` | One connection with its subscriptions; carries an ETag |
-| `DELETE /clients/{connection}` | `lir:clients.write` | Ends it: 5.0 with DISCONNECT 0x98 (Administrative action), 3.x by closing |
+| `GET /clients/{id}` | `lir:read` | One connection with its subscriptions; carries an ETag |
+| `DELETE /clients/{id}` | `lir:clients.write` | Ends it: 5.0 with DISCONNECT 0x98 (Administrative action), 3.x by closing |
 | `GET /retained` | `lir:read` | Topic, size, QoS, publisher, when written, when it expires; no payload |
-| `GET /retained/{topic}` | `lir:admin` | The same with the payload; carries an ETag, the register's version |
-| `DELETE /retained/{topic}` | `lir:retained.write` | Removes it, if the version still stands |
+| `GET /retained/{id}` | `lir:read` | One of them, no payload; carries an ETag, the register's version |
+| `GET /retained/{id}/payload` | `lir:admin` | `{"payload_base64":"..."}`, with the same ETag |
+| `DELETE /retained/{id}` | `lir:retained.write` | Removes it, if the version still stands |
 
 - `lir:admin` includes the others.
-- A client in the list: `connection`, `client_id`, `node`, `address`,
+- A node: `id`, `connections`, `published_per_second`, `limits` (an object, the
+  advert's own names). The page also has `limits_agree`.
+- A client in the list: `id`, `client_id`, `node`, `address`,
   `transport`, `protocol` (3.1, 3.1.1 or 5.0), `connected_unix_ms`,
-  `subscriptions` (a count).
-- `{connection}` names the node and the connection, not the client id. A client
+  `subscriptions` (a count). One client adds `filters`, each `filter` and `qos`.
+- A retained message: `id`, `topic`, `size`, `qos`, `publisher`,
+  `written_unix_ms`, `expires_unix_ms` (or `null`).
+- A client's `{id}` names the node and the connection, not the client id. A client
   that reconnected is another connection, so an old page cannot end a new one.
 - Ending a connection does not ban the client: it may connect again at once.
   The confirmation says so.
-- A `{topic}` is percent-encoded: topics contain `/`.
+- A retained message's `{id}` is its topic in base64url, opaque to a client. A
+  topic cannot be a path segment itself: `.` and `..` are topics, and a browser
+  takes them out of a path even percent-encoded. A topic longer than the
+  listener's request line allows is listed and cannot be opened.
+- The payload is a route of its own so that `lir:retained.write` alone can read
+  the ETag it clears with; the payload still needs `lir:admin`.
 - An error of Lir's own is `lir.<code>`. None is needed yet.
 
 ## Screens
 
-1. Overview: the library's, with Dannan's partition and clock, and a table of
-   Lir's nodes (connections, messages a second, limits, disagreement marked).
-2. Clients: the list, then one client with its subscriptions and "Disconnect".
-3. Retained: the list, found by topic, then one message and "Clear".
-4. Dannan's four, from `dannanRoutes("lir")`.
+1. Overview: the library's, with Dannan's partition and clock.
+2. Nodes: Lir's nodes (connections, messages a second, limits, disagreement
+   marked). Its own screen, as the library's Overview is whole and reads itself.
+3. Clients: the list, then one client with its subscriptions and "Disconnect".
+4. Retained: the list, found by topic, then one message and "Clear".
+5. Dannan's four, from `dannanRoutes("lir")`.
 
 Changed from the earlier design, with the reason:
 - No conformance screen: the figures are a release gate's result, not something
