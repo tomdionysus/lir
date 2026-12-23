@@ -9,9 +9,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -19,6 +21,8 @@
 #include "dannan/test/fixtures/child_process.h"
 #include "dannan/test/fixtures/sim/nodes.h"
 #include "dannan/test/fixtures/sim/world.h"
+#include "dannan/test/fixtures/temp_dir.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 #include "lir/client/roster.h"
 #include "lir/edge/server.h"
 #include "lir/test/fixtures/cluster.h"
@@ -122,11 +126,41 @@ TEST(EdgeServer, WssWithoutTlsIsRefusedAndAnUnservedTransportHasNoListener) {
   ASSERT_TRUE(cluster.joined);
   ServerConfig wss_alone;
   wss_alone.wss = Endpoint{"127.0.0.1", 0, std::nullopt};
-  EXPECT_THROW(Server(cluster.world.io, cluster.nodes.node(0).context(), cluster.retained, cluster.client_ids, cluster.authenticator, wss_alone, &cluster.time),
+  EXPECT_THROW(Server(cluster.world.io, cluster.nodes.node(0).context(), cluster.retained, cluster.client_ids, cluster.authenticator, wss_alone, cluster.time),
                std::invalid_argument);
   EXPECT_EQ(cluster.servers[0]->listener_of("ws"), nullptr);
   EXPECT_EQ(cluster.servers[0]->port_of("wss"), 0);
   EXPECT_EQ(cluster.servers[0]->tls_port(), 0);
+}
+
+// A classical certificate of the node's own is served while its relaxation
+// allows it, and stops the start once refused: never served in silence.
+TEST(EdgeServer, ARefusedClassicalCertificateStopsTheStart) {
+  dannan::test::TempDir dir;
+  const auto key = dir.path() / "key.pem";
+  const auto certificate = dir.path() / "certificate.pem";
+  const std::string command = "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=localhost -keyout " + key.string() +
+                              " -out " + certificate.string() + " >/dev/null 2>&1";
+  ASSERT_EQ(std::system(command.c_str()), 0);
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  // Its node takes one server at a time.
+  cluster.stop_server(0);
+  ServerConfig config;
+  config.mqtt = Endpoint{"127.0.0.1", 0, std::nullopt};
+  config.mqtts = Endpoint{"127.0.0.1", 0, dannan::listen::CertificatePaths{certificate, key, {}}};
+  config.tls = dannan::test::classical_tuning();
+  const auto start = [&] {
+    cluster.servers[0] = std::make_unique<Server>(cluster.world.io, cluster.nodes.node(0).context(), cluster.retained, cluster.client_ids,
+                                                  cluster.authenticator, config, cluster.time);
+    cluster.servers[0]->start();
+  };
+  config.tls.classical.certificate->refuse = true;
+  EXPECT_THROW(start(), std::runtime_error);
+  cluster.servers[0].reset();
+  config.tls.classical.certificate->refuse = false;
+  ASSERT_NO_THROW(start());
+  EXPECT_NE(cluster.servers[0]->tls_port(), 0);
 }
 
 // Runs the world no faster than real time, for a real client in a process of
