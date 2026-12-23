@@ -66,15 +66,39 @@ client-ids `6b4bd2c`, no change on it yet). In order:
    machine and path once installed. Copy it to Lir's own tree, never build
    against it in place. Lir's own wait is cancelled; queue again for 2 cores
    when it lands. The root to follow is in Dagda's README on `origin/develop`.
-2. The code, from Dannan's 0.15.0 and Dagda's 0.9.0 changelog sections. Known
-   sites: `tools/lir_node.cpp` (the Suite to `run_node_program`; the wrap
-   suite and storage key to `dagda::Node`; its clocks), `lir/edge/settings.cpp`
-   and `.h` (`derive_v1`, `cluster_key`, `NodeOptions` wall and files),
-   `lir/edge/server.h:83` (the default clock), `lir/edge/server.cpp` and
-   `lir/client/client.cpp` (listener, connector, `ClientTrust`, TLS lists, log
-   sinks), `test/package/consumer.cpp`, `README.md:98`, and the fixtures
-   `cluster.h`, `servers.h`, `store_cluster.h`, `stream_client.h`. The search
-   was cut at 100 of 105 hits; the compiler finds the rest.
+2. The code. No line of it is written yet; the contracts are read (exact
+   sources unpacked in `build/ref/dannan-0.15.0` and
+   `build/ref/dagda-cbe0fbf78`, untracked), and it is to be:
+   - `tools/lir_node.cpp`, the root: a `crypto::openssl::StandardSuite`, a
+     `SystemWallClock`, a `PosixFileSystem` and a `PosixLocalStoreFiles`, made
+     before everything they are lent to; `suite()` third to
+     `run_node_program`; `dagda::Node(context, wrap, storage_key, options)`
+     with the `WrapSuite` from the Suite's exchange, kdf, frames, entropy,
+     verifier and hash. The Lugh block takes that wall clock.
+   - The storage key: the file at `cluster.key` loaded again by
+     `load_cluster_key` with SHA-256, HKDF-SHA256 and `cluster_key_v1`, then
+     `derive(storage_key_label_v1, 32)`, so data sealed before still opens.
+     Dannan asks that a root loading v1 WARN once at startup, naming the store.
+   - `lir/edge/settings.*`: `store_options` no longer sets a key, and
+     `NodeOptions::wall`, `files` and `store_files` are the root's to set.
+   - `lir/edge/server.*`: `time` a required reference; `ServerConfig` gains
+     the `TlsTuning` for mqtts and wss, required with either.
+   - Public TLS: Dannan now refuses a classical certificate or group unless a
+     named `Relaxation` allows it: allowed by default, a WARN at each use, and
+     refused by `tls.relaxations.<name>.refuse`. MQTT clients in the field are
+     classical, so lir-node names three: its own certificate, the groups, and
+     a client's certificate. A classical group or signature algorithm is
+     listed only while its relaxation is not refused, for a refused one that
+     is listed fails the listener's start. New settings: `docs`, `LLMS.yaml`,
+     the settings tests, and a test of each refusal.
+   - `lir/client/client.*`: `Tls` gains the `TlsTuning` and, for an empty
+     `trust`, the `config::Environment` the system's store is found by.
+   - Fixtures: `dagda/test/fixtures/root.h` (`TestPorts`) and Dannan's
+     `tls_tuning.h` (`classical_tuning`) and `root_ports.h` serve Lir's tests.
+     Dagda's `sim_nodes.h` from line 250 and Dannan's `sim/nodes.h` from line
+     190 (their constructors) are not read yet.
+   - `test/package/consumer.cpp` and `README.md:98` make their own clock and
+     sink. The compiler finds the rest.
 3. The whole suite once, then the heal test and the slow-peer tests; then the
    adoption is merged into client-bounds and suback-bound.
 
