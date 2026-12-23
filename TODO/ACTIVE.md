@@ -39,16 +39,12 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**In progress (2026-12-23):** Dagda 0.8.6 is on all four build nodes,
-held, 0.8.5 kept beside it (the coordinator). On `feature/retained` in
-`../lir-wt-retained`: develop merged in (9a2c116, one doc conflict joined),
-and the repin to 0.8.6 written, not yet committed (CMake pin, its comment
-now says exact version; `debian/control` >= 0.8.6 << 0.8.7~; `ci.yml` and
-`deb.yml` hold `libdagda*` at the pin). Next: commit, claim a node, build,
-run the two retained tests hand-broken (red) then whole (green), the whole
-suite once, record, squash-merge to `develop`, delete the branch on both
-remotes. Client ids and client-bounds wait for Dagda 0.9.0; Dannan 0.15.0
-for suback-bound.
+**2026-12-23, done:** retained messages merged to `develop` on Dagda 0.8.6
+(`039899e`, both tests seen red then green, suite 326 of 326,
+`COMPLETED.md`). Nothing of Lir's is running, no claim held. Waiting on:
+Dagda 0.9.0 (client ids and client-bounds, the heal test), Dannan 0.15.0
+(suback-bound). Client ids and client-bounds take `develop` and the 0.8.6
+repin in when they are next built.
 
 **2026-12-23:** the fourth node's lir-node died of SIGBUS while that
 machine ran out of memory (other sessions' builds and Tir ML's run, since
@@ -58,11 +54,11 @@ has none. The workflows' actions moved to v7.
 
 **Build nodes now:** three, and a fourth new one; the oldest warm node is
 retired for good (the maintainer, 2026-12-19, relayed), so build cold on any
-free node. Every node has `libdannan-dev` 0.14.2 and `libdagda-dev` 0.8.6 (0.8.5 kept).
+free node. Every node has `libdannan-dev` 0.14.2 and `libdagda-dev` 0.8.6 (0.8.5 kept);
+`develop` pins 0.8.6.
 Dannan's 0.14.1 pin takes 0.14.2 by minor. Dagda's package config takes only
-its exact version, so a branch is configured with `-DLIR_DAGDA_VERSION=0.8.5`
-(`build/ci/merge-run.sh` passes extra CMake options); the source still pins
-0.8.2, which is not a repin. The new node
+its exact version; a branch still pinning 0.8.2 is configured with
+`-DLIR_DAGDA_VERSION=0.8.6` until it takes `develop` in. The new node
 joined the standing cluster on 2026-12-23 (the maintainer's word, asked
 directly): four nodes again, 4 of 4 reachable, the retired node's id retired
 on every node.
@@ -85,15 +81,9 @@ on every node.
    Nothing for the maintainer. Lir's part: the test is
    unchanged (a broker's first CONNECT on a node may come right after a
    split, and must not hang), and nothing is worked round in Lir.
-2. Dagda 0.8.6 (tagged 2026-12-15, in the apt pool; the build nodes still
-   had 0.8.5 on 2026-12-22, the coordinator's to move) gates retained only:
-   repin, the suite once, and before the merge `Retained.AfterAHealEveryNode`
-   and `Retained.TopicsPastAsciiAreKeptThroughARestart` each hand-broken
-   (the rejoining node skips the space; the restart skips it), run red, then
-   green, both recorded (the maintainer's rule that every test is seen red
-   once, the coordinator 2026-12-23). Client ids and client-bounds wait for
-   Dagda 0.9.0 (the heal test). Then the suite once, the 1/100/1000 rows,
-   the repin and the squash merges ("Next, in this order" 1 below).
+2. Dagda 0.9.0: client ids and client-bounds, each with the suite once,
+   the 1/100/1000 rows, a red run of each new guarantee test, and the
+   squash merges ("Next, in this order" 1 below).
 3. Dannan 0.15.0's adoption: the slow-peer tests, then suback-bound.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
@@ -106,29 +96,26 @@ on every node.
   Tir ML session.
 - A liblir release on Dannan 0.15, not waiting for 0.16 (the coordinator);
   it needs the maintainer's yes.
-- The suite, the heal test and the 1/100/1000 rows planned on Dagda 0.8.5 run
-  on 0.8.6 instead, once it is on apt and not before (the coordinator).
 - No branch of Lir uses Dannan's agreement or its commit stamps, so the
   stamp fault in Dannan 0.15.0 does not reach it.
 
-**State.** The client is told when its retained messages cannot be read
-(`feature/retained`), carried up through every branch (2026-12-22). Tests of
+**State.** Retained messages are on `develop` (2026-12-23), the client told
+when they cannot be read. Tests of
 a topic and a client id past ASCII, through write, read and restart, pass on
 retained and client-ids. One run of every release gate has `char` signed:
 the hosted x86-64 job on the commit to be tagged, its failures read, or
 `-fsigned-char` on a build node where that job cannot install a dependency
 (the coordinator, 2026-12-11).
 
-**Branches**, each cut from the one before, pinned to Dannan 0.14.1 and
-Dagda 0.8.2, all on GitHub and the forge:
+**Branches**, each cut from the one before, pinned to Dannan 0.14.1, all on
+GitHub and the forge (the feature branches still pin Dagda 0.8.2):
 
-| Branch | Tip | Last run (2026-12-22, Dagda 0.8.5) | Waits for |
+| Branch | Tip | Last run | Waits for |
 |---|---|---|---|
-| `develop` (no Dagda) | | 287 of 287 on arm64 and x86-64 | - |
-| `feature/retained` | `90bf26b` | | Dagda 0.8.6 |
-| `feature/client-ids` | `962939d` | | Dagda 0.8.6 |
-| `feature/client-bounds`, from client-ids | `788787a` | 203 of 204 | client-ids merged |
-| `feature/suback-bound`, from client-ids | `6f9d109` | 166 of 169 | Dannan 0.15.0 |
+| `develop` (Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
+| `feature/client-ids` | `962939d` | | Dagda 0.9.0 |
+| `feature/client-bounds`, from client-ids | `788787a` | 203 of 204 (2026-12-22, Dagda 0.8.5) | client-ids merged |
+| `feature/suback-bound`, from client-ids | `6f9d109` | 166 of 169 (2026-12-22, Dagda 0.8.5) | Dannan 0.15.0 |
 
 Worktrees: `../lir-wt-bounds` on client-bounds, `../lir-wt-clientids` on
 suback-bound, both clean. Tests expected to fail until then: the heal test
@@ -159,9 +146,8 @@ limits are in `docs/conformance.md`.
 **Open question, with the maintainer:** whether 0.1.0 is published at all.
 
 **Next, in this order.**
-1. Dagda 0.8.6 (on the nodes since 2026-12-23) for retained; Dagda 0.9.0
-   for client ids and client-bounds (the heal test, and the rows, which time
-   client id claims):
+1. Dagda 0.9.0 for client ids and client-bounds (the heal test, and the
+   rows, which time client id claims); retained merged on 0.8.6 (2026-12-23):
    - the whole suite once on each branch; a heal test failure on 0.9.0 is a
      finding for the coordinator;
    - one commit of 1, 100 and 1000 claims, timed once on three build
@@ -173,7 +159,7 @@ limits are in `docs/conformance.md`.
    - repin: read its changelog, move `LIR_DAGDA_VERSION` and `debian/control`,
      hold every `libdagda*` at the pin in `ci.yml` and `deb.yml` (an
      unversioned `libdagda-dev` on amd64 is 0.8.4, live by accident);
-   - squash-merge retained, then client ids, then client-bounds, to `develop`,
+   - squash-merge client ids, then client-bounds, to `develop`,
      each branch deleted after its check. `LLMS.yaml` changes with them: Dagda
      among the dependencies, the conformance notes, the limits under its
      `MQTT listener`.

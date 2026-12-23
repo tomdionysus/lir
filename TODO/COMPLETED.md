@@ -14,6 +14,31 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 
 
 
+## 2026-12-23: retained messages merged, on Dagda 0.8.6
+
+`feature/retained` squash-merged to `develop` (`039899e`) and deleted after
+the check. Before it: `develop` merged in (one plan-document conflict, both
+wordings kept) and the repin to Dagda 0.8.6 (`LIR_DAGDA_VERSION`, whose
+comment now says the package takes only its exact release;
+`debian/control` `>= 0.8.6, << 0.8.7~`; `ci.yml` and `deb.yml` hold
+`libdagda*` at the pin). Dagda's changelog from 0.8.2: 0.8.3 to 0.8.6 are
+heal, repair and lease fixes, and a deadline on a served data request
+waiting for credit; the headers added, nothing Lir calls changed, and
+nothing in Lir is worked round for them.
+
+The maintainer's rule that every test is seen red once (the coordinator,
+2026-12-23), on a build node with Dagda 0.8.6 and Dannan 0.14.2, one
+Release build, the breaks as patches (`build/ci/breaks/`), reverted after:
+
+| Step | Break | Result |
+|---|---|---|
+| `Retained.AfterAHealEveryNodeSendsTheLaterWrite` | a node serves its own last write over the space's | failed at line 430 (node 0 kept "left"), 29.5 s |
+| `Retained.TopicsPastAsciiAreKeptThroughARestart` | the list holds only topics this process wrote | failed at lines 522 to 534 after the restart, 8.3 s |
+| both | none | passed, 2 of 2 |
+| the whole suite | none | 326 of 326, 516 s |
+
+`LLMS.yaml` and `CHANGELOG.md` carry retained messages and Dagda as linked.
+
 ## 2026-12-23: third-party dependencies to their latest (the maintainer's order)
 
 Lir's own third-party pins are the two GitHub Actions: `actions/checkout`
