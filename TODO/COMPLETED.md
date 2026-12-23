@@ -13,6 +13,18 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 
 
 
+
+## 2026-12-23: third-party dependencies to their latest (the maintainer's order)
+
+Lir's own third-party pins are the two GitHub Actions: `actions/checkout`
+v4 to v7 (v7.0.1 latest) and `actions/upload-artifact` v4 to v7 (v7.0.2),
+Node 24, defaults unchanged. Hosted CI on `develop` (`53d48ef`) passed on
+both jobs. `deb.yml` runs only on a release, so its upload is first proven
+there. Nothing else is pinned: Boost, OpenSSL and GoogleTest come from
+Debian trixie (the build nodes' system packages are the coordinator's, and
+CI takes a fresh `debian:trixie` image each run); Dannan and Dagda move by
+the plan. C++ has no package audit to run before and after.
+
 ## 2026-12-23: a fourth node joins the standing cluster
 
 On the maintainer's word, asked directly: a new build node runs lir-node
