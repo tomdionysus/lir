@@ -8,7 +8,7 @@
 // Lir's admin screens: one route table for both entries, which reach the API each in their own way.
 
 import { Outlet, type RouteObject } from "react-router";
-import { AdminShell, type Copy, dannanRoutes, dannanSections, Messages, Overview, type Section, useApi, useLoad, visible } from "tir-admin-ui";
+import { AdminShell, type Copy, dannanRoutes, dannanSections, Messages, Overview, type Section, useApi, useLoad } from "tir-admin-ui";
 import type { LirApi } from "./api.ts";
 import { Clients, OneClientScreen } from "./clients.tsx";
 import { Nodes } from "./nodes.tsx";
@@ -32,7 +32,7 @@ function Layout({ embedded, signOut }: ScreensConfig) {
 	const { value, error } = useLoad(() => api.whoami(), [api]);
 	const scopes = value?.scopes ?? [];
 	return (
-		<AdminShell embedded={embedded} brand="Lir" sections={visible(SECTIONS, scopes)} scopes={scopes} account={{ name: value?.name ?? value?.subject ?? "" }} signOut={signOut && { onSignOut: signOut }}>
+		<AdminShell embedded={embedded} brand="Lir" sections={SECTIONS} scopes={scopes} account={{ name: value?.name ?? value?.subject ?? "" }} signOut={signOut && { onSignOut: signOut }}>
 			<Messages loadError={error} />
 			<Outlet context={scopes} />
 		</AdminShell>

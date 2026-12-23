@@ -33,6 +33,9 @@ export function Again({ again }: { again: () => void }) {
 
 export const valueOf = <T,>(reading: Reading<T>): T | undefined => (reading.state === "read" ? reading.value : undefined);
 
+// A time of the API, in milliseconds since 1970, as the person's own clock shows it.
+export const time = (unixMs: number) => new Date(unixMs).toLocaleString();
+
 export function whyNot(reading: Reading<unknown>, what: string): string | undefined {
 	if (reading.state === "refused") return `Your scopes do not let you read ${what}`;
 	if (reading.state === "failed") return reading.message;

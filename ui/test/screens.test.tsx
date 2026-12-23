@@ -137,6 +137,13 @@ describe("retained messages", () => {
 		expect(lir.asked.at(-1)?.path).toBe(`/api/v1/retained/${idOf("..")}`);
 	});
 
+	it("gives its times by the person's clock, and says when it does not expire", async () => {
+		lir.retained = [retained("home/hall", { written_unix_ms: 1797148800000 })];
+		open(`/retained/${idOf("home/hall")}`);
+		expect(await screen.findByText(new Date(1797148800000).toLocaleString())).toBeTruthy();
+		expect(screen.getByText("never")).toBeTruthy();
+	});
+
 	it("clears one without lir:admin, its payload never offered", async () => {
 		lir.scopes = ["lir:read", "lir:retained.write"];
 		lir.retained = [retained("home/hall")];
@@ -163,7 +170,8 @@ describe("retained messages", () => {
 
 	it.each([
 		["text", new TextEncoder().encode("21 degrees"), "21 degrees"],
-		["bytes", Uint8Array.of(0, 255, 16), "00 ff 10"],
+		["bytes", Uint8Array.of(255, 65), "ff 41"],
+		["control characters", Uint8Array.of(65, 0, 27), "41 00 1b"],
 	])("shows a payload of %s when lir:admin asks for it", async (_, payload, shown) => {
 		lir.scopes = ["lir:admin"];
 		lir.retained = [retained("home/hall")];

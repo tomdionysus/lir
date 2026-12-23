@@ -10,7 +10,7 @@
 
 import type { LirNode, OneClient, Retained } from "../src/api.ts";
 
-type Asked = { method: string; path: string; authorization: string | null; ifMatch: string | null };
+type Asked = { method: string; origin: string; path: string; authorization: string | null; ifMatch: string | null };
 type Item = Record<string, unknown> & { id: string };
 
 const PAGE = 2;
@@ -62,7 +62,7 @@ export class StandIn {
 		const url = new URL(String(input), "http://lir.test");
 		const headers = new Headers(init?.headers);
 		const method = init?.method ?? "GET";
-		const asked = { method, path: url.pathname + url.search, authorization: headers.get("authorization"), ifMatch: headers.get("if-match") };
+		const asked = { method, origin: url.origin, path: url.pathname + url.search, authorization: headers.get("authorization"), ifMatch: headers.get("if-match") };
 		this.asked.push(asked);
 		if (asked.authorization !== `Bearer ${this.token}`) return refuse(401, "unauthorised", "This token is not known");
 		return this._route(method, url, asked.ifMatch);

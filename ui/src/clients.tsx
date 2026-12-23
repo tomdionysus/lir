@@ -9,9 +9,9 @@
 
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { type Column, type Copy, DataTable, DetailPanel, Messages, useAct, useApi, useConfirm, useReading, when } from "tir-admin-ui";
+import { type Column, type Copy, DataTable, DetailPanel, Messages, useAct, useApi, useConfirm, useReading } from "tir-admin-ui";
 import type { Client, LirApi, OneClient } from "./api.ts";
-import { Again, Page, useMay, valueOf, whyNot } from "./page.tsx";
+import { Again, Page, time, useMay, valueOf, whyNot } from "./page.tsx";
 
 const COLUMNS: Column<Client>[] = [
 	{ key: "client_id", label: "Client id", render: client => <Link to={`/clients/${encodeURIComponent(client.id)}`}>{client.client_id || "(empty)"}</Link>, sortable: true },
@@ -19,7 +19,7 @@ const COLUMNS: Column<Client>[] = [
 	{ key: "address", label: "Address", render: client => <span className="mono">{client.address}</span>, sortable: true },
 	{ key: "transport", label: "Transport", sortable: true },
 	{ key: "protocol", label: "MQTT", sortable: true },
-	{ key: "connected_unix_ms", label: "Connected", render: client => when(client.connected_unix_ms), sortable: true },
+	{ key: "connected_unix_ms", label: "Connected", render: client => time(client.connected_unix_ms), sortable: true },
 	{ key: "subscriptions", label: "Subscriptions", sortable: true },
 ];
 
@@ -99,7 +99,7 @@ export function OneClientScreen({ copy }: { copy: Copy }) {
 							{ label: "Address", value: client.address, mono: true, copy: client.address },
 							{ label: "Transport", value: client.transport },
 							{ label: "MQTT", value: client.protocol },
-							{ label: "Connected", value: when(client.connected_unix_ms) },
+							{ label: "Connected", value: time(client.connected_unix_ms) },
 						]}
 					/>
 					<section className="panel">

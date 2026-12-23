@@ -10,19 +10,19 @@
 
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { type Column, type Copy, DataTable, DetailPanel, Messages, useAct, useApi, useConfirm, useReading, when } from "tir-admin-ui";
+import { type Column, type Copy, DataTable, DetailPanel, Messages, useAct, useApi, useConfirm, useReading } from "tir-admin-ui";
 import type { LirApi, Retained } from "./api.ts";
-import { Again, Page, useMay, valueOf, whyNot } from "./page.tsx";
+import { Again, Page, time, useMay, valueOf, whyNot } from "./page.tsx";
 import { type Readable, readable } from "./payload.ts";
 
-const expires = (message: Retained) => (message.expires_unix_ms === null ? "never" : when(message.expires_unix_ms));
+const expires = (message: Retained) => (message.expires_unix_ms === null ? "never" : time(message.expires_unix_ms));
 
 const COLUMNS: Column<Retained>[] = [
 	{ key: "topic", label: "Topic", render: message => <Link to={`/retained/${encodeURIComponent(message.id)}`}>{message.topic}</Link>, sortable: true },
 	{ key: "size", label: "Bytes", sortable: true },
 	{ key: "qos", label: "QoS", sortable: true },
 	{ key: "publisher", label: "Publisher", render: message => <span className="mono">{message.publisher}</span>, sortable: true },
-	{ key: "written_unix_ms", label: "Written", render: message => when(message.written_unix_ms), sortable: true },
+	{ key: "written_unix_ms", label: "Written", render: message => time(message.written_unix_ms), sortable: true },
 	{ key: "expires_unix_ms", label: "Expires", render: expires, sortable: true },
 ];
 
@@ -114,7 +114,7 @@ export function OneRetained({ copy }: { copy: Copy }) {
 							{ label: "Bytes", value: message.size },
 							{ label: "QoS", value: message.qos },
 							{ label: "Publisher", value: message.publisher, mono: true, copy: message.publisher },
-							{ label: "Written", value: when(message.written_unix_ms) },
+							{ label: "Written", value: time(message.written_unix_ms) },
 							{ label: "Expires", value: expires(message) },
 						]}
 					/>

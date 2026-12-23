@@ -60,15 +60,12 @@ describe("the plugin", () => {
 		const lir = new StandIn();
 		lir.clients = [client("a")];
 		vi.stubGlobal("fetch", lir.fetch);
-		vi.stubGlobal("CSSStyleSheet", class {
-			replaceSync() {}
-		});
 		window.history.pushState(null, "", "/lir/clients");
 		const root = document.body.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
 		const reauthenticate = vi.fn();
 		const unmount = plugin.mount(root, {
 			basePath: "/lir",
-			apiBase: "https://lir.test",
+			apiBase: "https://node.lir.test",
 			cluster: { id: "lir", title: "Lir" },
 			accessToken: async () => "good",
 			reauthenticate,
@@ -77,6 +74,7 @@ describe("the plugin", () => {
 		await waitFor(() => expect(root.textContent).toContain("sensor-a"));
 		expect(root.querySelector("h1")).toBeNull();
 		expect(lir.asked.every(asked => asked.authorization === "Bearer good")).toBe(true);
+		expect(new Set(lir.asked.map(asked => asked.origin))).toEqual(new Set(["https://node.lir.test"]));
 		expect(reauthenticate).not.toHaveBeenCalled();
 		unmount();
 		await waitFor(() => expect(root.textContent).toBe(""));
