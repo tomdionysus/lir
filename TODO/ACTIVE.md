@@ -84,7 +84,7 @@ In short (the maintainer, 2026-11-19 and 20):
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
    - **A write on one node (in hand):** `feature/majority`
      (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
-     written with its tests, not compiled yet. `lir/broker/majority.h` holds the
+     written with its tests and docs, not compiled yet; queued for two cores. `lir/broker/majority.h` holds the
      rule; both spaces answer `not_yet_safe()`. To run it: sync the tree to
      `view/adopt` on node-c, `build/ci/majority-breaks.py` beside it, and
      `build/ci/majority-tests.sh` (green, red twice, the suite once).
