@@ -7,6 +7,8 @@
 
 #include "lir/edge/settings.h"
 
+#include <algorithm>
+#include <boost/asio/ip/address.hpp>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -28,6 +30,7 @@ inline constexpr uint16_t mqtt_port = 1883;
 inline constexpr uint16_t mqtts_port = 8883;
 inline constexpr uint16_t ws_port = 8080;
 inline constexpr uint16_t wss_port = 8443;
+inline constexpr uint16_t admin_port = 9443;
 
 // The classical TLS lir-node may relax to (P0): MQTT clients in the field, and
 // the certificates operators hold, are external systems Lir cannot change.
@@ -38,6 +41,8 @@ struct RelaxationName {
 inline constexpr RelaxationName own_certificate{"mqtt.certificate", "a classical certificate of mqtts and wss"};
 inline constexpr RelaxationName classical_groups{"mqtt.groups", "classical key exchange with a client of mqtts or wss"};
 inline constexpr RelaxationName client_certificate{"mqtt.client_certificate", "a client's classical certificate on mqtts or wss"};
+// The admin listener's own: browsers do not take a post-quantum certificate yet.
+inline constexpr RelaxationName admin_certificate{"admin.certificate", "a classical certificate of the admin listener, for browsers"};
 
 // Listed after the Suite's own, so a client that has both takes the Suite's.
 inline constexpr const char* classical_group_list = ":X25519:P-256";
@@ -62,6 +67,62 @@ Endpoint endpoint_of(const supervise::ListenerSettings& listener) {
   return out;
 }
 
+bool loopback(const std::string& address) {
+  boost::system::error_code error;
+  const auto parsed = boost::asio::ip::make_address(address, error);
+  return !error && parsed.is_loopback();
+}
+
+// As a browser sends one: scheme://host[:port], in lower case, with no path.
+bool is_origin(std::string_view text) {
+  for (const std::string_view scheme : {"https://", "http://"}) {
+    if (!text.starts_with(scheme)) continue;
+    const auto host = text.substr(scheme.size());
+    return !host.empty() && std::all_of(host.begin(), host.end(), [](unsigned char c) {
+      return std::islower(c) || std::isdigit(c) || c == '.' || c == '-' || c == ':' || c == '[' || c == ']';
+    });
+  }
+  return false;
+}
+
+std::optional<AdminSettings> admin_settings(const config::Settings& settings) {
+  // Read whether or not the listener is given, so a value that cannot be used
+  // is found when it is written and not when the listener is turned on.
+  (void)admin_tokens(settings);
+  AdminSettings out;
+  auto& api = out.api;
+  api.service = "lir";
+  // A day: past any call or stream worth holding, and far from overflow.
+  constexpr uint64_t day_ms = 86400000;
+  if (const auto given = settings.number("admin.deadline_ms", 1, day_ms)) api.deadline = std::chrono::milliseconds(*given);
+  if (const auto given = settings.number("admin.transfer_ms", 1, day_ms)) api.transfer = std::chrono::milliseconds(*given);
+  if (const auto given = settings.number("admin.stream_idle_ms", 1, day_ms)) api.stream_idle = std::chrono::milliseconds(*given);
+  if (const auto given = settings.number("admin.stream_total_ms", 0, day_ms); given && *given > 0) api.stream_total = std::chrono::milliseconds(*given);
+  constexpr uint64_t most_body = uint64_t{1} << 30;
+  if (const auto given = settings.number("admin.body_bytes", 1, most_body)) api.body_bytes = *given;
+  constexpr uint64_t most_page = 1000000;
+  if (const auto given = settings.number("admin.page_ceiling", 1, most_page)) api.page_ceiling = static_cast<size_t>(*given);
+  if (const auto given = settings.number("admin.page_default", 1, most_page)) api.page_default = static_cast<size_t>(*given);
+  if (api.page_default > api.page_ceiling) {
+    if (settings.find("admin.page_default")) throw settings.refuse("admin.page_default", "at most admin.page_ceiling");
+    throw settings.refuse("admin.page_ceiling", "at least admin.page_default, " + std::to_string(api.page_default) + " unless given");
+  }
+  api.cors_origins = settings.list("admin.cors.origins");
+  for (const auto& origin : api.cors_origins)
+    if (!is_origin(origin)) throw settings.refuse("admin.cors.origins", "origins as a browser sends them: scheme://host[:port], in lower case, with no path");
+  out.ui = settings.path_of("admin.ui").value_or("");
+
+  const auto listener = supervise::listener_settings(settings, "admin", admin_port);
+  if (!listener.tls && !settings.find("admin.listen.port") && !settings.find("admin.listen.address")) return std::nullopt;
+  out.listener = endpoint_of(listener);
+  if (!listener.tls) {
+    if (listener.address.empty()) out.listener.address = "127.0.0.1";
+    if (!loopback(out.listener.address))
+      throw settings.refuse("admin.listen.address", "a loopback address unless admin.tls.certificate and admin.tls.key are given");
+  }
+  return out;
+}
+
 }  // namespace
 
 void add_settings(config::Reader& reader) {
@@ -70,6 +131,9 @@ void add_settings(config::Reader& reader) {
   supervise::add_listener_settings(reader, prefix, "mqtts", mqtts_port);
   supervise::add_listener_settings(reader, prefix, "ws", ws_port);
   supervise::add_listener_settings(reader, prefix, "wss", wss_port);
+  supervise::add_listener_settings(reader, prefix, "admin", admin_port);
+  // A list of maps: from the file and secrets.yaml, with no flag or variable.
+  reader.settings.push_back({"admin.tokens", Kind::node, "", "", "the admin API's tokens: [{subject, name, sha3_256, scopes}]"});
   for (auto s : {
            setting("mqtt.advertise", Kind::value, "the host clients dial"),
            setting("mqtt.client_certificates", Kind::value, "never, optional or required, on mqtts and wss"),
@@ -91,9 +155,18 @@ void add_settings(config::Reader& reader) {
            setting("client_ids.bytes_per_commit", Kind::value, "the most bytes of client ids and their owners in one commit, at least 8224"),
            setting("client_ids.claims_waiting", Kind::value, "the most claims waiting for a commit, past which a CONNECT is told the server is busy"),
            setting("client_ids.bytes_waiting", Kind::value, "the most bytes of the claims waiting, past which the same"),
+           setting("admin.cors.origins", Kind::list, "the other origins whose pages may call the admin API"),
+           setting("admin.ui", Kind::value, "the directory of the admin page and the console's module"),
+           setting("admin.deadline_ms", Kind::value, "how long an admin call may take to answer, 1 to 86400000"),
+           setting("admin.transfer_ms", Kind::value, "how long an admin call's body and answer may take on the wire, 1 to 86400000"),
+           setting("admin.stream_idle_ms", Kind::value, "how long an event stream waits for a client that takes nothing, 1 to 86400000"),
+           setting("admin.stream_total_ms", Kind::value, "the most an event stream lasts, 0 for no bound"),
+           setting("admin.body_bytes", Kind::value, "the most bytes of an admin call's body"),
+           setting("admin.page_ceiling", Kind::value, "the most items one page of a list holds"),
+           setting("admin.page_default", Kind::value, "the items of a page when the call names no limit, at most the ceiling"),
        })
     reader.settings.push_back(std::move(s));
-  for (const auto& relaxation : {own_certificate, classical_groups, client_certificate})
+  for (const auto& relaxation : {own_certificate, classical_groups, client_certificate, admin_certificate})
     supervise::add_relaxation_setting(reader, prefix, relaxation.name, relaxation.allows);
 }
 
@@ -180,6 +253,8 @@ LirSettings lir_settings(const config::Settings& settings) {
   bound("client_ids.bytes_waiting", 1, ids.bytes_waiting);
   if (ids.claims_waiting < ids.claims_per_commit) throw settings.refuse("client_ids.claims_waiting", "fewer than client_ids.claims_per_commit");
   if (ids.bytes_waiting < ids.bytes_per_commit) throw settings.refuse("client_ids.bytes_waiting", "fewer than client_ids.bytes_per_commit");
+
+  out.admin = admin_settings(settings);
   return out;
 }
 
@@ -196,6 +271,24 @@ dannan::listen::TlsTuning tls_tuning(const config::Settings& settings, const dan
   if (!out.classical.groups->refuse) out.groups += classical_group_list;
   if (!out.classical.certificate->refuse || !out.classical.peer->refuse) out.signature_algorithms += classical_signature_list;
   return out;
+}
+
+dannan::listen::TlsTuning admin_tls_tuning(const config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite, dannan::status::ScopedLogger logger) {
+  dannan::listen::TlsTuning out;
+  out.groups = suite.groups;
+  out.signature_algorithms = suite.signature_algorithms;
+  out.classical.logger = std::move(logger);
+  out.classical.certificate = supervise::relaxation_setting(settings, admin_certificate.name, admin_certificate.allows);
+  if (!out.classical.certificate->refuse) out.signature_algorithms += classical_signature_list;
+  return out;
+}
+
+std::vector<dannan::admin::Token> admin_tokens(const config::Settings& settings) {
+  try {
+    return dannan::admin::tokens_from(settings.node("admin.tokens"));
+  } catch (const std::exception& error) {
+    throw config::ConfigError(std::string("admin.tokens: ") + error.what());
+  }
 }
 
 dagda::NodeOptions store_options(const config::Settings& settings, const dannan::NodeConfig& node) {

@@ -75,6 +75,20 @@ anonymous:
 #   refresh: 3600
 #   expiry: 10800
 
+# The admin API, served when its listener is given. Without a certificate it is
+# heard on a loopback address only, 127.0.0.1 unless told: its credential is a
+# bearer token. tls.certificate is the node's post-quantum pair, for services
+# and tools; browsers take the ECDSA one, tls.classical_certificate.
+# `dannan-admin token` makes a token and prints its entry, which holds only its
+# hash; the entries are read again on a reload. ui is the directory of the
+# admin page, and cors.origins the other origins whose pages may call the API.
+# admin:
+#   listen: {address: 127.0.0.1, port: 9443}
+#   tokens:
+#     - {subject: ops, sha3_256: <64 hex digits>, scopes: [lir:read, lir:admin]}
+#   ui: /usr/share/lir/ui
+#   cors: {origins: [https://console.example]}
+
 log:
   level: info
   format: text

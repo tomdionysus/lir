@@ -10,6 +10,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -281,6 +282,172 @@ TEST(EdgeSettings, WebSocketIsServedWhenGivenAPort) {
   ASSERT_TRUE(settings.server.ws);
   EXPECT_EQ(settings.server.ws->port, 8081);
   EXPECT_THROW(read({"--ws-listen-port", "8081", "--ws-tls-certificate", "/c.pem", "--ws-tls-key", "/k.pem"}), config::ConfigError);
+}
+
+// The settings with `yaml` as the configuration file: admin.tokens has no flag
+// and no variable.
+config::Settings read_file(const std::string& name, const std::string& yaml, std::vector<std::string> arguments = {}) {
+  const auto dir = std::filesystem::path(DANNAN_TEST_TEMP_ROOT) / "edge-settings" / name;
+  std::filesystem::create_directories(dir);
+  const auto path = dir / "config.yaml";
+  std::ofstream(path) << yaml;
+  arguments.insert(arguments.begin(), {"--config", path.string()});
+  return read_raw(arguments);
+}
+
+std::string refusal_of(const std::function<void()>& call) {
+  try {
+    call();
+  } catch (const config::ConfigError& error) {
+    return error.what();
+  }
+  return "not refused";
+}
+
+// The admin API is optional (TODO/2026-12-23-admin-plugin.md): a node given no
+// admin listener serves none of it.
+TEST(EdgeSettings, TheAdminListenerIsServedWhenGiven) {
+  EXPECT_FALSE(read({}).admin);
+  const auto by_port = read({"--admin-listen-port", "9444"}).admin;
+  ASSERT_TRUE(by_port);
+  EXPECT_EQ(by_port->listener.port, 9444);
+  const auto by_address = read({"--admin-listen-address", "::1"}).admin;
+  ASSERT_TRUE(by_address);
+  EXPECT_EQ(by_address->listener.address, "::1");
+  EXPECT_EQ(by_address->listener.port, 9443);
+  const auto by_pair = read({"--admin-tls-certificate", "/c.pem", "--admin-tls-key", "/k.pem"}).admin;
+  ASSERT_TRUE(by_pair);
+  ASSERT_TRUE(by_pair->listener.tls);
+  EXPECT_EQ(by_pair->listener.tls->chain, "/c.pem");
+  EXPECT_EQ(by_pair->listener.address, "0.0.0.0");
+}
+
+// Its credential is a bearer token, so without TLS it is heard on this machine
+// alone.
+TEST(EdgeSettings, ThePlaintextAdminListenerStaysOnTheMachine) {
+  const auto plain = read({"--admin-listen-port", "9444"}).admin;
+  ASSERT_TRUE(plain);
+  EXPECT_EQ(plain->listener.address, "127.0.0.1");
+  EXPECT_NO_THROW(read({"--admin-listen-address", "127.0.0.2"}));
+  for (const auto* address : {"0.0.0.0", "::", "192.0.2.1", "node-a"}) {
+    const auto why = refusal_of([&] { (void)read({"--admin-listen-address", address}); });
+    EXPECT_NE(why.find("admin.listen.address"), std::string::npos) << address << ": " << why;
+  }
+  EXPECT_NO_THROW(read({"--admin-listen-address", "192.0.2.1", "--admin-tls-certificate", "/c.pem", "--admin-tls-key", "/k.pem"}));
+}
+
+// The kit's options, by the names every service of the stack gives them, and
+// the kit's own defaults where none is given.
+TEST(EdgeSettings, TheAdminApiTakesTheKitsOptions) {
+  const dannan::admin::ApiOptions kit;
+  const auto defaults = read({"--admin-listen-port", "9444"}).admin;
+  ASSERT_TRUE(defaults);
+  EXPECT_EQ(defaults->api.service, "lir");
+  EXPECT_EQ(defaults->api.deadline, kit.deadline);
+  EXPECT_EQ(defaults->api.transfer, kit.transfer);
+  EXPECT_EQ(defaults->api.stream_idle, kit.stream_idle);
+  EXPECT_FALSE(defaults->api.stream_total);
+  EXPECT_EQ(defaults->api.body_bytes, kit.body_bytes);
+  EXPECT_EQ(defaults->api.page_ceiling, kit.page_ceiling);
+  EXPECT_EQ(defaults->api.page_default, kit.page_default);
+  EXPECT_TRUE(defaults->api.cors_origins.empty());
+  EXPECT_TRUE(defaults->ui.empty());
+
+  using std::chrono::milliseconds;
+  const auto given = read({"--admin-listen-port",
+                           "9444",
+                           "--admin-deadline-ms",
+                           "5000",
+                           "--admin-transfer-ms",
+                           "6000",
+                           "--admin-stream-idle-ms",
+                           "7000",
+                           "--admin-stream-total-ms",
+                           "8000",
+                           "--admin-body-bytes",
+                           "4096",
+                           "--admin-page-ceiling",
+                           "50",
+                           "--admin-page-default",
+                           "50",
+                           "--admin-cors-origins",
+                           "https://console.example",
+                           "--admin-cors-origins",
+                           "http://localhost:5173",
+                           "--admin-ui",
+                           "/srv/ui"})
+                         .admin;
+  ASSERT_TRUE(given);
+  EXPECT_EQ(given->api.deadline, milliseconds(5000));
+  EXPECT_EQ(given->api.transfer, milliseconds(6000));
+  EXPECT_EQ(given->api.stream_idle, milliseconds(7000));
+  EXPECT_EQ(given->api.stream_total, milliseconds(8000));
+  EXPECT_EQ(given->api.body_bytes, 4096u);
+  EXPECT_EQ(given->api.page_ceiling, 50u);
+  EXPECT_EQ(given->api.page_default, 50u);
+  EXPECT_EQ(given->api.cors_origins, (std::vector<std::string>{"https://console.example", "http://localhost:5173"}));
+  EXPECT_EQ(given->ui, "/srv/ui");
+  // 0 is no bound on a stream, as unset is.
+  EXPECT_FALSE(read({"--admin-listen-port", "9444", "--admin-stream-total-ms", "0"}).admin->api.stream_total);
+}
+
+// Refused naming the setting, whether or not the listener is given.
+TEST(EdgeSettings, AdminSettingsThatCannotBeUsedAreRefused) {
+  const auto names = [](std::vector<std::string> arguments, const std::string& key) {
+    const auto why = refusal_of([&] { (void)read(arguments); });
+    EXPECT_NE(why.find(key), std::string::npos) << key << ": " << why;
+  };
+  names({"--admin-deadline-ms", "0"}, "admin.deadline_ms");
+  names({"--admin-transfer-ms", "0"}, "admin.transfer_ms");
+  names({"--admin-stream-idle-ms", "0"}, "admin.stream_idle_ms");
+  names({"--admin-page-ceiling", "0"}, "admin.page_ceiling");
+  names({"--admin-page-default", "0"}, "admin.page_default");
+  names({"--admin-page-default", "1001"}, "admin.page_default");
+  // The default page is 100, so a lower ceiling needs a lower page.
+  names({"--admin-page-ceiling", "50"}, "admin.page_ceiling");
+  // An origin is compared whole with a browser's, so one it never sends would
+  // be allowed in vain.
+  for (const auto* origin : {"*", "console.example", "https://", "https://console.example/", "https://console.example/app", "https://Console.example"})
+    names({"--admin-cors-origins", origin}, "admin.cors.origins");
+}
+
+TEST(EdgeSettings, TheAdminTokensAreReadFromTheFile) {
+  EXPECT_TRUE(admin_tokens(read_raw({})).empty());
+  const auto tokens = admin_tokens(read_file("tokens", "admin:\n  tokens:\n    - {subject: ci, sha3_256: " + std::string(64, 'a') + ", scopes: [lir:read]}\n"));
+  ASSERT_EQ(tokens.size(), 1u);
+  EXPECT_EQ(tokens[0].subject, "ci");
+  EXPECT_EQ(tokens[0].digest.size(), 32u);
+  EXPECT_EQ(tokens[0].scopes, std::vector<std::string>{"lir:read"});
+}
+
+// A token that cannot be used stops the start, though no listener is given.
+TEST(EdgeSettings, AnAdminTokenThatCannotBeUsedIsRefused) {
+  const auto why =
+      refusal_of([] { (void)lir_settings(read_file("bad-tokens", "admin:\n  tokens:\n    - {subject: ci, sha3_256: abcd, scopes: [lir:read]}\n")); });
+  EXPECT_NE(why.find("admin.tokens"), std::string::npos) << why;
+}
+
+// The admin listener's TLS is the contract's: the Suite's key exchange alone,
+// and a browser's classical certificate as a relaxation of its own, which the
+// MQTT listeners' do not touch.
+TEST(EdgeSettings, TheAdminListenersTlsRelaxesOnlyItsCertificate) {
+  const auto suite = suite_algorithms();
+  const auto tuning = [&](const char* refused) {
+    Variables variables;
+    variables.values[refused] = "true";
+    return admin_tls_tuning(read_raw({}, variables), suite, dannan::status::ScopedLogger(std::make_shared<dannan::test::RecordingSink>(), "lir.admin.tls"));
+  };
+  const auto allowed = tuning("LIR_TLS_RELAXATIONS_MQTT_CERTIFICATE_REFUSE");
+  EXPECT_EQ(allowed.groups, suite.groups);
+  EXPECT_EQ(allowed.signature_algorithms.rfind(suite.signature_algorithms, 0), 0u);
+  EXPECT_TRUE(names(allowed.signature_algorithms, "ECDSA+SHA256"));
+  ASSERT_TRUE(allowed.classical.logger && allowed.classical.certificate);
+  EXPECT_FALSE(allowed.classical.certificate->refuse);
+  EXPECT_FALSE(allowed.classical.groups);
+  EXPECT_FALSE(allowed.classical.peer);
+  const auto refused = tuning("LIR_TLS_RELAXATIONS_ADMIN_CERTIFICATE_REFUSE");
+  EXPECT_TRUE(refused.classical.certificate->refuse);
+  EXPECT_EQ(refused.signature_algorithms, suite.signature_algorithms);
 }
 
 TEST(EdgeSettings, LughSettingsNeedThePluginAndAnAudience) {

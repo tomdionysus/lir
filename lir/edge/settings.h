@@ -7,11 +7,14 @@
 
 #pragma once
 
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "dagda/node.h"
+#include "dannan/admin/api.h"
+#include "dannan/admin/tokens.h"
 #include "dannan/config/config.h"
 #include "dannan/crypto/suite.h"
 #include "dannan/listen/certificates.h"
@@ -53,9 +56,31 @@
 //   client_ids.claims_waiting (3000), client_ids.bytes_waiting (2097152): the
 //     same of the claims waiting for a commit, past which a CONNECT is told
 //     the server is busy; neither less than its commit's.
+//   admin: the admin API's listener, named as the others are and served when
+//     given a port, an address or a pair (9443). Without a pair it is heard on
+//     a loopback address only (127.0.0.1): its credential is a bearer token.
+//   tls.relaxations.admin.certificate.refuse: refuses a classical certificate
+//     on it, which browsers still need.
+//   admin.tokens: [{subject, name, sha3_256, scopes}], from the file and
+//     secrets.yaml only; read again on a reload.
+//   admin.cors.origins: the other origins whose pages may call it (none).
+//   admin.ui: the directory of the page and the console's module; none: the
+//     API alone.
+//   admin.deadline_ms, admin.transfer_ms, admin.stream_idle_ms,
+//     admin.stream_total_ms (0: none), admin.body_bytes, admin.page_ceiling,
+//     admin.page_default: the kit's bounds, at the kit's defaults
+//     (dannan::admin::ApiOptions).
 namespace lir::edge {
 
 inline constexpr std::string_view settings_prefix = "LIR";
+
+struct AdminSettings {
+  Endpoint listener;
+  // `version` is the root's to set.
+  dannan::admin::ApiOptions api;
+  // Empty: no page and no module are served.
+  std::filesystem::path ui;
+};
 
 struct LirSettings {
   ServerConfig server;
@@ -66,6 +91,8 @@ struct LirSettings {
   std::string lugh_audience;
   std::string lugh_ca;
   broker::ClientIdSpace::Limits client_ids;
+  // Nothing: no admin listener is served.
+  std::optional<AdminSettings> admin;
 };
 
 // Adds Lir's own settings to the helper's reader.
@@ -78,13 +105,23 @@ void require_node(const dannan::config::Settings& settings, const dannan::NodeCo
 // Lir's settings, checked. Throws dannan::config::ConfigError naming the
 // key and the layer that gave it: a value that cannot be used, TLS on a
 // plaintext listener, anonymous filters given while anonymous clients are
-// not allowed, or Lugh settings without the plugin or without an audience.
+// not allowed, Lugh settings without the plugin or without an audience, or
+// a plaintext admin listener off the loopback.
 LirSettings lir_settings(const dannan::config::Settings& settings);
 
 // The TLS of mqtts and wss: the Suite's algorithms, then the classical ones
 // that no relaxation refuses, each use of those logged through `logger`.
 // `server.tls` is the root's to set from it.
 dannan::listen::TlsTuning tls_tuning(const dannan::config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite, dannan::status::ScopedLogger logger);
+
+// The admin listener's, by the admin contract: the Suite's key exchange alone,
+// and a classical certificate unless its relaxation refuses it.
+dannan::listen::TlsTuning admin_tls_tuning(const dannan::config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite,
+                                           dannan::status::ScopedLogger logger);
+
+// admin.tokens, none when not given. Throws dannan::config::ConfigError naming
+// the entry that cannot be used.
+std::vector<dannan::admin::Token> admin_tokens(const dannan::config::Settings& settings);
 
 // The node's Dagda store (TODO/2026-11-23-retained.md, "Settled since"): its
 // state in "dagda" under the node's state directory, heads on, and

@@ -125,6 +125,36 @@ The same of the CONNECTs waiting for a commit (defaults 3000 and 2097152).
 Past either a CONNECT is refused at once as Server busy. Neither may be less
 than the bound of one commit.
 .TP
+.B admin.*
+The admin API, on a listener named as the others are and served when
+.B admin.listen.port
+(default 9443),
+.B admin.listen.address
+or a certificate and its key are given. Without a certificate the address
+must be a loopback one (default 127.0.0.1).
+.B admin.tokens
+lists who may call it, each entry a
+.IR subject ,
+the token's
+.I sha3_256
+and its
+.IR scopes ;
+it is taken from the configuration file and secrets.yaml only, and read again
+on SIGHUP.
+.B admin.cors.origins
+names the other origins whose pages may call it (none by default), and
+.B admin.ui
+the directory of the admin page, without which the API alone is served.
+.TP
+.BR admin.deadline_ms ", " admin.transfer_ms ", " admin.stream_idle_ms ", " admin.stream_total_ms ", " admin.body_bytes
+The bounds of a call: its answer (default 30000), its body and answer on the
+wire (30000), an event stream whose client takes nothing (60000), a whole
+event stream (0, the default, for none), and a call's body (1048576).
+.TP
+.BR admin.page_ceiling ", " admin.page_default
+The most items one page of a list holds (default 1000), and those of a page
+when the call names no limit (100), which may not be more.
+.TP
 .BR log.* ", " node.*
 Dannan's, as every node program's: the log's level and format, the io
 threads, the drain's bound

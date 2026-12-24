@@ -99,6 +99,14 @@ Changed from the earlier design, with the reason:
 ## Code
 
 - `lir::admin`: the routes, given `admin::Api&` and the ports it reads.
+- The listener's settings are Lir's own reader's (`edge/settings.*`), by the
+  kit's key names, the timing keys in milliseconds with the `_ms` suffix
+  (Dannan, 2026-12-24). Settled here: the port is 9443; without a certificate
+  only a loopback address is taken, because the credential is a bearer token;
+  the TLS is the admin contract's, the Suite's key exchange alone with a
+  classical certificate as a relaxation of its own (`admin.certificate`); a
+  bad value or token stops the start even with no listener given; an origin a
+  browser never sends (a trailing slash, `*`) is refused, being allowed in vain.
 - Two ports in `lir::contract`: the node's connections (page, one, end), with
   the links behind it, and retained administration (page, one, remove at a
   version). Each has a fake for tests.
