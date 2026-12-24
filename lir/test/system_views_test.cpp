@@ -86,12 +86,17 @@ TEST(SystemViews, ANodeLeavingEmptiesItsTopicsAndRejoiningFillsThem) {
   subscriber.connect();
   subscriber.subscribe("$lir/nodes/+");
   (void)subscriber.publishes();
-  cluster.nodes.restart(2);
-  const auto received = on(subscriber.publishes(800'000), "$lir/nodes/" + cluster.id(2));
-  ASSERT_FALSE(received.empty());
-  const auto emptied = std::find_if(received.begin(), received.end(), [](const auto& publish) { return publish.payload.empty(); });
-  ASSERT_NE(emptied, received.end()) << "no empty message when node 2 went";
-  EXPECT_TRUE(std::any_of(emptied, received.end(), [](const auto& publish) { return !publish.payload.empty(); })) << "nothing when node 2 came back";
+  const auto topic = "$lir/nodes/" + cluster.id(2);
+  // Gone past dead_after: one back sooner has not left (dannan::RosterChange),
+  // and with the same figures there is nothing to tell.
+  cluster.nodes.stop(2);
+  const auto gone = on(subscriber.publishes(), topic);
+  ASSERT_FALSE(gone.empty()) << "nothing when node 2 went";
+  EXPECT_TRUE(gone.back().payload.empty());
+  cluster.nodes.start(2);
+  const auto back = on(subscriber.publishes(), topic);
+  ASSERT_FALSE(back.empty()) << "nothing when node 2 came back";
+  EXPECT_FALSE(back.back().payload.empty());
 }
 
 // `$lir/cluster` is computed alike on every node from the same adverts: once
