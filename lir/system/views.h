@@ -15,8 +15,10 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "dannan/context.h"
+#include "dannan/json/json.h"
 #include "lir/mqtt/packet.h"
 
 // The system topics' views (TODO/2026-11-22-system-topics.md): what one node
@@ -40,6 +42,22 @@ namespace lir::system {
 
 // The advert each Lir node keeps its figures in.
 inline constexpr std::string_view figures_advert = "lir.figures";
+
+// One node's figures, as it last advertised them. A figure it did not send, or
+// sent as something else, is zero.
+struct NodeFigures {
+  std::string node;
+  uint64_t connections = 0;
+  double published_per_second = 0;
+  dannan::json::object limits;
+};
+
+struct ClusterFigures {
+  // By node id.
+  std::vector<NodeFigures> nodes;
+  // Whether every node runs with the same limits.
+  bool limits_agree = true;
+};
 
 class Views {
  public:
@@ -65,6 +83,10 @@ class Views {
   // `executor`; ordered with the changes subscribe() sends to the same
   // executor. Waits on nothing.
   void current(std::string filter, boost::asio::any_io_executor executor, Handler handler);
+
+  // The figures of every node this one has them from, posted to `executor`.
+  // Waits on nothing. Thread-safe.
+  void figures(boost::asio::any_io_executor executor, std::function<void(ClusterFigures)> done);
 
   // A client's publish this node accepted, for its figures. Thread-safe.
   void published() noexcept { _published.fetch_add(1, std::memory_order_relaxed); }

@@ -107,8 +107,8 @@ Changed from the earlier design, with the reason:
 - A third port, `contract/node_clients.h`, asks a named node for its clients.
   Its adapter makes the Dannan calls. It carries the query string's pairs, and
   each node reads them itself; the node that asked merges the pages.
-- Written, not yet compiled: `admin/retained_routes.*`, `admin/client_routes.*`
-  and their tests, which drive a server on the loopback.
+- Written, not yet compiled: `admin/retained_routes.*`, `admin/client_routes.*`,
+  `admin/node_routes.*` and their tests, which drive a server on the loopback.
 - A connection's tag is its `{id}`. The id is never used for another
   connection, and a changed subscription is no reason to refuse to end it.
 - The clients' port gives a node's clients whole, without their filters, and

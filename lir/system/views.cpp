@@ -97,28 +97,32 @@ struct Views::Inner : std::enable_shared_from_this<Views::Inner> {
     render_cluster();
   }
 
+  ClusterFigures read() const {
+    ClusterFigures out;
+    for (const auto& [node, figure] : figures) {
+      NodeFigures one{node, number<uint64_t>(figure, "connections"), number<double>(figure, "published_per_second"), {}};
+      if (const auto* limits = figure.if_contains("limits"); limits && limits->is_object()) one.limits = limits->as_object();
+      out.nodes.push_back(std::move(one));
+      if (out.nodes.back().limits != out.nodes.front().limits) out.limits_agree = false;
+    }
+    return out;
+  }
+
   // The same sum on every node that has the same adverts.
   void render_cluster() {
+    const auto cluster = read();
     uint64_t connections = 0;
     double rate = 0;
-    bool agree = true;
-    const json::value* first_limits = nullptr;
-    for (const auto& [node, figure] : figures) {
-      connections += number<uint64_t>(figure, "connections");
-      rate += number<double>(figure, "published_per_second");
-      const auto* limits = figure.if_contains("limits");
-      if (!first_limits) {
-        first_limits = limits;
-      } else if (!limits || *limits != *first_limits) {
-        agree = false;
-      }
+    for (const auto& node : cluster.nodes) {
+      connections += node.connections;
+      rate += node.published_per_second;
     }
     json::object out;
     out["from"] = self;
-    out["nodes"] = static_cast<uint64_t>(figures.size());
+    out["nodes"] = static_cast<uint64_t>(cluster.nodes.size());
     out["connections"] = connections;
     out["published_per_second"] = rate;
-    out["limits_agree"] = agree;
+    out["limits_agree"] = cluster.limits_agree;
     emit("$lir/cluster", bytes_of(out), true);
   }
 
@@ -175,6 +179,13 @@ void Views::own_figures(std::optional<mqtt::Bytes> figures) {
   if (figures) change.value = dannan::net::Bytes(figures->begin(), figures->end());
   boost::asio::post(_inner->strand, [weak = std::weak_ptr<Inner>(_inner), change = std::move(change)] {
     if (auto inner = weak.lock()) inner->on_figures(change);
+  });
+}
+
+void Views::figures(boost::asio::any_io_executor executor, std::function<void(ClusterFigures)> done) {
+  // Held, not weak: the caller is answered though the views go meanwhile.
+  boost::asio::post(_inner->strand, [inner = _inner, executor = std::move(executor), done = std::move(done)]() mutable {
+    boost::asio::post(executor, [done = std::move(done), out = inner->read()]() mutable { done(std::move(out)); });
   });
 }
 

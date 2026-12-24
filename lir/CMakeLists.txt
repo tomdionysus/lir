@@ -71,6 +71,7 @@ endif()
 # program links it (the public libraries are lir::mqtt and lir::client).
 add_library(lir STATIC
   admin/client_routes.cpp
+  admin/node_routes.cpp
   admin/retained_routes.cpp
   auth/anonymous.cpp
   broker/client_ids.cpp

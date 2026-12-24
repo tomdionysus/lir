@@ -8,6 +8,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -117,6 +119,26 @@ TEST(SystemViews, TheClusterViewAgreesAcrossNodesOnceConverged) {
   EXPECT_EQ(from_first.at("nodes").to_number<uint64_t>(), 3u);
   EXPECT_EQ(from_first.at("connections").to_number<uint64_t>(), 2u);
   EXPECT_TRUE(from_first.at("limits_agree").as_bool());
+}
+
+// What the admin API shows: every node's own figures, read on any one node.
+TEST(SystemViews, EveryNodesFiguresAreReadOnAnyNode) {
+  Cluster cluster(3);
+  ASSERT_TRUE(cluster.joined);
+  auto client = cluster.client(2);
+  client.connect();
+  cluster.settle();
+  std::optional<ClusterFigures> got;
+  cluster.servers.at(1)->views().figures(cluster.world.io.get_executor(), [&](ClusterFigures figures) { got = std::move(figures); });
+  cluster.world.run_until([&] { return got.has_value(); }, max_steps);
+  ASSERT_TRUE(got);
+  std::map<std::string, uint64_t> connections;
+  for (const auto& node : got->nodes) {
+    connections[node.node] = node.connections;
+    EXPECT_FALSE(node.limits.empty()) << node.node;
+  }
+  EXPECT_EQ(connections, (std::map<std::string, uint64_t>{{cluster.id(0), 0}, {cluster.id(1), 0}, {cluster.id(2), 1}}));
+  EXPECT_TRUE(got->limits_agree);
 }
 
 // A roster event reaches a subscriber once per change, as its own node saw
