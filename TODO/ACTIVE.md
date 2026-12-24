@@ -90,11 +90,11 @@ In short (the maintainer, 2026-11-19 and 20):
      written with its tests and docs, not compiled yet; queued for two cores on
      any machine. `lir/broker/majority.h` holds the
      rule; both spaces answer `not_yet_safe()`. To run it, in
-     `/root/lir-work/view` on node-a, node-b or node-c:
-     `majority-tests.sh`, against the shared prefix
-     `/root/dagda-31dd64440/prefix` another session is installing (the
-     coordinator says when it is there; only if it cannot be, build one with
-     `majority-prefix.sh` and name it in `LIR_PREFIX`). It configures and builds `majority/` and runs it
+     `/root/lir-work/view` on any build node:
+     `majority-prefix.sh` builds Dagda `31dd64440` on Dannan 0.15.0 into
+     `prefix-31dd64440/usr` (no shared one is coming; afterwards copy it to
+     all four build nodes and send the coordinator its path), then
+     `majority-tests.sh`. It configures and builds `majority/` and runs it
      (green, red four times, the suite once).
      On `develop` majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
