@@ -34,7 +34,7 @@ constexpr const char* sign_on_path = "/session";
 // A retained message's path holds its topic, up to 65,535 bytes, in base64url,
 // and a list's cursor holds the topic it stopped at. This is room for either
 // beside what the head carries otherwise.
-constexpr size_t head_bytes = 256 * 1024;
+constexpr size_t head_bytes = 768 * 1024;
 
 std::optional<dannan::http::StaticSite> site_of(const AdminSettings& settings, dannan::storage::FileSystem& files) {
   if (settings.ui.empty()) return std::nullopt;

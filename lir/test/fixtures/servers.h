@@ -8,6 +8,7 @@
 #pragma once
 
 #include <algorithm>
+#include <boost/asio/post.hpp>
 #include <memory>
 #include <string>
 #include <vector>
@@ -68,7 +69,9 @@ struct Servers {
   void stop_server(size_t i) {
     if (!servers[i]) return;
     bool done = false;
-    servers[i]->stop(world.io.get_executor(), [&] { done = true; });
+    // On the io, as a node's own stop is: from outside it the listener waits for
+    // the io to run, which here nothing does meanwhile.
+    boost::asio::post(world.io, [&] { servers[i]->stop(world.io.get_executor(), [&] { done = true; }); });
     world.run_until([&] { return done; }, max_steps);
     servers[i].reset();
   }

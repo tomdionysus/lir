@@ -79,7 +79,9 @@ All under `/api/v1/`, beside the kit's own.
 - A retained message's `{id}` is its topic in base64url, opaque to a client. A
   topic cannot be a path segment itself: `.` and `..` are topics, and a browser
   takes them out of a path even percent-encoded. The listener
-  takes a request head of 256 KiB, so the longest topic can be opened.
+  takes a request head of 768 KiB, so the longest topic can be opened and listed
+  past: a cursor holds it escaped and its id too, 641 kB for one of control
+  characters.
 - The payload is a route of its own so that `lir:retained.write` alone can read
   the ETag it clears with; the payload still needs `lir:admin`.
 - An error of Lir's own is `lir.<code>`. None is needed yet.
@@ -118,7 +120,7 @@ Changed from the earlier design, with the reason:
 - A third port, `contract/node_clients.h`, asks a named node for its clients.
   Its adapter makes the Dannan calls. It carries the query string's pairs, and
   each node reads them itself; the node that asked merges the pages.
-- Written, not yet compiled: `admin/retained_routes.*`, `admin/client_routes.*`,
+- Written: `admin/retained_routes.*`, `admin/client_routes.*`,
   `admin/node_routes.*` and their tests, which drive a server on the loopback.
 - A connection's tag is its `{id}`. The id is never used for another
   connection, and a changed subscription is no reason to refuse to end it.
@@ -134,17 +136,17 @@ Changed from the earlier design, with the reason:
   register, where the payload would have been; every reader already replaces
   that with the object's bytes. A message written before this has no size on
   record: it says `null`, and nothing is read only to measure it.
-- `broker/retained_admin.*` is the retained port's adapter, written, not yet
-  compiled. The reads and the removal are `RetainedSpace`'s; the adapter adds
+- `broker/retained_admin.*` is the retained port's adapter.
+  The reads and the removal are `RetainedSpace`'s; the adapter adds
   telling this cluster's subscribers through the node's `Delivery`. Two classes
   because the space is made before the server that owns the delivery.
-- `broker/client_registry.*` is the connections' port, written, not yet
-  compiled: each link enters itself once its CONNECT is accepted and leaves as
+- `broker/client_registry.*` is the connections' port:
+  each link enters itself once its CONNECT is accepted and leaves as
   it closes, and `edge::Server::clients()` gives the node's. A connection's
   name is random, so a restarted node repeats none. Subscriptions counted and
   listed are those a SUBACK granted. An end runs on the link's own strand.
-- `admin/node_client_calls.*` is the third port's adapter, written, not yet
-  compiled. The nodes listed are Dannan's agreed members: a retired node goes, a
+- `admin/node_client_calls.*` is the third port's adapter.
+  The nodes listed are Dannan's agreed members: a retired node goes, a
   dead one stays named. One not heard from within the roster's own bound is
   named as unanswered without being asked, so it costs no deadline. A node
   answers for itself without a call.
@@ -157,14 +159,14 @@ Changed from the earlier design, with the reason:
   are told only once it is committed, and not when a later write of the topic
   already waits on that node: its publish has reached them, and an empty
   message after it would say it was cleared.
-- `admin/cluster_source.*` is `/api/v1/cluster`'s members, written, not yet
-  compiled. Their states are `DannanRoutes::members()`'s in the contract's
+- `admin/cluster_source.*` is `/api/v1/cluster`'s members.
+  Their states are `DannanRoutes::members()`'s in the contract's
   words, so the two lists never disagree: `present` is `up`, `draining` is
   `leaving`, `silent` and `departed` are `down`. The address is the roster's;
   the version is `version` in each node's `lir.figures`, empty from a node too
   old to say it. The cluster's `id` is the service's name, `lir`, as in the
   contract's example.
-- `edge/admin.*` is the listener with all of it, written, not yet compiled. It
+- `edge/admin.*` is the listener with all of it. It
   is given the ports and creates none of them.
 - The page is served under `/admin/`, where the module is. `/` redirects there,
   as a catch-all at `/` would take a missing `/api/` path from the kit's 404;
@@ -175,7 +177,7 @@ Changed from the earlier design, with the reason:
 - `/ready` is ready while the node's health is `ready` or `degraded`. It says
   why not in a fixed sentence, as anyone may ask it; the checks' own reasons
   are in `/api/v1/node`.
-- `tools/lir_node.cpp` wires it, written, not yet compiled:
+- `tools/lir_node.cpp` wires it:
   - Lir's messages are registered in `spec.prepare`, on every node, and every
     node answers for its own clients whether or not it has the listener.
   - A call to another node takes 5 s, and never more than half of
@@ -230,7 +232,7 @@ Dannan (its `develop` at `eb23c577`):
   writes none; its page posts to the kit's route, in the kit since `c9ec9fd3`
   (2026-12-24).
 
-## The password sign-on (2026-12-24: written, not compiled)
+## The password sign-on (2026-12-24)
 
 Dannan's `docs/guide/admin.md`, "Signing on with a password", and
 `admin/sign_on.h`; Tir Admin's `docs/admin-api.md`, the section of the same name.

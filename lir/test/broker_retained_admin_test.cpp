@@ -41,6 +41,13 @@ struct Client : test::LinkClient {
   ~Client() { link->closed(); }
 };
 
+// A store with somewhere to put an object; the default keeps registers only.
+dagda::test::SimStoreOptions keeps_objects() {
+  dagda::test::SimStoreOptions out;
+  out.keeps_backend = true;
+  return out;
+}
+
 std::string text(const mqtt::Bytes& bytes) { return std::string(bytes.begin(), bytes.end()); }
 
 mqtt::Publish retained_of(std::string topic, std::string payload) {
@@ -172,7 +179,7 @@ TEST(RetainedAdministration, AnExpiredMessageIsNotShown) {
 // A payload too large for a register is an object: its size is told from the
 // register, and its payload read whole, by an administrator and a subscriber.
 TEST(RetainedAdministration, ALargePayloadsSizeIsToldFromItsRegister) {
-  Cluster cluster(1);
+  Cluster cluster(1, keeps_objects());
   ASSERT_TRUE(cluster.joined);
   Admin admin(cluster, 0);
   std::string large(100 * 1024, 'x');
@@ -196,23 +203,18 @@ TEST(RetainedAdministration, ALargePayloadsSizeIsToldFromItsRegister) {
 // A message written before its size was kept beside the object: the size is
 // not known, and is not said to be nothing.
 TEST(RetainedAdministration, ASizeThatWasNotRecordedIsNotKnown) {
-  Cluster cluster(1);
+  Cluster cluster(1, keeps_objects());
   ASSERT_TRUE(cluster.joined);
   Admin admin(cluster, 0);
   auto& api = cluster.stores->api(0);
-  std::optional<dagda::SpaceOpened> opened;
-  api.registers().open(std::string(retained_space), dagda::Context::Registers::defaults(), 10s, admin.executor(),
-                       [&](dagda::SpaceOpened out) { opened = out; });
-  ASSERT_TRUE(cluster.run([&] { return opened.has_value(); }));
-  ASSERT_TRUE(opened->opened) << opened->why;
   const std::string large(100 * 1024, 'x');
   std::optional<dagda::WriteEvidence> written;
   api.objects().write(mqtt::Bytes(large.begin(), large.end()), dagda::WriteOptions{}, 10s, admin.executor(), [&](dagda::WriteEvidence out) { written = out; });
   ASSERT_TRUE(cluster.run([&] { return written.has_value(); }));
   ASSERT_TRUE(written->met);
   std::optional<dagda::RegisterEvidence> committed;
-  api.registers().commit(opened->space, {dagda::heads::RegisterOp::put("old", encode_retained(retained_of("old", ""), "sensor"), {written->id})}, 10s,
-                         admin.executor(), [&](dagda::RegisterEvidence out) { committed = out; });
+  api.registers().commit(cluster.retained_ids.at(0), {dagda::heads::RegisterOp::put("old", encode_retained(retained_of("old", ""), "sensor"), {written->id})},
+                         10s, admin.executor(), [&](dagda::RegisterEvidence out) { committed = out; });
   ASSERT_TRUE(cluster.run([&] { return committed.has_value(); }));
   ASSERT_TRUE(committed->mutation.finished) << committed->mutation.why;
   const auto found = admin.one("old");

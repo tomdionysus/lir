@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <gtest/gtest.h>
+
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/post.hpp>
 #include <chrono>
@@ -68,9 +70,12 @@ class AdminServer {
   }
   ~AdminServer() {
     bool stopped = false;
-    _server->stop([&] { stopped = true; });
-    run([&] { return stopped; });
-    _listener.stop();
+    // On the io, or the listener waits for it to run, which nothing does here.
+    boost::asio::post(io, [&] {
+      _server->stop([&] { stopped = true; });
+      _listener.stop();
+    });
+    EXPECT_TRUE(run([&] { return stopped; })) << "a request was never let go";
   }
   AdminServer(const AdminServer&) = delete;
   AdminServer& operator=(const AdminServer&) = delete;

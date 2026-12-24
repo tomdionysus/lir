@@ -75,7 +75,7 @@ class MergedSource final : public kit::ListSource<ClusterClient>, public std::en
     };
     const auto nodes = _clients.nodes();
     _waiting = nodes.size();
-    if (nodes.empty()) return _done({});
+    if (nodes.empty()) return tell();
     // The answers come one at a time, whatever threads the nodes' run on.
     const auto strand = boost::asio::make_strand(executor);
     for (const auto& node : nodes)
@@ -97,7 +97,12 @@ class MergedSource final : public kit::ListSource<ClusterClient>, public std::en
     std::sort(_unanswered.begin(), _unanswered.end());
     std::sort(_items.begin(), _items.end(), [this](const ClusterClient& a, const ClusterClient& b) { return _spec.before(_query, a, b); });
     if (_items.size() > _most) _items.erase(_items.begin() + static_cast<std::ptrdiff_t>(_most), _items.end());
-    _done(std::move(_items));
+    tell();
+  }
+  // Lets go of `_done` first: it holds this source, which would never be freed.
+  void tell() {
+    const auto done = std::exchange(_done, nullptr);
+    done(std::move(_items));
   }
 
   const kit::ListSpec<ClusterClient>& _spec;

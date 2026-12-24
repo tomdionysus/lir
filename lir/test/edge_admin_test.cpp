@@ -101,9 +101,15 @@ struct EdgeAdmin : ::testing::Test {
     if (!admin) return;
     for (auto& done : std::exchange(held, {})) done({});
     bool stopped = false;
-    admin->stop(cluster.world.io.get_executor(), [&] { stopped = true; });
+    begin_stop([&] { stopped = true; });
     EXPECT_TRUE(cluster.world.run_until([&] { return stopped; }, test::max_steps));
-    admin.reset();
+    boost::asio::post(cluster.world.io, [this] { admin.reset(); });
+    EXPECT_TRUE(cluster.world.run_until([&] { return !admin; }, test::max_steps));
+  }
+  // On the io, as a node's own stop is: from another thread the listener waits
+  // for the io to run, which here nothing does meanwhile.
+  void begin_stop(std::function<void()> done) {
+    boost::asio::post(cluster.world.io, [this, done = std::move(done)]() mutable { admin->stop(cluster.world.io.get_executor(), std::move(done)); });
   }
 
   test::HttpAnswer ask(const std::string& method, const std::string& target, std::map<std::string, std::string> fields = {}, const std::string& body = {}) {
@@ -154,12 +160,13 @@ TEST_F(EdgeAdmin, TheClusterAndTheNodeAreNamed) {
   EXPECT_EQ(node.at("version").as_string(), "1.2.3");
 }
 
-// Every topic MQTT allows can be listed past, opened and shown on the page.
+// Every topic MQTT allows can be listed past, opened and shown on the page:
+// a control character is the longest once escaped in a cursor.
 TEST_F(EdgeAdmin, TheLongestTopicCanBeOpened) {
   with_page();
   for (const char first : {'a', 'b'}) {
     contract::RetainedEntry entry;
-    entry.topic = first + std::string(65534, '"');
+    entry.topic = first + std::string(65534, '\x01');
     retained.put(std::move(entry), {'x'});
   }
   start();
@@ -302,8 +309,8 @@ TEST_F(EdgeAdmin, AStopWaitsForARequestStillHeld) {
   auto socket = test::http_send(cluster.world.io, admin->port(), "GET", "/api/v1/nodes", {{"Authorization", "Bearer reader"}});
   ASSERT_TRUE(test::run_in_real_time(cluster.world, [&] { return !held.empty(); }, 10s));
   size_t stopped = 0;
-  admin->stop(cluster.world.io.get_executor(), [&] { ++stopped; });
-  admin->stop(cluster.world.io.get_executor(), [&] { ++stopped; });
+  begin_stop([&] { ++stopped; });
+  begin_stop([&] { ++stopped; });
   const auto from = cluster.world.now_ms();
   cluster.world.run_until([&] { return cluster.world.now_ms() - from > 10000; }, test::max_steps);
   EXPECT_EQ(stopped, 0u);
@@ -322,7 +329,7 @@ TEST_F(EdgeAdmin, AStopCutsAClientThatTakesNothing) {
   ASSERT_TRUE(test::run_in_real_time(cluster.world, [&] { return socket.available() > 0; }, 10s));
   bool stopped = false;
   const auto from = cluster.world.now_ms();
-  admin->stop(cluster.world.io.get_executor(), [&] { stopped = true; });
+  begin_stop([&] { stopped = true; });
   EXPECT_TRUE(cluster.world.run_until([&] { return stopped; }, test::max_steps));
   EXPECT_LT(cluster.world.now_ms() - from, 15000u);
 }

@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -94,7 +95,10 @@ struct StoreCluster {
   // Dagda opens a space once in a node's run and never closes it, so a test
   // that needs one not open, or other limits, sets these and restarts a node.
   void open_retained(size_t i) {
-    retained[i]->open([this, i](dagda::SpaceOpened space) { opened[i] = space.opened; });
+    retained[i]->open([this, i](dagda::SpaceOpened space) {
+      opened[i] = space.opened;
+      if (space.opened) retained_ids.insert_or_assign(i, space.space);
+    });
   }
 
   // Steps the world, paced, until `done` holds or `bound` of real time
@@ -127,6 +131,8 @@ struct StoreCluster {
   std::vector<std::unique_ptr<broker::RetainedSpace>> retained;
   std::vector<std::unique_ptr<broker::ClientIdSpace>> client_ids;
   std::vector<bool> opened;
+  // Each node's retained space, once open: Dagda opens it once in a node's run.
+  std::map<size_t, dagda::heads::SpaceId> retained_ids;
   bool opens_retained = true;
   broker::RetainedSpace::Limits retained_limits;
   // Each node's client ids' space is open.
