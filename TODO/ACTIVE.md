@@ -219,6 +219,11 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    - the headers `Admin` wires were read again on 2026-12-24 (Dannan's
      `build/wt-develop`): `http::Status` is Beast's (`Status::found` for `/`),
      `ServerOptions::{time, wall, entropy, error_body}`;
+   - **found 2026-12-24, to be mended with it, tests first**: a client's `{id}`
+     becomes `<node>_<connection>`, not `<node>.<connection>`: `StaticSite`
+     takes a path with a dot for a file, so the page's own
+     `/admin/clients/<id>` was a 404 when loaded again; `/admin` redirects to
+     `/admin/` as `/` does, as the router's own root path has no last slash;
    - `ui/vite.config.ts`: `base` `/admin/` for the page, the manifest's entry
      `/admin/plugin-<hash>.js`; `ui/src/main.tsx`: `basename` `/admin`;
    - **written** (`07fcb61`), not compiled: `/api/v1/cluster`, `admin/cluster_source.*`, a `ListSource<ClusterMember>`
