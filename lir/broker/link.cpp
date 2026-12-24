@@ -33,6 +33,8 @@ struct AssignedClientIdTag {};
 
 bool is5(Version version) noexcept { return version == Version::v5; }
 
+const char* name_of(Version version) noexcept { return version == Version::v5 ? "5.0" : version == Version::v3_1_1 ? "3.1.1" : "3.1"; }
+
 }  // namespace
 
 uint8_t connack_code_3x(uint8_t code) noexcept {
@@ -56,14 +58,14 @@ uint8_t connack_code_3x(uint8_t code) noexcept {
 
 std::shared_ptr<Link> Link::create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
                                    contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
-                                   dannan::status::ScopedLogger logger, Limits limits, system::Views* views) {
+                                   dannan::status::ScopedLogger logger, Limits limits, system::Views* views, ClientRegistry* clients) {
   return std::shared_ptr<Link>(
-      new Link(std::move(strand), delivery, retained, client_ids, authenticator, time, std::move(connection), std::move(logger), limits, views));
+      new Link(std::move(strand), delivery, retained, client_ids, authenticator, time, std::move(connection), std::move(logger), limits, views, clients));
 }
 
 Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
            contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger,
-           Limits limits, system::Views* views)
+           Limits limits, system::Views* views, ClientRegistry* clients)
     : _strand(std::move(strand)),
       _delivery(delivery),
       _retained(retained),
@@ -73,7 +75,8 @@ Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Re
       _connection(std::move(connection)),
       _logger(std::move(logger)),
       _limits(limits),
-      _views(views) {
+      _views(views),
+      _clients(clients) {
   _peer.address = _connection->peer();
   if (auto certificate = _connection->certificate()) {
     _peer.certificate_subject = certificate->subject;
@@ -132,6 +135,21 @@ void Link::closed() {
   if (_state == State::closed) return;
   if (_end_why.empty()) _end_why = "the connection ended";
   close();
+}
+
+bool Link::end(uint8_t code, const std::string& why) {
+  if (_state != State::connected) return false;
+  fail(code, why);
+  return true;
+}
+
+std::vector<contract::ClientFilter> Link::subscriptions() const {
+  std::vector<contract::ClientFilter> out;
+  for (const auto& [filter, held] : _filters) {
+    // Maximum QoS 0, whatever was asked for.
+    if (held.granted) out.push_back({filter, 0});
+  }
+  return out;
 }
 
 void Link::handle(const mqtt::Packet& packet) {
@@ -263,6 +281,15 @@ void Link::claimed(contract::ClientIds::Claim claim, std::shared_ptr<const contr
   _grant = std::move(grant);
   ++_grant_generation;
   _state = State::connected;
+  if (_clients) {
+    contract::ConnectedClient client;
+    client.client_id = _client_id;
+    client.address = _peer.address;
+    client.transport = _connection->transport();
+    client.protocol = name_of(_version);
+    client.connected_unix_ms = static_cast<int64_t>(_time.unix_ms());
+    _registered = _clients->joined(std::move(client), weak_from_this(), _strand);
+  }
   mqtt::Connack connack;
   if (is5(_version)) {
     auto& p = connack.properties;
@@ -408,9 +435,18 @@ void Link::begin_read(const std::string& filter, uint64_t token, uint64_t id) {
 
 void Link::grant(Held& held) {
   if (!held.held || std::any_of(held.reads.begin(), held.reads.end(), [](const auto& read) { return read.second.awaited; })) return;
+  if (!held.granted) {
+    held.granted = true;
+    count_granted(true);
+  }
   auto waiting = std::move(held.waiting);
   held.waiting.clear();
   for (const auto& [suback, index] : waiting) answer(suback, index, reason::granted_qos_0);
+}
+
+void Link::count_granted(bool up) {
+  _granted = up ? _granted + 1 : _granted - 1;
+  if (_clients) _clients->subscriptions(_registered, _granted);
 }
 
 void Link::answer(uint64_t suback, size_t index, uint8_t code) {
@@ -437,6 +473,7 @@ void Link::answer(uint64_t suback, size_t index, uint8_t code) {
 void Link::drop(std::map<std::string, Held>::iterator it, uint8_t code) {
   _delivery.unsubscribe(it->second.delivery);
   if (it->second.view) _views->unsubscribe(it->second.view);
+  if (it->second.granted) count_granted(false);
   auto waiting = std::move(it->second.waiting);
   _filters.erase(it);
   for (const auto& [suback, index] : waiting) answer(suback, index, code);
@@ -601,7 +638,7 @@ void Link::announce(const std::string& what, std::optional<uint8_t> code, const 
   dannan::json::object event;
   event["from"] = _views->self();
   event["client_id"] = _client_id;
-  event["version"] = _version == Version::v5 ? "5.0" : _version == Version::v3_1_1 ? "3.1.1" : "3.1";
+  event["version"] = name_of(_version);
   event["transport"] = _connection->transport();
   if (code) event["reason"] = static_cast<uint64_t>(*code);
   if (!why.empty()) event["why"] = why;
@@ -647,6 +684,7 @@ void Link::fail(uint8_t code, const std::string& why) {
 void Link::close() {
   if (_state == State::closed) return;
   _state = State::closed;
+  if (_clients && !_registered.empty()) _clients->left(_registered);
   for (auto& [filter, held] : _filters) {
     _delivery.unsubscribe(held.delivery);
     if (held.view) _views->unsubscribe(held.view);

@@ -112,6 +112,7 @@ class Server {
   dannan::listen::StreamListener* listener_of(std::string_view transport) noexcept;
   broker::Delivery& delivery() noexcept { return _delivery; }
   system::Views& views() noexcept { return _views; }
+  contract::ConnectedClients& clients() noexcept { return _clients; }
 
  private:
   std::string advertised_host() const;
@@ -134,6 +135,7 @@ class Server {
   ServerConfig _config;
   broker::Delivery _delivery;
   system::Views _views;
+  broker::ClientRegistry _clients;
   Edge _edge;
   std::shared_ptr<Ticker> _ticker;
   // By transport, as lir.endpoints names them.

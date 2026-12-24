@@ -108,6 +108,25 @@ TEST(EdgeServer, AStopAskedForAgainIsDoneNoSooner) {
   EXPECT_EQ(held, (std::vector<size_t>{0, 0}));
 }
 
+// What an administrator is shown and may end: the clients of this server.
+TEST(EdgeServer, ItsClientsAreListedAndCanBeEnded) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  auto& server = *cluster.servers[0];
+  test::StreamClient client(cluster.world, server.listener());
+  mqtt::Connect connect;
+  connect.client_id = "client";
+  ASSERT_EQ(client.connect(connect).reason, mqtt::reason::success);
+  const auto listed = server.clients().all();
+  ASSERT_EQ(listed.size(), 1u);
+  EXPECT_EQ(listed[0].client_id, "client");
+  std::optional<bool> ended;
+  server.clients().end(listed[0].connection, cluster.world.io.get_executor(), [&](bool out) { ended = out; });
+  ASSERT_TRUE(cluster.world.run_until([&] { return ended.has_value(); }, max_steps));
+  EXPECT_TRUE(*ended);
+  EXPECT_TRUE(server.clients().all().empty());
+}
+
 // A node that leaves the cluster leaves the list with it, and one that comes
 // back is found again at its new port.
 TEST(EdgeServer, ARestartedNodeIsFoundAgain) {

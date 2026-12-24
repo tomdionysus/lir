@@ -127,6 +127,11 @@ Changed from the earlier design, with the reason:
   compiled. The reads and the removal are `RetainedSpace`'s; the adapter adds
   telling this cluster's subscribers through the node's `Delivery`. Two classes
   because the space is made before the server that owns the delivery.
+- `broker/client_registry.*` is the connections' port, written, not yet
+  compiled: each link enters itself once its CONNECT is accepted and leaves as
+  it closes, and `edge::Server::clients()` gives the node's. A connection's
+  name is random, so a restarted node repeats none. Subscriptions counted and
+  listed are those a SUBACK granted. An end runs on the link's own strand.
 - A removal takes its turn among the node's writes to the topic. Subscribers
   are told only once it is committed, and not when a later write of the topic
   already waits on that node: its publish has reached them, and an empty

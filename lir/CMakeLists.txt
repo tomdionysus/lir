@@ -75,6 +75,7 @@ add_library(lir STATIC
   admin/retained_routes.cpp
   auth/anonymous.cpp
   broker/client_ids.cpp
+  broker/client_registry.cpp
   broker/delivery.cpp
   broker/link.cpp
   broker/retained.cpp

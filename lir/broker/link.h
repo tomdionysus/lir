@@ -20,6 +20,7 @@
 
 #include "dannan/context.h"
 #include "dannan/status/log.h"
+#include "lir/broker/client_registry.h"
 #include "lir/broker/delivery.h"
 #include "lir/contract/authenticator.h"
 #include "lir/contract/client_ids.h"
@@ -59,10 +60,11 @@ class Link : public std::enable_shared_from_this<Link> {
   // `client_ids`, `authenticator`, `time` and `views` outlive the link. With
   // `views`, a subscription to `$lir/` or `$dannan/` is answered from them,
   // and the link publishes its client's connection and disconnection
-  // (TODO/2026-11-22-system-topics.md); without, neither.
+  // (TODO/2026-11-22-system-topics.md); without, neither. With `clients`,
+  // which outlives it too, the link is entered there while it is connected.
   static std::shared_ptr<Link> create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
                                       contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
-                                      dannan::status::ScopedLogger logger, Limits limits, system::Views* views = nullptr);
+                                      dannan::status::ScopedLogger logger, Limits limits, system::Views* views = nullptr, ClientRegistry* clients = nullptr);
   Link(const Link&) = delete;
   Link& operator=(const Link&) = delete;
 
@@ -70,9 +72,14 @@ class Link : public std::enable_shared_from_this<Link> {
   void receive(std::span<const uint8_t> bytes);
   // The transport ended: the link drops what it holds. Idempotent.
   void closed();
+  // Ends a connected client's connection as the server's act: DISCONNECT with
+  // `reason` in 5.0, then the close. False when it is not connected.
+  bool end(uint8_t reason, const std::string& why);
 
   bool connected() const noexcept { return _state == State::connected; }
   const std::string& client_id() const noexcept { return _client_id; }
+  // Each filter granted and still held, in order of its bytes.
+  std::vector<contract::ClientFilter> subscriptions() const;
 
  private:
   // `claiming`: accepted, its client id being claimed before the CONNACK;
@@ -102,6 +109,8 @@ class Link : public std::enable_shared_from_this<Link> {
     uint64_t token = 0;
     mqtt::Subscription options;
     bool held = false;
+    // A SUBACK has granted it.
+    bool granted = false;
     std::vector<std::pair<uint64_t, size_t>> waiting;
     std::map<uint64_t, RetainedRead> reads;
   };
@@ -114,7 +123,7 @@ class Link : public std::enable_shared_from_this<Link> {
 
   Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
        contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger,
-       Limits limits, system::Views* views);
+       Limits limits, system::Views* views, ClientRegistry* clients);
 
   void handle(const mqtt::Packet& packet);
   void on_connect(const mqtt::Connect& connect);
@@ -144,6 +153,8 @@ class Link : public std::enable_shared_from_this<Link> {
   void send_views(uint64_t token, const std::string& filter);
   // `$lir/clients/<what>` on the channel, from this node.
   void announce(const std::string& what, std::optional<uint8_t> code, const std::string& why);
+  // `_granted` has changed by one, up or down.
+  void count_granted(bool up);
   // Drops a filter, answering the SUBACKs still waiting on it with `reason`.
   void drop(std::map<std::string, Held>::iterator it, uint8_t reason);
 
@@ -168,6 +179,7 @@ class Link : public std::enable_shared_from_this<Link> {
   dannan::status::ScopedLogger _logger;
   Limits _limits;
   system::Views* _views;
+  ClientRegistry* _clients;
 
   // All below: the strand's.
   State _state = State::awaiting_connect;
@@ -176,6 +188,9 @@ class Link : public std::enable_shared_from_this<Link> {
   std::string _client_id;
   // The client id's claim, released when the connection ends; zero for none.
   uint64_t _claim = 0;
+  // The connection's name in `_clients`, and how many filters are granted.
+  std::string _registered;
+  size_t _granted = 0;
   contract::Peer _peer;
   std::optional<mqtt::Connect> _connect;
   std::shared_ptr<const contract::Grant> _grant;

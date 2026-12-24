@@ -21,6 +21,7 @@
 #include "dannan/listen/listener.h"
 #include "dannan/listen/stream.h"
 #include "dannan/status/log.h"
+#include "lir/broker/client_registry.h"
 #include "lir/broker/delivery.h"
 #include "lir/broker/link.h"
 #include "lir/contract/authenticator.h"
@@ -61,9 +62,10 @@ class Edge {
  public:
   // `delivery`, `retained`, `client_ids`, `authenticator` and `time` outlive
   // every stream served. `logger` is each link's.
-  // `views`, when given, outlives every stream too (broker::Link::create).
+  // `views` and `clients`, when given, outlive every stream too
+  // (broker::Link::create).
   Edge(broker::Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, contract::Authenticator& authenticator, dannan::Time& time,
-       dannan::status::ScopedLogger logger, broker::Link::Limits limits = {}, system::Views* views = nullptr);
+       dannan::status::ScopedLogger logger, broker::Link::Limits limits = {}, system::Views* views = nullptr, broker::ClientRegistry* clients = nullptr);
   Edge(const Edge&) = delete;
   Edge& operator=(const Edge&) = delete;
 
@@ -101,6 +103,7 @@ class Edge {
   dannan::status::ScopedLogger _logger;
   broker::Link::Limits _limits;
   system::Views* _views;
+  broker::ClientRegistry* _clients;
   std::shared_ptr<Serving> _serving = std::make_shared<Serving>();
 };
 
