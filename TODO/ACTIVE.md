@@ -93,13 +93,19 @@ In short (the maintainer, 2026-11-19 and 20):
      - `ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst` and
        `ATakeoverToldOfDuringAPassEndsTheFirst`: with both nodes joined, a
        commit made while node 0's history grows to its cut (generations 257
-       and 263) is "held by 1 of the 2 nodes". The test now prints what the
-       store logged. Its reason decides whose it is: slowness in the test,
-       Lir's, or Dagda's (then to Dagda and the coordinator).
+       and 263) is "held by 1 of the 2 nodes". Likely Dagda's, by reading,
+       not yet by a test: the offer stores the commit on the peer and accepts
+       it in a second call, and the peer's own cut at 256 records between the
+       two (`Replica::compact_history_if_safe`) drops it, so the accept is
+       refused with nothing logged. Dagda and the coordinator have the lines
+       and a forced case. A missed 2.5 s offer on a busy node is not
+       excluded; the test now prints what the store logged. No workaround
+       in Lir.
      - Round 3 did not compile and is corrected; round 5 is new, for the two
        `Majority` tests no round has turned red.
      Next: `majority-cut.sh` in `/root/lir-work/view` (the cut tests, then
-     rounds 3 and 5), on whichever build node is free; then the suite once.
+     rounds 3 and 5), on whichever build node is free; the suite once when
+     Dagda has answered.
      At the 0.9.0 move build clean: Dagda's installed headers carry their
      commit's date, and ninja keeps older objects.
      `lir/broker/majority.h` holds the
