@@ -87,6 +87,14 @@ TEST_F(AdminRetained, AMessageThatNeverExpiresSaysNull) {
   EXPECT_TRUE(server.ask("GET", a_b, "reader").object().at("expires_unix_ms").is_null());
 }
 
+// Not nothing: a size of 0 would be another claim.
+TEST_F(AdminRetained, ASizeThatIsNotKnownSaysNull) {
+  put("a/b", "x");
+  retained.messages.at("a/b").first.size.reset();
+  EXPECT_TRUE(server.ask("GET", a_b, "reader").object().at("size").is_null());
+  EXPECT_TRUE(server.ask("GET", "/api/v1/retained?sort=size", "reader").object().at("items").as_array().at(0).as_object().at("size").is_null());
+}
+
 TEST_F(AdminRetained, ThePayloadNeedsTheAdministratorsScope) {
   put("a/b", "secret");
   const auto refused = server.ask("GET", a_b + "/payload", "clearer");

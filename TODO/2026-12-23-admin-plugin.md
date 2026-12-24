@@ -67,7 +67,7 @@ All under `/api/v1/`, beside the kit's own.
 - A client in the list: `id`, `client_id`, `node`, `address`,
   `transport`, `protocol` (3.1, 3.1.1 or 5.0), `connected_unix_ms`,
   `subscriptions` (a count). One client adds `filters`, each `filter` and `qos`.
-- A retained message: `id`, `topic`, `size`, `qos`, `publisher`,
+- A retained message: `id`, `topic`, `size` (or `null`: see below), `qos`, `publisher`,
   `written_unix_ms`, `expires_unix_ms` (or `null`).
 - A client's `{id}` names the node and the connection, not the client id. A client
   that reconnected is another connection, so an old page cannot end a new one.
@@ -118,6 +118,19 @@ Changed from the earlier design, with the reason:
 - A retained message's version is opaque in the port. A removal checks it
   against the answering node's own view, as `RegisterExpect` does: it stops a
   stale page's removal and is not a lock across nodes.
+- A payload too large for its register is an object, and Dagda gives no
+  object's length without reading it. So Lir records the length in the
+  register, where the payload would have been; every reader already replaces
+  that with the object's bytes. A message written before this has no size on
+  record: it says `null`, and nothing is read only to measure it.
+- `broker/retained_admin.*` is the retained port's adapter, written, not yet
+  compiled. The reads and the removal are `RetainedSpace`'s; the adapter adds
+  telling this cluster's subscribers through the node's `Delivery`. Two classes
+  because the space is made before the server that owns the delivery.
+- A removal takes its turn among the node's writes to the topic. Subscribers
+  are told only once it is committed, and not when a later write of the topic
+  already waits on that node: its publish has reached them, and an empty
+  message after it would say it was cleared.
 - `tools/lir_node.cpp` builds the server, the verifier and the routes, starts
   them after the store and stops them first.
 - `ui/`: the route table, `main.tsx` and `plugin.tsx`, built by Vite on a build

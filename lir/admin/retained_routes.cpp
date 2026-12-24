@@ -46,9 +46,11 @@ std::optional<std::string> topic_of(const std::shared_ptr<kit::Call>& call) {
 json::value json_of(const RetainedEntry& entry) {
   json::value expires = nullptr;
   if (entry.expires_unix_ms) expires = *entry.expires_unix_ms;
+  json::value size = nullptr;
+  if (entry.size) size = *entry.size;
   return json::object{{"id", id_of(entry.topic)},
                       {"topic", entry.topic},
-                      {"size", static_cast<uint64_t>(entry.size)},
+                      {"size", std::move(size)},
                       {"qos", static_cast<uint64_t>(entry.qos)},
                       {"publisher", entry.publisher},
                       {"written_unix_ms", entry.written_unix_ms},
@@ -119,9 +121,9 @@ struct Scan : std::enable_shared_from_this<Scan> {
         executor(std::move(on)),
         done(std::move(told)) {}
 
-  void next(std::string from) {
+  void next(std::string after) {
     const auto wanted = by_topic ? std::clamp<size_t>(most - kept.size(), 1, RetainedSource::part) : RetainedSource::part;
-    retained.page(std::move(from), wanted, executor, [self = shared_from_this()](RetainedAdmin::Page page) { self->take(std::move(page)); });
+    retained.page(std::move(after), wanted, executor, [self = shared_from_this()](RetainedAdmin::Page page) { self->take(std::move(page)); });
   }
 
   void take(RetainedAdmin::Page page) {
@@ -152,7 +154,7 @@ kit::ListSpec<RetainedEntry> retained_spec() {
   using Value = kit::FieldValue;
   return kit::ListSpec<RetainedEntry>(
       {{{"topic", Kind::string, {}, true}, [](const RetainedEntry& e) -> Value { return e.topic; }},
-       {{"size", Kind::number}, [](const RetainedEntry& e) -> Value { return static_cast<uint64_t>(e.size); }},
+       {{"size", Kind::number}, [](const RetainedEntry& e) -> Value { return e.size ? Value(*e.size) : Value(); }},
        {{"qos", Kind::number}, [](const RetainedEntry& e) -> Value { return static_cast<uint64_t>(e.qos); }},
        {{"publisher", Kind::string, {}, true}, [](const RetainedEntry& e) -> Value { return e.publisher; }},
        {{"written_unix_ms", Kind::time}, [](const RetainedEntry& e) -> Value { return e.written_unix_ms; }},
@@ -163,10 +165,10 @@ kit::ListSpec<RetainedEntry> retained_spec() {
 void RetainedSource::read(const kit::ListQuery& query, size_t most, boost::asio::any_io_executor executor,
                           std::function<void(std::optional<std::vector<RetainedEntry>>, std::string)> done) {
   auto scan = std::make_shared<Scan>(_spec, _retained, query, most, std::move(executor), std::move(done));
-  std::string from;
+  std::string after;
   if (scan->by_topic && query.after)
-    if (const auto* topic = std::get_if<std::string>(&query.after->key.front())) from = *topic;
-  scan->next(std::move(from));
+    if (const auto* topic = std::get_if<std::string>(&query.after->key.front())) after = *topic;
+  scan->next(std::move(after));
 }
 
 RetainedRoutes::RetainedRoutes(kit::Api& api, RetainedAdmin& retained) : _source(_spec, retained) {

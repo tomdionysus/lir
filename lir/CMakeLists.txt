@@ -78,6 +78,7 @@ add_library(lir STATIC
   broker/delivery.cpp
   broker/link.cpp
   broker/retained.cpp
+  broker/retained_admin.cpp
   edge/edge.cpp
   edge/server.cpp
   edge/settings.cpp

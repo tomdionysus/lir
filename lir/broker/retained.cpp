@@ -9,6 +9,7 @@
 
 #include <boost/asio/post.hpp>
 #include <boost/asio/strand.hpp>
+#include <charconv>
 #include <deque>
 #include <map>
 #include <optional>
@@ -17,6 +18,7 @@
 #include <variant>
 #include <vector>
 
+#include "dannan/identity/node_id.h"
 #include "dannan/net/codec.h"
 #include "lir/broker/delivery.h"
 #include "lir/mqtt/topic.h"
@@ -26,7 +28,50 @@ namespace lir::broker {
 
 namespace {
 
+using contract::RetainedAdmin;
+
 constexpr int64_t nanoseconds_per_second = 1'000'000'000;
+constexpr int64_t nanoseconds_per_millisecond = 1'000'000;
+
+// What the PUBLISH in a register that names its payload's object carries.
+mqtt::Publish without_payload(mqtt::Publish publish) {
+  dannan::net::Writer size;
+  size.u64(publish.payload.size());
+  publish.payload = size.take();
+  return publish;
+}
+
+std::optional<uint64_t> payload_size(const mqtt::Publish& publish, bool in_object) {
+  if (!in_object) return publish.payload.size();
+  if (publish.payload.size() != sizeof(uint64_t)) return std::nullopt;
+  return dannan::net::Reader(publish.payload).u64();
+}
+
+// A register's version as the port's opaque text, and back.
+std::string text_of(const dagda::heads::RegisterVersion& version) { return std::to_string(version.stamp) + "." + dannan::identity::to_string(version.node); }
+
+std::optional<dagda::heads::RegisterVersion> version_of(const std::string& text) {
+  dagda::heads::RegisterVersion out;
+  const auto* end = text.data() + text.size();
+  const auto [at, error] = std::from_chars(text.data(), end, out.stamp);
+  if (error != std::errc{} || at == end || *at != '.') return std::nullopt;
+  const auto node = dannan::identity::NodeId::parse(std::string(at + 1, end));
+  if (!node) return std::nullopt;
+  out.node = *node;
+  return out;
+}
+
+RetainedAdmin::Removed removed_of(const dagda::RegisterEvidence& evidence) {
+  if (evidence.conflict) return RetainedAdmin::Removed::changed;
+  if (evidence.mutation.finished) return RetainedAdmin::Removed::removed;
+  if (evidence.mutation.settled == dagda::MutationSettled::refused) return RetainedAdmin::Removed::failed;
+  return RetainedAdmin::Removed::unknown;
+}
+
+template <class Answer>
+void answer(const boost::asio::any_io_executor& executor, std::function<void(Answer)> done, Answer out) {
+  boost::asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
+}
 
 }  // namespace
 
@@ -55,11 +100,19 @@ mqtt::Publish decode_retained(std::span<const uint8_t> value, std::string* publi
 // Everything below on `strand`. The store's completions hold the inner
 // state, so it lives until the last of them has run.
 struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner> {
+  // An administrator's removal of one version.
+  struct Removal {
+    dagda::heads::RegisterVersion version;
+    std::function<void()> cleared;
+    boost::asio::any_io_executor executor;
+    std::function<void(RetainedAdmin::Removed)> done;
+  };
   // One write waiting its turn on its topic.
   struct Write {
     mqtt::Publish publish;
     std::string publisher;
     std::optional<int64_t> expires_ns;
+    std::optional<Removal> removal;
   };
   // One read in progress: the page being resolved, and where it goes.
   struct Read {
@@ -85,8 +138,16 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   Inner(dagda::Context& context, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
       : store(context), time(clock), strand(boost::asio::make_strand(std::move(executor))), logger(std::move(scoped)), limits(given) {}
 
+  void enqueue(Write write) {
+    const auto topic = write.publish.topic;
+    auto& queue = queues[topic];
+    queue.push_back(std::move(write));
+    if (queue.size() == 1) start(topic);
+  }
+
   void start(const std::string& topic) {
     auto& write = queues.at(topic).front();
+    if (write.removal) return remove(topic, write.removal->version);
     if (!space) return finish(topic, false, "the space is not open on this node");
     try {
       if (write.publish.payload.empty()) return commit(topic, {dagda::heads::RegisterOp::remove(topic)});
@@ -96,9 +157,7 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
       }
       // The register that would name the payload's object must fit before
       // the object is written: an object no commit claims is never freed.
-      auto bare = write.publish;
-      bare.payload.clear();
-      if (encode_retained(bare, write.publisher).size() > dagda::heads::RegisterMap::value_max_bytes)
+      if (encode_retained(without_payload(write.publish), write.publisher).size() > dagda::heads::RegisterMap::value_max_bytes)
         return finish(topic, false, "it is too large for a register even without its payload");
     } catch (const std::invalid_argument& error) {
       // Past the register's bounds: a topic longer than its key bound.
@@ -111,10 +170,9 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
       store.objects().write(write.publish.payload, dagda::WriteOptions{}, limits.deadline, strand, [self, topic](dagda::WriteEvidence evidence) {
         if (!evidence.met) return self->finish(topic, false, "its payload's object was not written");
         auto& pending = self->queues.at(topic).front();
-        auto bare = pending.publish;
-        bare.payload.clear();
         try {
-          self->commit(topic, {dagda::heads::RegisterOp::put(topic, encode_retained(bare, pending.publisher), {evidence.id}, pending.expires_ns)});
+          auto value = encode_retained(without_payload(pending.publish), pending.publisher);
+          self->commit(topic, {dagda::heads::RegisterOp::put(topic, std::move(value), {evidence.id}, pending.expires_ns)});
         } catch (const std::invalid_argument& error) {
           self->finish(topic, false, error.what());
         }
@@ -132,6 +190,28 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
                              [self, topic](dagda::RegisterEvidence evidence) { self->finish(topic, evidence.mutation.finished, evidence.mutation.why); });
   }
 
+  void remove(const std::string& topic, const dagda::heads::RegisterVersion& version) {
+    if (!space) return removed(topic, RetainedAdmin::Removed::failed, "the space is not open on this node");
+    auto self = shared_from_this();
+    try {
+      store.registers().commit(*space, {dagda::heads::RegisterOp::remove(topic, dagda::heads::RegisterExpect::at(version))}, limits.deadline, strand,
+                               [self, topic](dagda::RegisterEvidence evidence) { self->removed(topic, removed_of(evidence), evidence.mutation.why); });
+    } catch (const std::invalid_argument& error) {
+      removed(topic, RetainedAdmin::Removed::failed, error.what());
+    }
+  }
+
+  // The removal at the topic's front has ended. One that found another version
+  // is the store's right answer, not a write that failed.
+  void removed(const std::string& topic, RetainedAdmin::Removed came_to, const std::string& why) {
+    auto& queue = queues.at(topic);
+    auto removal = std::move(*queue.front().removal);
+    if (came_to == RetainedAdmin::Removed::removed && queue.size() == 1) removal.cleared();
+    answer(removal.executor, std::move(removal.done), came_to);
+    if (came_to == RetainedAdmin::Removed::changed) return next(topic);
+    finish(topic, came_to == RetainedAdmin::Removed::removed, why);
+  }
+
   // The topic's front write has ended; the next one, if any, starts.
   void finish(const std::string& topic, bool done, const std::string& why) {
     if (done) {
@@ -140,6 +220,10 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
       ++failed;
       logger.warn("the retained message on " + topic + " was not written: " + why);
     }
+    next(topic);
+  }
+
+  void next(const std::string& topic) {
     auto it = queues.find(topic);
     it->second.pop_front();
     if (it->second.empty()) {
@@ -249,6 +333,50 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     attempt(read);
   }
 
+  // `then` once this node's own head is read, so what it reads next is this
+  // node's view as it stands (attempt()); nothing when it could not be.
+  void current(std::function<void(bool)> then) {
+    if (!space) return then(false);
+    auto self = shared_from_this();
+    store.heads().read(*space, dagda::HeadRead::local, limits.read_deadline, strand, [self, then = std::move(then)](dagda::HeadReadEvidence local) {
+      if (!local.finished) self->logger.warn("the retained messages were not read for an administrator: " + local.why);
+      then(local.finished);
+    });
+  }
+
+  // A register's message, without its payload; nothing for one that has
+  // expired or that this node cannot read.
+  std::optional<contract::RetainedEntry> entry_of(const std::string& topic, const dagda::heads::Register& found) {
+    if (found.expires_ns && *found.expires_ns <= store.registers().now()) return std::nullopt;
+    contract::RetainedEntry out;
+    try {
+      const auto publish = decode_retained(found.value, &out.publisher);
+      out.size = payload_size(publish, !found.refs.empty());
+      out.qos = publish.qos;
+    } catch (const dannan::net::DecodeError& error) {
+      logger.warn("the retained message on " + topic + " is not one this node reads: " + error.what());
+      return std::nullopt;
+    }
+    out.topic = topic;
+    out.written_unix_ms = found.written_ns / nanoseconds_per_millisecond;
+    if (found.expires_ns) out.expires_unix_ms = *found.expires_ns / nanoseconds_per_millisecond;
+    out.version = text_of(found.version());
+    return out;
+  }
+
+  // The topic's register as this node sees it now: `read` false when it could
+  // not be.
+  void find(std::string topic, std::function<void(bool read, std::optional<dagda::heads::Register>)> then) {
+    auto self = shared_from_this();
+    current([self, topic = std::move(topic), then = std::move(then)](bool ready) {
+      if (!ready) return then(false, std::nullopt);
+      self->store.registers().get(*self->space, topic, self->limits.read_deadline, self->strand, [self, topic, then](dagda::RegisterRead got) {
+        if (!got.finished) self->logger.warn("the retained message on " + topic + " was not read for an administrator: " + got.why);
+        then(got.finished, std::move(got.value));
+      });
+    });
+  }
+
   static void post(const Read& read, Page page) {
     boost::asio::post(read.executor, [found = read.found, page = std::move(page)]() mutable { found(std::move(page)); });
   }
@@ -284,16 +412,11 @@ void RetainedSpace::open(std::function<void(dagda::SpaceOpened)> done) {
 }
 
 void RetainedSpace::retain(const mqtt::Publish& publish, std::string_view publisher) {
-  Inner::Write write{publish, std::string(publisher), std::nullopt};
+  Inner::Write write{publish, std::string(publisher), std::nullopt, std::nullopt};
   write.publish.retain = true;
   if (const auto interval = publish.properties.message_expiry_interval)
     write.expires_ns = _inner->store.registers().now() + static_cast<int64_t>(*interval) * nanoseconds_per_second;
-  boost::asio::post(_inner->strand, [inner = _inner, write = std::move(write)]() mutable {
-    const auto topic = write.publish.topic;
-    auto& queue = inner->queues[topic];
-    queue.push_back(std::move(write));
-    if (queue.size() == 1) inner->start(topic);
-  });
+  boost::asio::post(_inner->strand, [inner = _inner, write = std::move(write)]() mutable { inner->enqueue(std::move(write)); });
 }
 
 void RetainedSpace::matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) {
@@ -304,6 +427,78 @@ void RetainedSpace::matching(std::string filter, std::weak_ptr<const void> wante
   read->executor = std::move(executor);
   read->found = std::move(found);
   boost::asio::post(_inner->strand, [inner = _inner, read] { inner->attempt(read); });
+}
+
+void RetainedSpace::page(std::string after, size_t most, boost::asio::any_io_executor executor, std::function<void(RetainedAdmin::Page)> done) {
+  boost::asio::post(_inner->strand, [inner = _inner, after = std::move(after), most, executor = std::move(executor), done = std::move(done)] {
+    inner->current([inner, after, most, executor, done](bool ready) {
+      if (!ready) return answer(executor, done, RetainedAdmin::Page{});
+      dannan::sched::Cursor<std::string> from;
+      if (!after.empty()) from.after = after;
+      inner->store.registers().list(*inner->space, "", from, most, inner->limits.read_deadline, inner->strand,
+                                    [inner, executor, done](dagda::RegisterList listed) {
+                                      RetainedAdmin::Page out;
+                                      const auto stopped = listed.page.stopped;
+                                      out.read = listed.finished && stopped != dannan::sched::Stop::deadline && stopped != dannan::sched::Stop::cancelled;
+                                      if (!out.read) {
+                                        inner->logger.warn("the retained messages were not listed for an administrator: " + listed.why);
+                                        return answer(executor, done, std::move(out));
+                                      }
+                                      for (const auto& [topic, found] : listed.page.items)
+                                        if (auto entry = inner->entry_of(topic, found)) out.entries.push_back(std::move(*entry));
+                                      if (!listed.page.complete()) out.next = listed.page.next.after;
+                                      answer(executor, done, std::move(out));
+                                    });
+    });
+  });
+}
+
+void RetainedSpace::one(std::string topic, boost::asio::any_io_executor executor, std::function<void(RetainedAdmin::One)> done) {
+  boost::asio::post(_inner->strand, [inner = _inner, topic = std::move(topic), executor = std::move(executor), done = std::move(done)] {
+    inner->find(topic, [inner, topic, executor, done](bool read, std::optional<dagda::heads::Register> found) {
+      RetainedAdmin::One out;
+      out.read = read;
+      if (found) out.entry = inner->entry_of(topic, *found);
+      answer(executor, done, std::move(out));
+    });
+  });
+}
+
+void RetainedSpace::payload(std::string topic, boost::asio::any_io_executor executor, std::function<void(RetainedAdmin::Payload)> done) {
+  boost::asio::post(_inner->strand, [inner = _inner, topic = std::move(topic), executor = std::move(executor), done = std::move(done)] {
+    inner->find(topic, [inner, topic, executor, done](bool read, std::optional<dagda::heads::Register> found) {
+      RetainedAdmin::Payload out;
+      out.read = read;
+      const auto entry = found ? inner->entry_of(topic, *found) : std::nullopt;
+      if (!entry) return answer(executor, done, std::move(out));
+      out.version = entry->version;
+      if (found->refs.empty()) {
+        out.payload = decode_retained(found->value).payload;
+        return answer(executor, done, std::move(out));
+      }
+      inner->store.objects().read(found->refs.front(), dagda::ReadOptions{}, inner->limits.read_deadline, inner->strand,
+                                  [inner, topic, executor, done, out = std::move(out)](dagda::ReadResult result) mutable {
+                                    if (result.end == dagda::store::ReadEnd::served && result.object) {
+                                      out.payload = result.object->bytes;
+                                    } else {
+                                      inner->logger.warn("the payload's object of " + topic + " was not found for an administrator");
+                                      out = RetainedAdmin::Payload{};
+                                    }
+                                    answer(executor, done, std::move(out));
+                                  });
+    });
+  });
+}
+
+void RetainedSpace::remove(std::string topic, std::string version, std::function<void()> cleared, boost::asio::any_io_executor executor,
+                           std::function<void(RetainedAdmin::Removed)> done) {
+  // Text that is no version is none the topic can be at.
+  const auto at = version_of(version);
+  if (!at) return answer(executor, std::move(done), RetainedAdmin::Removed::changed);
+  Inner::Write write;
+  write.publish.topic = std::move(topic);
+  write.removal = Inner::Removal{*at, std::move(cleared), std::move(executor), std::move(done)};
+  boost::asio::post(_inner->strand, [inner = _inner, write = std::move(write)]() mutable { inner->enqueue(std::move(write)); });
 }
 
 uint64_t RetainedSpace::committed() const noexcept { return _inner->committed.load(); }

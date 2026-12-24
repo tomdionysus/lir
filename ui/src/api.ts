@@ -27,7 +27,8 @@ export type OneClient = Client & { filters: { filter: string; qos: number }[] };
 // `unanswered`: the nodes that did not answer in time, whose clients are not in the list.
 export type ClientsPage = Page<Client> & { unanswered: string[] };
 
-export type Retained = { id: string; topic: string; size: number; qos: number; publisher: string; written_unix_ms: number; expires_unix_ms: number | null };
+// `size` is null for a large message written before sizes were recorded.
+export type Retained = { id: string; topic: string; size: number | null; qos: number; publisher: string; written_unix_ms: number; expires_unix_ms: number | null };
 
 export type Whoami = { subject: string; name?: string | null; scopes: string[] };
 

@@ -22,6 +22,7 @@
 #include "dannan/context.h"
 #include "dannan/status/log.h"
 #include "lir/contract/retained.h"
+#include "lir/contract/retained_admin.h"
 #include "lir/mqtt/packet.h"
 
 // Retained messages on Dagda's register map (TODO/2026-11-23-retained.md):
@@ -36,8 +37,9 @@ namespace lir::broker {
 inline constexpr std::string_view retained_space = "lir/retained";
 
 // A register's value: the publisher's client id as an MQTT string, then the
-// 5.0 PUBLISH it sent. With a ref, the payload is that object's bytes and the
-// PUBLISH carries none. Throws dannan::net::DecodeError for bytes that are
+// 5.0 PUBLISH it sent. With a ref, the payload is that object's bytes, and the
+// PUBLISH carries their count in its place, eight bytes big-endian, or nothing
+// (written before sizes were recorded). Throws dannan::net::DecodeError for bytes that are
 // not one.
 mqtt::Bytes encode_retained(const mqtt::Publish& publish, std::string_view publisher);
 mqtt::Publish decode_retained(std::span<const uint8_t> value, std::string* publisher = nullptr);
@@ -76,6 +78,18 @@ class RetainedSpace final : public contract::Retained {
   // different topics do not wait on one another.
   void retain(const mqtt::Publish& publish, std::string_view publisher) override;
   void matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) override;
+
+  // What contract::RetainedAdmin's reads do, each tried once.
+  void page(std::string after, size_t most, boost::asio::any_io_executor executor, std::function<void(contract::RetainedAdmin::Page)> done);
+  void one(std::string topic, boost::asio::any_io_executor executor, std::function<void(contract::RetainedAdmin::One)> done);
+  void payload(std::string topic, boost::asio::any_io_executor executor, std::function<void(contract::RetainedAdmin::Payload)> done);
+
+  // Removes the topic's message if `version` stands when its turn comes among
+  // this node's writes to the topic. Once that is committed, and before the
+  // topic's next write starts, `cleared` runs on the space's executor, unless
+  // such a write waits: its publish has gone to the subscribers already.
+  void remove(std::string topic, std::string version, std::function<void()> cleared, boost::asio::any_io_executor executor,
+              std::function<void(contract::RetainedAdmin::Removed)> done);
 
   // Writes committed, and writes that failed (logged), since it was made.
   // Waits on nothing.

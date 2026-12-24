@@ -144,6 +144,15 @@ describe("retained messages", () => {
 		expect(screen.getByText("never")).toBeTruthy();
 	});
 
+	it("says a size is not known, never nothing", async () => {
+		lir.retained = [retained("home/plan", { size: null })];
+		open("/retained");
+		expect(await screen.findByText("not known")).toBeTruthy();
+		fireEvent.click(screen.getByRole("link", { name: "home/plan" }));
+		await screen.findByRole("heading", { name: "home/plan" });
+		expect(screen.getByText("not known")).toBeTruthy();
+	});
+
 	it("clears one without lir:admin, its payload never offered", async () => {
 		lir.scopes = ["lir:read", "lir:retained.write"];
 		lir.retained = [retained("home/hall")];

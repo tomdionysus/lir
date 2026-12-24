@@ -86,15 +86,15 @@ class FakeNodeClients final : public contract::NodeClients {
 
 class FakeRetainedAdmin final : public contract::RetainedAdmin {
  public:
-  void page(std::string from, size_t most, boost::asio::any_io_executor executor, std::function<void(Page)> done) override {
+  void page(std::string after, size_t most, boost::asio::any_io_executor executor, std::function<void(Page)> done) override {
     Page out;
     out.read = readable;
     largest_page = std::max(largest_page, most);
     ++pages;
     if (readable) {
-      auto at = messages.lower_bound(from);
+      auto at = messages.upper_bound(after);
       for (; at != messages.end() && out.entries.size() < most; ++at) out.entries.push_back(at->second.first);
-      if (at != messages.end()) out.next = at->first;
+      if (at != messages.end() && !out.entries.empty()) out.next = out.entries.back().topic;
     }
     boost::asio::post(executor, [done = std::move(done), out = std::move(out)] { done(out); });
   }

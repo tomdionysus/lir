@@ -25,7 +25,8 @@ namespace lir::contract {
 // A retained message without its payload.
 struct RetainedEntry {
   std::string topic;
-  size_t size = 0;
+  // The payload's bytes; nothing when the write did not record them.
+  std::optional<uint64_t> size;
   uint8_t qos = 0;
   std::string publisher;
   int64_t written_unix_ms = 0;
@@ -42,7 +43,7 @@ class RetainedAdmin {
     // False when it could not be read, and then `entries` is empty.
     bool read = false;
     std::vector<RetainedEntry> entries;
-    // Where the next part starts; nothing when that was all.
+    // What the next part comes after; nothing when that was all.
     std::optional<std::string> next;
   };
   struct One {
@@ -63,19 +64,20 @@ class RetainedAdmin {
 
   virtual ~RetainedAdmin() = default;
 
-  // Up to `most` messages, from the topic `from` on (that one included;
-  // empty: from the start), those that have expired left out, so a part may
-  // be empty and still have a next. Every `done` here is posted to
-  // `executor`, never called inline, within the space's own read deadline.
+  // Up to `most` messages (one at least) after the topic `after` (empty: from
+  // the start), those that are gone left out, so a part may be empty and still
+  // have a next. Every `done` here is posted to `executor`, never called
+  // inline, each call into the store within the space's own read deadline.
   // Thread-safe, as is every member.
-  virtual void page(std::string from, size_t most, boost::asio::any_io_executor executor, std::function<void(Page)> done) = 0;
+  virtual void page(std::string after, size_t most, boost::asio::any_io_executor executor, std::function<void(Page)> done) = 0;
   virtual void one(std::string topic, boost::asio::any_io_executor executor, std::function<void(One)> done) = 0;
   virtual void payload(std::string topic, boost::asio::any_io_executor executor, std::function<void(Payload)> done) = 0;
 
   // Removes the topic's retained message if `version` is still what this
   // node holds, and tells the subscribers connected now with an empty
-  // message, as a client's own removal does. `done` as above, within the
-  // space's commit deadline.
+  // message, as a client's own removal does, unless a later write of the topic
+  // on this node already waits. `done` as above, within the space's commit
+  // deadline of its turn: writes to one topic wait on one another.
   virtual void remove(std::string topic, std::string version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) = 0;
 };
 

@@ -17,9 +17,11 @@ import { type Readable, readable } from "./payload.ts";
 
 const expires = (message: Retained) => (message.expires_unix_ms === null ? "never" : time(message.expires_unix_ms));
 
+const size = (message: Retained) => message.size ?? "not known";
+
 const COLUMNS: Column<Retained>[] = [
 	{ key: "topic", label: "Topic", render: message => <Link to={`/retained/${encodeURIComponent(message.id)}`}>{message.topic}</Link>, sortable: true },
-	{ key: "size", label: "Bytes", sortable: true },
+	{ key: "size", label: "Bytes", render: size, sortable: true },
 	{ key: "qos", label: "QoS", sortable: true },
 	{ key: "publisher", label: "Publisher", render: message => <span className="mono">{message.publisher}</span>, sortable: true },
 	{ key: "written_unix_ms", label: "Written", render: message => time(message.written_unix_ms), sortable: true },
@@ -111,7 +113,7 @@ export function OneRetained({ copy }: { copy: Copy }) {
 						onCopy={copy}
 						details={[
 							{ label: "Topic", value: message.topic, mono: true, copy: message.topic },
-							{ label: "Bytes", value: message.size },
+							{ label: "Bytes", value: size(message) },
 							{ label: "QoS", value: message.qos },
 							{ label: "Publisher", value: message.publisher, mono: true, copy: message.publisher },
 							{ label: "Written", value: time(message.written_unix_ms) },
