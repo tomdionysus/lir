@@ -41,6 +41,8 @@ ServerConfig checked(ServerConfig config) {
   if (config.ws && config.ws->tls) throw std::invalid_argument("lir::edge::Server: ws is plaintext; TLS is wss");
   if (config.mqtts && !config.mqtts->tls) throw std::invalid_argument("lir::edge::Server: mqtts needs its TLS pair");
   if (config.wss && !config.wss->tls) throw std::invalid_argument("lir::edge::Server: wss needs its TLS pair");
+  if ((config.mqtts || config.wss) && (config.tls.groups.empty() || config.tls.signature_algorithms.empty()))
+    throw std::invalid_argument("lir::edge::Server: mqtts and wss need the TLS groups and signature algorithms");
   return config;
 }
 
@@ -59,7 +61,7 @@ std::string host_port(const std::string& host, uint16_t port) {
 }  // namespace
 
 Server::Server(boost::asio::io_context& io, dannan::Context& context, contract::Retained& retained, contract::ClientIds& client_ids,
-               contract::Authenticator& authenticator, ServerConfig config, const dannan::contract::TimeSource* time)
+               contract::Authenticator& authenticator, ServerConfig config, const dannan::contract::TimeSource& time)
     : _io(io),
       _context(context),
       _config(checked(std::move(config))),
@@ -73,8 +75,9 @@ Server::Server(boost::asio::io_context& io, dannan::Context& context, contract::
     if (endpoint.tls) {
       listener.certificates = std::make_shared<dannan::listen::Certificates>(*endpoint.tls);
       listener.tls.client_certificates = _config.client_certificates;
+      listener.tls.tuning = _config.tls;
     }
-    _listeners[std::move(transport)] = std::make_unique<dannan::listen::StreamListener>(io, std::move(listener), time);
+    _listeners[std::move(transport)] = std::make_unique<dannan::listen::StreamListener>(io, std::move(listener), &time);
   };
   add("tcp", "mqtt", _config.mqtt);
   if (_config.mqtts) add("tls", "mqtts", *_config.mqtts);

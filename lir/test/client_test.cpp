@@ -27,6 +27,7 @@
 #include "dannan/test/fixtures/recording_sink.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 #include "lir/client/roster.h"
 #include "lir/contract/endpoints.h"
 
@@ -50,8 +51,9 @@ class Broker {
     std::array<uint8_t, 4096> buffer{};
   };
 
-  Broker(boost::asio::io_context& io, mqtt::Version version, std::shared_ptr<dannan::listen::Certificates> certificates = {})
-      : _version(version), _listener(io, config(std::move(certificates))) {
+  Broker(boost::asio::io_context& io, mqtt::Version version, const dannan::contract::TimeSource& time,
+         std::shared_ptr<dannan::listen::Certificates> certificates = {})
+      : _version(version), _listener(io, config(std::move(certificates)), &time) {
     _listener.start(io.get_executor(), [this](std::shared_ptr<dannan::listen::Stream> stream) {
       auto session = std::make_shared<Session>();
       session->stream = std::move(stream);
@@ -78,6 +80,7 @@ class Broker {
     dannan::listen::ListenerConfig out;
     out.name = "broker";
     out.host = "127.0.0.1";
+    if (certificates) out.tls.tuning = dannan::test::classical_tuning();
     out.certificates = std::move(certificates);
     return out;
   }
@@ -109,7 +112,7 @@ class ClientTest : public ::testing::Test {
  protected:
   void make(mqtt::Version version = mqtt::Version::v5, std::shared_ptr<dannan::listen::Certificates> certificates = {}) {
     _version = version;
-    broker = std::make_unique<Broker>(io, version, std::move(certificates));
+    broker = std::make_unique<Broker>(io, version, time, std::move(certificates));
     config.host = "127.0.0.1";
     config.port = broker->port();
     config.version = version;
@@ -711,7 +714,7 @@ TEST_F(ClientTest, ConnectsOverTls) {
       " -addext subjectAltName=IP:127.0.0.1 -keyout " +
       key.string() + " -out " + certificate.string() + " >/dev/null 2>&1";
   ASSERT_EQ(std::system(command.c_str()), 0);
-  config.tls = Tls{certificate, "", certificate, key};
+  config.tls = Tls{certificate, "", certificate, key, dannan::test::classical_tuning(sink)};
   make(mqtt::Version::v5, std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{certificate, key, {}}));
   connect();
   EXPECT_TRUE(broker->sessions[0]->stream->is_tls());
@@ -720,8 +723,18 @@ TEST_F(ClientTest, ConnectsOverTls) {
 
 TEST_F(ClientTest, AnUnreadableTrustBundleIsRefusedAtConstruction) {
   ClientConfig bad;
-  bad.tls = Tls{"/nonexistent/trust.pem", "", "", ""};
+  bad.tls = Tls{"/nonexistent/trust.pem", "", "", "", dannan::test::suite_tuning()};
   EXPECT_THROW(Client(io.get_executor(), bad, time, dannan::status::ScopedLogger(sink, "x")), std::runtime_error);
+}
+
+// Nothing is defaulted: not the system's store, nor OpenSSL's algorithms.
+TEST_F(ClientTest, TlsWithoutATrustOrItsAlgorithmsIsRefusedAtConstruction) {
+  ClientConfig untrusting;
+  untrusting.tls = Tls{"", "", "", "", dannan::test::suite_tuning()};
+  EXPECT_THROW(Client(io.get_executor(), untrusting, time, dannan::status::ScopedLogger(sink, "x")), std::invalid_argument);
+  ClientConfig untuned;
+  untuned.tls = Tls{"/nonexistent/trust.pem", "", "", "", {}};
+  EXPECT_THROW(Client(io.get_executor(), untuned, time, dannan::status::ScopedLogger(sink, "x")), std::invalid_argument);
 }
 
 // Stopping

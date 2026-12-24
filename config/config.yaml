@@ -41,6 +41,16 @@ mqtt:
 # wss:
 #   listen: {port: 8443}
 #   tls: {certificate: /etc/lir/tls/cert.pem, key: /etc/lir/tls/key.pem}
+# Both prefer post-quantum key exchange and certificates, and also allow the
+# classical ones today's MQTT clients use, with a warning logged at each use.
+# To refuse the classical: a certificate of the node's own, the key exchange,
+# and a client's certificate.
+# tls:
+#   relaxations:
+#     mqtt:
+#       certificate: {refuse: true}
+#       groups: {refuse: true}
+#       client_certificate: {refuse: true}
 # MQTT over WebSocket, plaintext, served when given a port:
 # ws:
 #   listen: {port: 8080}

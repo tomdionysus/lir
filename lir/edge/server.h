@@ -63,6 +63,9 @@ struct ServerConfig {
   // Asked of a TLS client under `optional`; a chain that does not verify
   // reaches the authenticator as no certificate.
   dannan::listen::ClientCertificates client_certificates = dannan::listen::ClientCertificates::never;
+  // What mqtts and wss offer and accept: the Suite's lists, and whatever
+  // classical TLS the root relaxes them to. Required with either.
+  dannan::listen::TlsTuning tls;
   broker::Link::Limits limits;
   // The most clients served at once, over every listener together.
   size_t connections = default_connections;
@@ -80,10 +83,11 @@ class Server {
   // server; so does `time`,
   // the listeners' clock (the world's in a simulation). Opens Lir's channel
   // on the node: throws std::invalid_argument if it is already open, for an
-  // mqtts or wss endpoint without its pair or a plaintext one with one, and
-  // std::runtime_error for TLS material it cannot load.
+  // mqtts or wss endpoint without its pair or without `config.tls`'s lists, or
+  // a plaintext one with a pair, and std::runtime_error for TLS material it
+  // cannot load.
   Server(boost::asio::io_context& io, dannan::Context& context, contract::Retained& retained, contract::ClientIds& client_ids,
-         contract::Authenticator& authenticator, ServerConfig config, const dannan::contract::TimeSource* time = &dannan::contract::steady_time_source());
+         contract::Authenticator& authenticator, ServerConfig config, const dannan::contract::TimeSource& time);
   // Stops the listeners. Every client's link refers to the server's
   // Delivery: call stop() and wait for its done before destroying it.
   ~Server();

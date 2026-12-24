@@ -114,7 +114,15 @@ struct Client::State : std::enable_shared_from_this<State> {
         jitter(std::random_device{}()),
         client_id(config.client_id) {
     if (config.tls) {
-      trust = std::make_shared<dannan::listen::ClientTrust>(config.tls->trust);
+      if (config.tls->tuning.groups.empty() || config.tls->tuning.signature_algorithms.empty())
+        throw std::invalid_argument("lir::client::Client: TLS needs its groups and signature algorithms");
+      if (!config.tls->trust.empty()) {
+        trust = std::make_shared<dannan::listen::ClientTrust>(config.tls->trust);
+      } else if (config.tls->environment) {
+        trust = std::make_shared<dannan::listen::ClientTrust>(*config.tls->environment);
+      } else {
+        throw std::invalid_argument("lir::client::Client: TLS needs a trust bundle, or the environment to find the system's");
+      }
       if (!config.tls->certificate_chain.empty() && !config.tls->private_key.empty()) {
         certificate =
             std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{config.tls->certificate_chain, config.tls->private_key, {}});
@@ -173,6 +181,7 @@ struct Client::State : std::enable_shared_from_this<State> {
       tls->trust = trust;
       tls->server_name = config.tls->server_name;
       tls->certificate = certificate;
+      tls->tuning = config.tls->tuning;
     }
     logger.debug("connecting to " + address.host + ":" + std::to_string(address.port));
     connector->connect(strand, address.host, address.port, std::move(tls), config.connect_timeout,
