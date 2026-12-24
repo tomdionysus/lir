@@ -69,8 +69,12 @@ In short (the maintainer, 2026-11-19 and 20):
    Dagda's `feature/dannan-0160`. Dagda's own prefix (`/root/dagda-0160` on
    every build node) will not do: its Dannan is `5ad4c7ea`, before
    `ProgramSpec::unprepare` (`972710f2`), the admin scope rule (`57a7fb25`)
-   and the password sign-on (`c9ec9fd3`, landed 2026-12-24). Dagda is asked
-   whether it refreshes it; if not, Lir builds both. The page's password form
+   and the password sign-on (`c9ec9fd3`, landed 2026-12-24). The
+   coordinator holds that prefix where it is, so Lir builds its own (Dagda,
+   2026-12-24): Dannan `ae377fd7` and Dagda `c32134309`, compiled against it
+   (`f2bcce7c` changed the store codec's layout), by
+   `build/ci/prefix-0160.sh` in `/root/lir-work/p0160`. A compile error in
+   Dagda goes to Dagda, never patched here. The page's password form
    can be written now that the kit's route is on Dannan's `develop`.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
