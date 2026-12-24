@@ -64,7 +64,7 @@ In short (the maintainer, 2026-11-19 and 20):
    `admin/node_client_calls.*` (`6bae677`). `admin/cluster_source.*` is
    written and each node advertises its version (`07fcb61`). The listener,
    `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
-   are written; the tip is `368e3f7`. **None of it compiled, no test seen red.**
+   are written; the tip is `80b8803`. **None of it compiled, no test seen red.**
    Next: a first compile, in a private prefix of Dannan's `develop` and
    Dagda's `feature/dannan-0160`. Dagda's own prefix (`/root/dagda-0160` on
    every build node) will not do: its Dannan is `5ad4c7ea`, before
@@ -76,9 +76,10 @@ In short (the maintainer, 2026-11-19 and 20):
    `build/ci/prefix-0160.sh` in `/root/lir-work/p0160`. A compile error in
    Dagda goes to Dagda, never patched here. The
    password sign-on is written too, node and page (`368e3f7`; the plugin's
-   note on that branch, "The password sign-on"). After the C++ compiles: the
-   page's tests on a build node (`npm`, `ui/`), the request-line bound, and
-   the package installing `build/ui`.
+   note on that branch, "The password sign-on"). The
+   request head's bound and the package's copy of the page are written as well.
+   After the C++ compiles: the page's tests on a build node (`npm`, `ui/`) and
+   a package build.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -261,7 +262,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | 373 of 373, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | its test red then green, 2026-12-24 | cores for the suite |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `368e3f7` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `80b8803` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
