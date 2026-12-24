@@ -88,6 +88,15 @@ std::optional<dagda::heads::Register> held(Cluster& cluster, size_t node, const 
   return read->value;
 }
 
+// The end of what the cluster's nodes logged: the store says there, and only
+// there, why a peer did not take a commit.
+std::string last_said(Cluster& cluster, size_t count = 40) {
+  const auto lines = cluster.nodes.log->lines();
+  std::string out;
+  for (size_t i = lines.size() - std::min(count, lines.size()); i < lines.size(); ++i) out += "\n  " + lines[i];
+  return out;
+}
+
 // Commits on node `node` until its store has cut the client ids' history to the
 // current head. Dagda cuts once it holds this many records. The node makes them
 // itself: its own commits are a record each, while it takes a peer's several at
@@ -108,7 +117,7 @@ void cut_history(Cluster& cluster, size_t node) {
     api.registers().commit(api.heads().id_of(client_id_space), {dagda::heads::RegisterOp::put("other-" + std::to_string(i), {1})}, 10s,
                            cluster.world.io.get_executor(), [&](dagda::RegisterEvidence evidence) { written = std::move(evidence); });
     ASSERT_TRUE(cluster.run([&] { return written.has_value(); }));
-    ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
+    ASSERT_TRUE(written->mutation.finished) << written->mutation.why << last_said(cluster);
     const size_t now = records();
     cut = cut || now < held_records;
     held_records = now;
