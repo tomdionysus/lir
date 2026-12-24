@@ -55,10 +55,10 @@ In short (the maintainer, 2026-11-19 and 20):
    in. Written: three ports and their fakes, and every route
    (`lir/admin/*_routes.*`) with its tests on a loopback server
    (`lir/test/fixtures/admin_server.h`); `GET /nodes` reads
-   `Views::figures`. The first adapter too, `broker/retained_admin.*`
-   (`2dee41b`). **None of it compiled, no test seen red.** Next, the other
-   adapters: `ConnectedClients` over a registry of links, `NodeClients`
-   over Dannan's calls.
+   `Views::figures`. Two of the three adapters too:
+   `broker/retained_admin.*` (`2dee41b`) and `broker/client_registry.*`
+   (`6101684`). **None of it compiled, no test seen red.** Next, the last one:
+   `NodeClients` over Dannan's calls.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -173,7 +173,9 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      drive a server on the loopback, as Dannan's `admin_api_test.cpp` does;
    - done, not compiled: `RetainedAdmin` over `broker::RetainedSpace`, with
      `broker_retained_admin_test.cpp` (Decisions, 2026-12-24, on `size`);
-   - next: `ConnectedClients` over a registry of links;
+   - done, not compiled: `ConnectedClients`, as `broker::ClientRegistry`, which
+     each `broker::Link` enters and leaves; `edge::Server::clients()`;
+   - next: `NodeClients`, as follows;
    - the calls between nodes, registered by name through `Routes::add` in
      `spec.prepare`, on every node, before the node starts, and answered with
      `bind_deferred`. A call carries the raw query pairs and how many items
@@ -181,9 +183,8 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      schema, so the query needs no wire form of its own. The asking node
      merges by `spec.before`, cuts, and names who did not answer;
    - the real adapters, the settings, and `tools/lir_node.cpp`.
-   Missing in Lir today: `edge::Edge` keeps only a count of its links, and
-   `broker::Link` cannot be ended from outside (0x98 in MQTT 5.0) and shows
-   neither its address, its connected time nor its filters. To check: that
+   To check: that a WebSocket client is in the registry (`edge.cpp` passes it,
+   no test says so), and that
    `http::StaticSite` serves `/.well-known/tir-admin.json`.
 
 **The figures advert** (found 2026-12-23): on `develop`, `edge/server.cpp:106`
@@ -230,7 +231,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | not since the merge | cores, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `2dee41b` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `6101684` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
