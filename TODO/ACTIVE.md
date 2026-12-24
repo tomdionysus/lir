@@ -72,6 +72,14 @@ In short (the maintainer, 2026-11-19 and 20):
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
+5. **In progress:** a paper audit, from the code, against the maintainer's
+   order of 2026-12-24 (Decisions), asked for by the coordinator: each gap,
+   where it is, what it would take, what it waits on (Dannan's Admission,
+   0.15.0, or its placement with transfer, 0.17.0), and whether 0.4.0 adds
+   one. No code changes for it: the coordinator sequences those with the
+   maintainer. To answer it: what Lir keeps is two Dagda register spaces
+   (`lir/broker/client_ids.cpp`, `retained.cpp`) and payload objects, so the
+   question is mostly how Dagda copies heads, CONTROL and DATA.
 
 Nothing is open with the maintainer from Lir. Their yes is still needed for
 every tag and release and for the standing cluster's upgrade. Hosted CI on
@@ -519,6 +527,12 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-24, the maintainer, relayed by the coordinator) "All projects that
+  store data need to be: any number of nodes. nodes can come and go. nodes
+  add redundancy and capacity. No node special, no (permanent) role special."
+  The coordinator's reading: one node or many; joining and leaving with no
+  refound and no outage; data spread over subsets of nodes, not whole on
+  every node; a role any node can take over is fine.
 - (2026-12-24, Lir) A retained payload kept as an object has its length
   recorded in its register, in the payload's place; one written before that
   says `null` in the admin API. Reason: Dagda gives no object's length without
