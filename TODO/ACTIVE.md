@@ -1,6 +1,6 @@
 # Lir - Active Work
 
-Last updated: 2026-12-23. `COMPLETED.md` is the record of what landed;
+Last updated: 2026-12-24. `COMPLETED.md` is the record of what landed;
 what this file said before is in its history.
 
 ## The goal
@@ -74,8 +74,13 @@ In short (the maintainer, 2026-11-19 and 20):
    2026-12-24): Dannan `ae377fd7` and Dagda `c32134309`, compiled against it
    (`f2bcce7c` changed the store codec's layout), by
    `build/ci/prefix-0160.sh` in `/root/lir-work/p0160`. A compile error in
-   Dagda goes to Dagda, never patched here. The page's password form
-   can be written now that the kit's route is on Dannan's `develop`.
+   Dagda goes to Dagda, never patched here. Being
+   written now, tests first: Dannan's password sign-on (`admin/sign_on.h`),
+   which is `admin.users` beside `admin.tokens`, the root's wiring, and the
+   page's form. Two things the root owes it: passwords are hashed on worker
+   threads, never an io thread, and the sign-on outlives the admin listener
+   and every hash it posted, so the hashing threads are joined between the
+   listener's stop and its destruction.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
