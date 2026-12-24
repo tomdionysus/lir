@@ -50,8 +50,9 @@ In short (the maintainer, 2026-11-19 and 20):
    claim's text changed between them.
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
-3. The Tir Admin plugin's API: can start, on a branch cut from
-   `feature/dannan-0.15`. Its screens are done.
+3. The Tir Admin plugin's API: started, `feature/admin-api` (`863a91e`,
+   `../lir-wt-api`), cut from `feature/dannan-0.15` with the screens merged
+   in. No API code yet; the kit has been read (below).
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -146,8 +147,8 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
 **The Tir Admin plugin comes next** (the maintainer, relayed by the
 coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
 ahead of Lir's other work off the critical path; the adoption is on it. The design is
-`TODO/2026-12-23-admin-plugin.md`, newer on `feature/admin-ui`
-(`../lir-wt-admin`) than here: read that one.
+`TODO/2026-12-23-admin-plugin.md`, newest on `feature/admin-api`
+(`../lir-wt-api`): read that one.
 1. Done: the screens, on that branch, unmerged (`COMPLETED.md`). Their hosted
    CI job runs on `develop` and `main` only, so first at the merge.
 2. Asked of Tir Admin and in its library's plan, not waited for: export
@@ -156,10 +157,24 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    2026-12-23). The page takes a configured token until then, and needs the
    form once the kit's route is on Dannan's `develop`. Lugh's sign-on on the
    page is not written either.
-4. The API on a feature branch cut from the adoption, in a
-   private prefix of Dannan's `develop` and Dagda's `feature/dannan-0160`.
-   Merged after both are tagged. To check there: that `http::StaticSite`
-   serves `/.well-known/tir-admin.json`.
+4. The API, on `feature/admin-api`, in a private prefix of Dannan's `develop`
+   and Dagda's `feature/dannan-0160`. Merged after both are tagged. Tests
+   first, in this order:
+   - two ports in `lir::contract`, each with a fake: the node's connections
+     (a page, one, end one) and the administration of retained messages (a
+     page, one, remove at a version);
+   - the routes in `lir::admin`, on `dannan::admin::Api`;
+   - the calls between nodes, registered by name through `Routes::add` in
+     `spec.prepare`, on every node, before the node starts, and answered with
+     `bind_deferred`. A call carries the raw query pairs and how many items
+     are wanted; each node reads them with `admin::list_query` on the same
+     schema, so the query needs no wire form of its own. The asking node
+     merges by `spec.before`, cuts, and names who did not answer;
+   - the real adapters, the settings, and `tools/lir_node.cpp`.
+   Missing in Lir today: `edge::Edge` keeps only a count of its links, and
+   `broker::Link` cannot be ended from outside (0x98 in MQTT 5.0) and shows
+   neither its address, its connected time nor its filters. To check: that
+   `http::StaticSite` serves `/.well-known/tir-admin.json`.
 
 **The figures advert** (found 2026-12-23): on `develop`, `edge/server.cpp:106`
 says `retain_available: false` in `lir.figures`, though CONNACK has offered
@@ -193,21 +208,23 @@ the hosted x86-64 job on the commit to be tagged, its failures read, or
 `-fsigned-char` on a build node where that job cannot install a dependency
 (the coordinator, 2026-12-11).
 
-**Branches**, all on GitHub and the forge. The feature branches still pin
-Dannan 0.14.1 and Dagda 0.8.2:
+**Branches**, all on GitHub and the forge. The three with the adoption take
+Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 
 | Branch | Tip | Last run | Waits for |
 |---|---|---|---|
 | `develop` (Dannan 0.14.2, Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
-| `feature/client-ids` | `6b4bd2c` | not since the merge | Dagda 0.9.0 |
-| `feature/client-bounds`, from client-ids | `33ae688` | 203 of 204 before the merge (2026-12-22, Dagda 0.8.5) | client-ids merged |
-| `feature/suback-bound`, from client-ids | `257ff0b` | 166 of 169 before the merge (2026-12-22, Dagda 0.8.5) | Dannan 0.15.0 |
+| `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
+| `feature/dannan-0.15`, from client-ids | `c342ee6` | 368 of 369, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
+| `feature/client-bounds`, the adoption merged in | `40b50a4` | not since the merge | cores, then client-ids merged |
+| `feature/suback-bound`, the adoption merged in | `c5bf494` | not since the merge | cores, then client-ids merged |
+| `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
+| `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
+| `feature/admin-api`, from the adoption and admin-ui | `863a91e` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
-client-bounds, `../lir-wt-clientids` on suback-bound. Tests expected to fail until then: the heal test
-(above), and `Delivery.ASlowPeerIsNamed` and
-`Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, on suback-bound only, before
-Dannan 0.15.0.
+client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
+`../lir-wt-admin` and `../lir-wt-api` on theirs.
 
 **Holds in force:**
 - The forge has no hold: the coordinator withdrew it on 2026-12-13 (the
