@@ -43,7 +43,8 @@ In short (the maintainer, 2026-11-19 and 20):
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
    builds and passes (`COMPLETED.md`). It is merged into
    `feature/client-bounds` (`a7b45a1`) and `feature/suback-bound` (`1b3f0aa`),
-   and both passed whole before the TLS group list's mend was merged in. Nothing is left to run on it before keep-both.
+   and both passed whole before the TLS group list's mend was merged in. Keep-both is run on
+   `feature/majority` (4 and 5); these three run once more at the 0.9.0 move.
 2. The figures advert's mend is on `develop` (`759e713`, `COMPLETED.md`).
    A session has one place in the queue, and a second wait replaces the first:
    name each wait for the step it serves.
@@ -136,7 +137,8 @@ Merging client ids, client-bounds and
 suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
 Dannan 0.15.0 (tagged) together, one way (the coordinator, 2026-12-23).
 
-**Dagda 0.9.0 is held for keep-both** (Decisions, 2026-12-24; no date). In a
+**Dagda 0.9.0 is held until keep-both is gated** (Decisions, 2026-12-24; on
+Dagda's develop at `31dd64440`, no date for the tag). In a
 new space, two writes to one key made on both sides of a split are both kept
 at the heal, and a write with no condition to that key is refused until its
 owner settles them, unless the space names `later_write_wins`. The design is
@@ -145,7 +147,7 @@ accepted: Dagda's `TODO/2026-12-24-keep-both-design-2.md`, on its
 
 | Space | Rule | Majority |
 |---|---|---|
-| Retained messages, client ids | `later_write_wins`, named at every open; no settle path | asked ("Resume here" 5) |
+| Retained messages, client ids | `later_write_wins`, named at every open; no settle path | asked, on `feature/majority` |
 | Wills (not built) | `keep_both`, Lir's proposal: a dropped will would leave no sign | asked |
 
 - Why the first two must name it: any node writes them with no condition
@@ -174,8 +176,8 @@ release is awaited, build and test against the upstream's develop from a
 private prefix, on a feature branch, behind critical-path work. Merge to
 `develop` only after the tag; nothing is packaged, released or deployed on an
 untagged pin; an integration fault goes to the upstream session and the
-coordinator at once. For Lir: Dagda's pushed develop (`cbe0fbf78`, read
-`origin/develop`, the local branch lags) needs Dannan 0.15.0, so one prefix of
+coordinator at once. For Lir: Dagda's pushed develop (`31dd64440`; the
+adoption was built on `cbe0fbf78`) needs Dannan 0.15.0, so one prefix of
 the two serves all three branches. Dannan's own develop is 0.16.0, which that
 Dagda does not take. All three branches took `develop` in on
 2026-12-23.
