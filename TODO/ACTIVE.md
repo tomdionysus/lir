@@ -107,8 +107,11 @@ In short (the maintainer, 2026-11-19 and 20):
         read the same evidence.
         A payload past 64 KiB is still refused on a cut-off node: its object's
         write is not `met` there (`retained.cpp`, `start()`), against "kept, not
-        yet safe". Next after the tests: ask Dagda whether a register may name
-        an object with one copy landed and the rest owed.
+        yet safe". Dagda reports it (`met` false, `acknowledged()` above 0,
+        the rest owed to repair), so Lir can go on to the commit. Asked of
+        Dagda 2026-12-24, and waiting: whether a register may name such an
+        object and its claim keeps the one copy; and how Lir learns that the
+        object, not only the register, has its copies.
         The admin API shows neither space's `not_yet_safe()` yet, and its
         `remove` reads `finished`: both at that branch's merge.
      3. Tests: each of the two on a cut-off node, then after the heal; and a
