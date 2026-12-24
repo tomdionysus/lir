@@ -67,11 +67,7 @@ In short (the maintainer, 2026-11-19 and 20):
    <filter>` builds and runs; `api-red.sh <jobs> <round> <filter>` runs a red
    round and leaves the binary broken. (`/root/dagda-0160` will not do, its
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
-4. The TLS group list is mended on the four branches with the adoption
-   (`c8ae37b`; `COMPLETED.md`, 2026-12-24). Left: its tests on
-   `feature/admin-api`, whose Dannan is another, once node-d has a core; the
-   other two run them in their suite at the move.
-5. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
+4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
 Nothing is open with the maintainer from Lir. Their yes is still needed for

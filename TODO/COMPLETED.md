@@ -28,7 +28,12 @@ first settled on plain X25519. Now `X25519MLKEM768/X25519:P-256` (`c8ae37b` on
 `EdgeServer.AClientThatCanDoTheHybridEndsOnIt` is a real handshake with
 OpenSSL's own client: the hybrid first, X25519 first with the hybrid offered
 (the one case that failed), X25519 alone and P-256 alone, the last two still
-served. The suite was not run.
+served. The suite was not run on that branch.
+
+On `feature/admin-api` at `7d2bb07`, with the mend merged, against the private
+prefix (Dannan `e48f8793`, Dagda `c32134309`), node-d, 1 core: the whole suite
+once, 458 of 458 passed, 6 disabled. It is also the first whole run since that
+branch's one failing test was mended.
 
 Not affected: the admin listener (the Suite's group alone), `develop`, `main`
 and the releases (no group list), and the standing cluster (the node looked
