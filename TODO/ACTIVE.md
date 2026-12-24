@@ -63,8 +63,10 @@ In short (the maintainer, 2026-11-19 and 20):
    (`2dee41b`), `broker/client_registry.*` (`6101684`) and
    `admin/node_client_calls.*` (`6bae677`). `admin/cluster_source.*` is
    written and each node advertises its version (`07fcb61`). The listener,
-   `edge/admin.*`, is written (`c086202`, the tip). **None of it compiled, no test
-   seen red.** Next: the root, `tools/lir_node.cpp`, then a first compile.
+   `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
+   are written; the tip is `83da2f4`. **None of it compiled, no test seen red.**
+   Next: a first compile, in a private prefix of Dannan's `develop` and
+   Dagda's `feature/dannan-0160`.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -199,30 +201,14 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      `docs/contract.md`), empty where not known. Filtering and order are the
      kit's `VectorSource`. The cluster's `id` is the service's name, `lir`, as
      the contract's example has it;
-   - next, the root, `tools/lir_node.cpp`, as settled on 2026-12-24:
-     - `spec.prepare` also calls `register_client_calls`; `spec.unprepare`
-       stops and drops the store, as a node whose port is taken leaves it on a
-       Context that goes;
-     - `NodeClientCalls` over `server->clients()` on every node, admin listener
-       or not, since each answers for its own clients; a call to another node
-       takes 5 s, and never more than half of `admin.deadline_ms`, so a silent
-       node is named before the whole answer is late;
-     - the tokens: a `TokenStore` that reads the configuration again through a
-       `config::Reader` declared as the program's (`add_program_settings`,
-       `add_settings`, the same arguments), as `Program::settings()` is the
-       start's. SIGHUP calls `TokenVerifier::reload`; one that fails is logged
-       and the tokens in force stay. The verifier needs nothing of the node's,
-       so it lives as long as `main` and a late reload is harmless;
-     - `Admin` is made before the server starts, so a bad page stops the start
-       with no client served, and started after it. It is not stopped in the
-       drain: `/ready` then says the node is draining;
-     - stopped in this order: `Admin`, the calls, the server, the client ids,
-       the retained messages, the store. `Admin` and the server share the one
-       `stop_bound`, so the whole still ends within systemd's 90 s;
-     - the unit has no `ExecReload`; add one, for the tokens;
-   - then a first compile in the private prefix, each test seen red once.
-   To check: that a WebSocket client is in the registry (`edge.cpp` passes it,
-   no test says so).
+   - **written** (`397983f`), not compiled: the root, `tools/lir_node.cpp`,
+     with the unit's `ExecReload` and the man page. How it is wired, and why, is
+     in the branch's design doc, "Code". Reading it found a removal of a
+     retained message that could outlive its request and reach the delivery
+     after the server had gone; `RetainedAdministration` now lets go of it, with
+     a test (`ARemovalThatOutlivesItTellsNobody`);
+   - **written** (`83da2f4`), not compiled: a test that a WebSocket client is listed;
+   - next, a first compile in the private prefix, each test seen red once.
 
 **The figures advert** (found 2026-12-23): on `develop`, `edge/server.cpp:106`
 says `retain_available: false` in `lir.figures`, though CONNACK has offered
@@ -268,7 +254,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | not built; after client-bounds | its suite, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `9986170` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `83da2f4` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
