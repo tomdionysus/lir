@@ -72,8 +72,8 @@ In short (the maintainer, 2026-11-19 and 20):
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
-5. **The storage audit is accepted** (2026-12-24, by the coordinator, who
-   sequences the fixes with the maintainer; no code changes until then). Read
+5. **The storage audit is accepted** (2026-12-24, by the coordinator). The
+   majority below is in hand; the capacity gap waits on Dagda. Read
    from `feature/admin-api` `7d2bb07` and Dagda `cbe0fbf78`, nothing run:
    - One node or many, no special node, no permanent role: met.
    - **Capacity, the real gap:** the retained and client id spaces are whole
@@ -82,23 +82,31 @@ In short (the maintainer, 2026-11-19 and 20):
      `Policy::replicas` is refused until it places holders
      (`dagda/heads/space.h:70`); its holder rule is written (Dagda
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
-   - **A write on one node:** majority is off on both spaces, so a write is
+   - **A write on one node (in hand):** `feature/majority`
+     (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`; no
+     commit yet). Majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
      with `RegisterOptions::majority` on both opens, at the 0.9.0 move: on
      Dagda's keep-both it counts the agreed members, and a cut-off node stays
      short however long it is alone (Dagda's word; at `cbe0fbf78` it still
      counted the active nodes). The maintainer has decided what a
-     cut-off side answers (Decisions, 2026-12-24). The plan, tests first, on the
-     keep-both branch:
+     cut-off side answers (Decisions, 2026-12-24). The plan, tests first; what
+     needs a cut-off node waits for keep-both's Dagda, which counts members:
      1. A retained write short of a majority is kept, not failed: today
         `RetainedSpace` counts it as failed and logs "was not written", which
         would be false. It needs its own count and words.
      2. A client id's claim short of a majority: the CONNECT is accepted, and
         the later claim ends the earlier connection at the heal.
+        `commit_claims()` refuses the whole batch on any unfinished commit;
+        only `short_of_majority` is to be accepted, with the version from
+        `evidence.written`. The claim made again, the refresh and the release
+        read the same evidence.
      3. Tests: each of the two on a cut-off node, then after the heal; and a
         write that finished is still read once its node is gone for good.
    - **Retiring** is local to each node; whether it needs restarts on the new
-     code is unchecked, and Dannan's to answer.
+     code is unchecked, and Dannan's to answer (`<name> retire NODE_ID` comes
+     in 0.16.0). Until a lost member is retired it keeps its place in the
+     majority's count.
    - **Wills** must not add to it: stored wills grow with clients, and Dagda's
      lease table holds 65,536 names for the cluster, so no
      lease per will, and no stored wills in an every-node space (agreed with
@@ -121,20 +129,20 @@ accepted: Dagda's `TODO/2026-12-24-keep-both-design-2.md`, on its
 
 | Space | Rule | Majority |
 |---|---|---|
-| Retained messages, client ids | `later_write_wins`, named at every open; no settle path | not asked |
+| Retained messages, client ids | `later_write_wins`, named at every open; no settle path | asked ("Resume here" 5) |
 | Wills (not built) | `keep_both`, Lir's proposal: a dropped will would leave no sign | asked |
 
 - Why the first two must name it: any node writes them with no condition
   (`retained.cpp:92-120`; `client_ids.cpp:122-162` on the branches), and one
   conflicted client id would refuse its whole commit, up to 1000 claims.
-- They ask no majority, so a node cut off alone still answers finished and
-  both sides of a split serve (Decisions, 2026-12-01).
-  `Registers::defaults()` asks none and will not.
+- They ask a majority, set alike on every node, as no head records it. A node
+  cut off alone answers `short_of_majority`: the write stands there, is owed to
+  the peers, and is served, so both sides of a split still serve (Decisions,
+  2026-12-01 and 2026-12-24). `Registers::defaults()` asks none.
 - Rolling upgrade: these two spaces open at once, and naming the rule for a
   space founded before 0.9.0 is accepted. A `keep_both` space is refused
   (`form_not_read`, retryable) until every member is on 0.9.0 or retired.
-- Wills ask through `heads::RegisterOptions::majority`, set alike on every
-  node, as no head records it; without it `held` is never more than 1. For
+- Wills ask the same way. For
   the redesign: what a CONNECT with a will gets on a node cut off alone (its
   put is kept, but answers `short_of_majority`), and how a put meeting
   another node's remove is settled.
