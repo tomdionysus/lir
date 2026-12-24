@@ -83,7 +83,7 @@ In short (the maintainer, 2026-11-19 and 20):
 
 Nothing is open with the maintainer from Lir. Their yes is still needed for
 every tag and release and for the standing cluster's upgrade. Hosted CI on
-`develop` was green on both architectures at its last code change (`588044e`).
+`develop` was green on both architectures at its last code change (`759e713`).
 
 Merging client ids, client-bounds and
 suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
