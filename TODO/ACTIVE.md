@@ -67,7 +67,22 @@ In short (the maintainer, 2026-11-19 and 20):
    <filter>` builds and runs; `api-red.sh <jobs> <round> <filter>` runs a red
    round and leaves the binary broken. (`/root/dagda-0160` will not do, its
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
-4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
+4. **In progress: the TLS group list** (the coordinator, 2026-12-24, from
+   Louhi's finding). `lir/edge/settings.cpp`, `classical_group_list`, on the
+   four branches with the adoption, makes `X25519MLKEM768:X25519:P-256`. On
+   OpenSSL 3.5 `:` leaves the three in one tuple, and a client that can do the
+   hybrid but sends an X25519 share first settles on plain X25519: seen on a
+   build node with OpenSSL 3.5.10's own server and client, and with `/`
+   before X25519 the same client got the hybrid while X25519-only and
+   P-256-only clients still connected. `mqtts` and `wss` only: the admin
+   listener lists the Suite's group alone, and `develop`, `main` and the
+   standing cluster name no groups. The mend is `/X25519:P-256`, which
+   Dannan's check of the list takes. Steps: a test with a real handshake, red
+   first, on `feature/dannan-0.15`; merge it into client-bounds, suback-bound
+   and admin-api; tell the coordinator, and in the same message that
+   admin-api is written and waits for the tags (an earlier one was dropped,
+   its inbox full).
+5. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
 Nothing is open with the maintainer from Lir. Their yes is still needed for
