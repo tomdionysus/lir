@@ -167,9 +167,12 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    first, in this order:
    - done: two ports in `lir::contract`, `connected_clients.h` and
      `retained_admin.h`, with their fakes (`test/fixtures/admin_ports.h`);
-   - the routes in `lir::admin`, on `dannan::admin::Api`: retained, then
-     clients, then nodes. Their tests drive a server on the loopback, as
-     Dannan's `admin_api_test.cpp` does;
+   - done, not compiled: the routes in `lir::admin`, on `dannan::admin::Api`
+     (retained, clients, nodes), and `contract/node_clients.h`. Their tests
+     drive a server on the loopback, as Dannan's `admin_api_test.cpp` does;
+   - next: `RetainedAdmin` over the space `broker::RetainedSpace` opens. To
+     settle first: a payload too large for its register is an object, so its
+     `size` needs Dagda to say an object's length without reading it;
    - the calls between nodes, registered by name through `Routes::add` in
      `spec.prepare`, on every node, before the node starts, and answered with
      `bind_deferred`. A call carries the raw query pairs and how many items
