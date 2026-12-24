@@ -84,10 +84,12 @@ In short (the maintainer, 2026-11-19 and 20):
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
    - **A write on one node (in hand):** `feature/majority`
      (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
-     written with its tests and docs, not compiled yet; queued for two cores. `lir/broker/majority.h` holds the
-     rule; both spaces answer `not_yet_safe()`. To run it: sync the tree to
-     `view/adopt` on node-c, `build/ci/majority-breaks.py` beside it, and
-     `build/ci/majority-tests.sh` (green, red three times, the suite once).
+     written with its tests and docs, not compiled yet; queued for two cores on
+     any machine. `lir/broker/majority.h` holds the
+     rule; both spaces answer `not_yet_safe()`. To run it: the tree is in
+     `view/adopt` on node-a, node-b and node-c (built only on node-c), its
+     prefix and `majority-breaks.py` beside it; `majority-tests.sh` there
+     configures if it must (green, red three times, the suite once).
      On `develop` majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
      with `RegisterOptions::majority` on both opens, at the 0.9.0 move: on
