@@ -199,13 +199,27 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      `docs/contract.md`), empty where not known. Filtering and order are the
      kit's `VectorSource`. The cluster's `id` is the service's name, `lir`, as
      the contract's example has it;
-   - then the root, `tools/lir_node.cpp`: `register_client_calls` in
-     `spec.prepare`; `NodeClientCalls` over `server->clients()` on every node,
-     admin listener or not, its deadline below `admin.deadline_ms`; a
-     `TokenStore` over `admin_tokens`, which on SIGHUP reads the configuration
-     again (`Program::settings()` is the start's) and keeps the tokens in force
-     when that fails. Stopped in this order: `Admin`, the calls, the server,
-     the client ids, the retained messages, the store;
+   - next, the root, `tools/lir_node.cpp`, as settled on 2026-12-24:
+     - `spec.prepare` also calls `register_client_calls`; `spec.unprepare`
+       stops and drops the store, as a node whose port is taken leaves it on a
+       Context that goes;
+     - `NodeClientCalls` over `server->clients()` on every node, admin listener
+       or not, since each answers for its own clients; a call to another node
+       takes 5 s, and never more than half of `admin.deadline_ms`, so a silent
+       node is named before the whole answer is late;
+     - the tokens: a `TokenStore` that reads the configuration again through a
+       `config::Reader` declared as the program's (`add_program_settings`,
+       `add_settings`, the same arguments), as `Program::settings()` is the
+       start's. SIGHUP calls `TokenVerifier::reload`; one that fails is logged
+       and the tokens in force stay. The verifier needs nothing of the node's,
+       so it lives as long as `main` and a late reload is harmless;
+     - `Admin` is made before the server starts, so a bad page stops the start
+       with no client served, and started after it. It is not stopped in the
+       drain: `/ready` then says the node is draining;
+     - stopped in this order: `Admin`, the calls, the server, the client ids,
+       the retained messages, the store. `Admin` and the server share the one
+       `stop_bound`, so the whole still ends within systemd's 90 s;
+     - the unit has no `ExecReload`; add one, for the tokens;
    - then a first compile in the private prefix, each test seen red once.
    To check: that a WebSocket client is in the registry (`edge.cpp` passes it,
    no test says so).
