@@ -87,15 +87,14 @@ In short (the maintainer, 2026-11-19 and 20):
      with `RegisterOptions::majority` on both opens, at the 0.9.0 move: on
      Dagda's keep-both it counts the agreed members, and a cut-off node stays
      short however long it is alone (Dagda's word; at `cbe0fbf78` it still
-     counted the active nodes). Waits on the maintainer, in the coordinator's
-     round: what a cut-off side answers. The plan, tests first, on the
+     counted the active nodes). The maintainer has decided what a
+     cut-off side answers (Decisions, 2026-12-24). The plan, tests first, on the
      keep-both branch:
      1. A retained write short of a majority is kept, not failed: today
         `RetainedSpace` counts it as failed and logs "was not written", which
         would be false. It needs its own count and words.
-     2. A client id's claim short of a majority: accept the CONNECT or refuse
-        it, as the maintainer decides. In a cluster of two with one node
-        down, every claim is short, so refusing means no client connects.
+     2. A client id's claim short of a majority: the CONNECT is accepted, and
+        the later claim ends the earlier connection at the heal.
      3. Tests: each of the two on a cut-off node, then after the heal; and a
         write that finished is still read once its node is gone for good.
    - **Retiring** is local to each node; whether it needs restarts on the new
@@ -551,6 +550,14 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-24, the maintainer, relayed by the coordinator) On a cut-off side:
+  a client id: "Accept the connection.", and the later claim ends the earlier
+  connection at the heal; a retained message is kept and marked "not yet
+  safe". Refusing would leave a two-node cluster with one node down taking no
+  client at all.
+- (2026-12-24, the maintainer, relayed by the coordinator) Dannan 0.16.0
+  waits for Dannan's placement design, so what Lir has waiting on 0.16.0
+  (the admin API, the guarded publish) waits longer.
 - (2026-12-24, the maintainer, relayed by the coordinator) "All projects that
   store data need to be: any number of nodes. nodes can come and go. nodes
   add redundancy and capacity. No node special, no (permanent) role special."
