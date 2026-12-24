@@ -50,9 +50,11 @@ In short (the maintainer, 2026-11-19 and 20):
    claim's text changed between them.
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
-3. The Tir Admin plugin's API: started, `feature/admin-api` (`863a91e`,
-   `../lir-wt-api`), cut from `feature/dannan-0.15` with the screens merged
-   in. No API code yet; the kit has been read (below).
+3. The Tir Admin plugin's API: in hand, `feature/admin-api`
+   (`../lir-wt-api`), cut from `feature/dannan-0.15` with the screens merged
+   in. The two ports and their fakes are written, then the retained routes
+   (`lir/admin/retained_routes.*`), whose test is next
+   (`lir/test/admin_retained_routes_test.cpp`). **None of it compiled.**
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -160,10 +162,11 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
 4. The API, on `feature/admin-api`, in a private prefix of Dannan's `develop`
    and Dagda's `feature/dannan-0160`. Merged after both are tagged. Tests
    first, in this order:
-   - two ports in `lir::contract`, each with a fake: the node's connections
-     (a page, one, end one) and the administration of retained messages (a
-     page, one, remove at a version);
-   - the routes in `lir::admin`, on `dannan::admin::Api`;
+   - done: two ports in `lir::contract`, `connected_clients.h` and
+     `retained_admin.h`, with their fakes (`test/fixtures/admin_ports.h`);
+   - the routes in `lir::admin`, on `dannan::admin::Api`: retained, then
+     clients, then nodes. Their tests drive a server on the loopback, as
+     Dannan's `admin_api_test.cpp` does;
    - the calls between nodes, registered by name through `Routes::add` in
      `spec.prepare`, on every node, before the node starts, and answered with
      `bind_deferred`. A call carries the raw query pairs and how many items
@@ -220,7 +223,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | not since the merge | cores, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `863a91e` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | past `863a91e` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
