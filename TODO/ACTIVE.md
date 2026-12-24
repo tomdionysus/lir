@@ -57,7 +57,10 @@ In short (the maintainer, 2026-11-19 and 20):
      Dannan's kit, which comes in Lugh's release on 0.16.0. Without it the
      node refuses the token the page would get. The page's half is
      `tir-admin-ui`'s (`lughSignInUrl`, `finishLughSignIn`); the merge does
-     not wait for it;
+     not wait for it. Lugh's develop (`04ec5b8`, in no release yet) can grant
+     the API's scopes, `lir:read`, `lir:admin` and `lir:<area>.write`, which
+     are the names Lir uses. They need an `api` application registered at Lugh
+     with `scope_prefix` `lir`: for the operator's guide when this is written;
    - after Dannan 0.16.0 and a Dagda on it are tagged: the pins, a package
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
