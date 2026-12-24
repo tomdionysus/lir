@@ -28,12 +28,18 @@ namespace {
 void answer(const kit::ListSpec<NodeFigures>& spec, const NodeRoutes::Read& read, const std::shared_ptr<kit::Call>& call) {
   std::string why;
   auto query = kit::list_query(spec.schema(), call->exchange()->query(), call->paging(), &why);
-  if (!query) return call->refuse(kit::Code::invalid(), why);
+  if (!query) {
+    call->refuse(kit::Code::invalid(), why);
+    return;
+  }
   read(call->executor(), [&spec, call, query = std::move(*query)](ClusterFigures figures) mutable {
     const bool agree = figures.limits_agree;
     const auto source = std::make_shared<kit::VectorSource<NodeFigures>>(spec, [nodes = std::move(figures.nodes)] { return nodes; });
     kit::read_page<NodeFigures>(spec, *source, std::move(query), call->executor(), [call, source, agree](std::optional<json::object> page, std::string) {
-      if (!page) return call->refuse(kit::Code::unavailable(), "the nodes could not be read");
+      if (!page) {
+        call->refuse(kit::Code::unavailable(), "the nodes could not be read");
+        return;
+      }
       (*page)["limits_agree"] = agree;
       call->respond(http::Status::ok, *page);
     });

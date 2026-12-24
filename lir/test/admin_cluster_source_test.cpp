@@ -103,7 +103,7 @@ TEST_F(AdminCluster, ANodeThatIsNoMemberIsNotListed) {
 }
 
 TEST_F(AdminCluster, TheListIsFilteredAndPagedByTheQuery) {
-  for (const uint8_t last : {1, 2, 3}) member(last, last == 2 ? "silent" : "present");
+  for (const uint8_t last : std::initializer_list<uint8_t>{1, 2, 3}) member(last, last == 2 ? "silent" : "present");
   const auto down = server.ask("GET", "/api/v1/cluster?filter%5Bstate%5D=down", "reader").object().at("items").as_array();
   ASSERT_EQ(down.size(), 1u);
   EXPECT_EQ(down.at(0).as_object().at("id").as_string(), id(2));

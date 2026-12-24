@@ -117,10 +117,16 @@ void answer_list(const kit::ListSpec<ClusterClient>& spec, NodeClients& clients,
   const auto& raw = call->exchange()->query();
   std::string why;
   auto query = kit::list_query(spec.schema(), raw, call->paging(), &why);
-  if (!query) return call->refuse(kit::Code::invalid(), why);
+  if (!query) {
+    call->refuse(kit::Code::invalid(), why);
+    return;
+  }
   const auto source = std::make_shared<MergedSource>(spec, clients, raw);
   kit::read_page<ClusterClient>(spec, *source, std::move(*query), call->executor(), [call, source](std::optional<json::object> page, std::string) {
-    if (!page) return call->refuse(kit::Code::unavailable(), "the clients could not be read");
+    if (!page) {
+      call->refuse(kit::Code::unavailable(), "the clients could not be read");
+      return;
+    }
     json::array unanswered;
     for (const auto& node : source->unanswered()) unanswered.emplace_back(json::string(node));
     (*page)["unanswered"] = std::move(unanswered);

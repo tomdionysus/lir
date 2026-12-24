@@ -49,10 +49,10 @@ std::optional<dannan::http::StaticSite> site_of(const AdminSettings& settings, d
 json::object manifest_of(const AdminSettings& settings, dannan::storage::FileSystem& files) {
   if (settings.ui.empty()) return {{"contract", 1}, {"version", settings.api.version}};
   const auto path = settings.ui / ".well-known" / "tir-admin.json";
-  const auto text = dannan::storage::read_whole(files, path);
-  if (!text) throw std::runtime_error("lir::edge::Admin: admin.ui: " + dannan::storage::describe(text.error()));
+  const auto read = dannan::storage::read_whole(files, path);
+  if (!read) throw std::runtime_error("lir::edge::Admin: admin.ui: " + dannan::storage::describe(read.error()));
   std::string why;
-  const auto parsed = json::parse(*text, &why);
+  const auto parsed = json::parse(read.value(), &why);
   if (!parsed || !parsed->is_object()) throw std::runtime_error("lir::edge::Admin: admin.ui: " + path.string() + " is not a manifest: " + why);
   return parsed->as_object();
 }

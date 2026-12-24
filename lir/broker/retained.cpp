@@ -352,7 +352,7 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     try {
       const auto publish = decode_retained(found.value, &out.publisher);
       out.size = payload_size(publish, !found.refs.empty());
-      out.qos = publish.qos;
+      out.qos = static_cast<uint8_t>(publish.qos);
     } catch (const dannan::net::DecodeError& error) {
       logger.warn("the retained message on " + topic + " is not one this node reads: " + error.what());
       return std::nullopt;
