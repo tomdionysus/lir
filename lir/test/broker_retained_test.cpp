@@ -461,6 +461,51 @@ TEST(Retained, AWriteOnACutOffNodeIsKeptAndNotYetSafe) {
   EXPECT_EQ(space.not_yet_safe(), 0u);
 }
 
+// The same of a payload kept as an object, whose copies are owed as well as
+// its register: both are counted, and both are safe after the heal.
+TEST(Retained, ALargePayloadOnACutOffNodeIsKeptAndNotYetSafe) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  auto& space = *cluster.retained[0];
+  space.retain(retained_of("t", "before"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
+  ASSERT_EQ(space.committed(), 1u);
+  cluster.nodes.network().partition({{0}, {1}});
+  const std::string large(100 * 1024, 'x');
+  space.retain(retained_of("big", large), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 2; }));
+  EXPECT_EQ(space.failed(), 0u);
+  EXPECT_EQ(space.not_yet_safe(), 2u);
+  Reading reading(cluster, space, "big");
+  ASSERT_TRUE(reading.ends());
+  const auto found = reading.messages();
+  ASSERT_EQ(found.size(), 1u);
+  EXPECT_EQ(text(found[0].payload), large);
+  cluster.nodes.network().heal();
+  Seen last;
+  EXPECT_TRUE(eventually(cluster, 1, "big", {{"big", large}}, &last)) << last["big"].size();
+  space.retain(retained_of("u", "after"), "writer");
+  EXPECT_TRUE(cluster.run([&] { return space.not_yet_safe() == 0; })) << space.not_yet_safe();
+  EXPECT_EQ(space.failed(), 0u);
+}
+
+// A payload whose message was replaced is no longer kept, so it is not
+// counted: only the two registers are.
+TEST(Retained, ALargePayloadReplacedOnACutOffNodeIsNotCounted) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  auto& space = *cluster.retained[0];
+  space.retain(retained_of("t", "before"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
+  ASSERT_EQ(space.committed(), 1u);
+  cluster.nodes.network().partition({{0}, {1}});
+  space.retain(retained_of("t", std::string(100 * 1024, 'x')), "writer");
+  space.retain(retained_of("t", "small"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 3; }));
+  EXPECT_EQ(space.failed(), 0u);
+  EXPECT_EQ(space.not_yet_safe(), 2u);
+}
+
 // A write that finished is held by a majority, so it is still read when the
 // node that took it goes, at once and for good.
 TEST(Retained, AWriteThatFinishedOutlivesItsNode) {

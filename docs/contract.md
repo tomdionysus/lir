@@ -131,11 +131,12 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   all the same: the message is kept and served there, and the CONNECT is
   accepted. Neither is safe until the others have it: if that node is lost
   for good first, so is the write. The node's log says when it starts to
-  keep such writes and when they are safe; no client is told. After the
+  keep such writes and when they are safe; no client is told, and a node
+  restarted in between does not say it again. After the
   split the others fetch them, the later retained message stands, and the
   later claim of a client id ends the earlier connection. A retained
-  payload past 64 KiB is the exception: a node that cannot place its copies
-  does not keep it, and logs that.
+  payload past 64 KiB is safe when its message is and a majority of the
+  nodes that are to keep the payload have it.
 - **Limits.** Each is told to the client where MQTT has a way to tell it:
   - a packet from a client, 1 MiB (`mqtt.maximum_packet_size`);
   - topic aliases on a connection, 64 (`mqtt.topic_alias_maximum`);

@@ -55,6 +55,8 @@ class RetainedSpace final : public contract::Retained {
     size_t read_tries = 3;
     std::chrono::milliseconds read_deadline{5000};
     std::chrono::milliseconds read_delay{500};
+    // Between two counts of the copies of payloads that are short of them.
+    std::chrono::milliseconds copies_delay{5000};
   };
 
   // `store` and `time` outlive it, and `executor`'s context, where every
@@ -67,8 +69,7 @@ class RetainedSpace final : public contract::Retained {
 
   // Opens or joins the space on this node, with Dagda's defaults (HLC
   // stamps, the tombstone window, every node) and a majority asked of each
-  // commit (majority.h), and posts what it came to
-  // to the executor. Until it has opened, a write fails and so does each try
+  // commit (majority.h), and posts what it came to to the executor. Until it has opened, a write fails and so does each try
   // of a read, all logged.
   void open(std::function<void(dagda::SpaceOpened)> done);
 
@@ -81,7 +82,9 @@ class RetainedSpace final : public contract::Retained {
   // Writes that stand on this node, and writes that failed (logged), since it
   // was made; and of the first, those no majority is known to hold yet: kept
   // and served here, and lost if this node goes for good before the others
-  // fetch them. Waits on nothing.
+  // fetch them. A payload kept as an object counts apart from its register,
+  // until Dagda says a majority of its set holds it and no copy is owed. The
+  // count starts again from 0 with the node. Waits on nothing.
   uint64_t committed() const noexcept;
   uint64_t failed() const noexcept;
   uint64_t not_yet_safe() const noexcept;
