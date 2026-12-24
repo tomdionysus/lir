@@ -53,7 +53,11 @@ In short (the maintainer, 2026-11-19 and 20):
    `c8c139a`), written, compiled and tested (`COMPLETED.md`, 2026-12-24); not
    merged. The design and its reasons are in the branch's
    `TODO/2026-12-23-admin-plugin.md`. Left:
-   - Lugh's sign-on on the page: not written, and it can be now;
+   - Lugh's sign-on, node and page together: waits for Lugh's verifier for
+     Dannan's kit, which comes in Lugh's release on 0.16.0. Without it the
+     node refuses the token the page would get. The page's half is
+     `tir-admin-ui`'s (`lughSignInUrl`, `finishLughSignIn`); the merge does
+     not wait for it;
    - after Dannan 0.16.0 and a Dagda on it are tagged: the pins, a package
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
