@@ -124,7 +124,7 @@ TEST(NodeClientCalls, TheNodeAskedFiltersSortsAndCuts) {
   };
   EXPECT_EQ(names(cluster.page(0, cluster.id(1), {}, 3)), (std::vector<std::string>{"a", "b", "c"}));
   EXPECT_EQ(names(cluster.page(0, cluster.id(1), {{"sort", "-client_id"}}, 2)), (std::vector<std::string>{"d", "client-1"}));
-  EXPECT_EQ(names(cluster.page(0, cluster.id(1), {{"client_id", "c"}})), (std::vector<std::string>{"c"}));
+  EXPECT_EQ(names(cluster.page(0, cluster.id(1), {{"filter[client_id]", "c"}})), (std::vector<std::string>{"c"}));
   // A field it does not know, as a node of another release may not.
   EXPECT_FALSE(cluster.page(0, cluster.id(1), {{"sort", "nothing"}}).has_value());
 }
