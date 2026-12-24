@@ -44,8 +44,10 @@ In short (the maintainer, 2026-11-19 and 20):
    builds and passes (`COMPLETED.md`). It is merged into
    `feature/client-bounds` (`40b50a4`) and `feature/suback-bound` (`c5bf494`),
    **neither compiled since**: each is built and its suite run once.
-2. The figures advert's mend, `feature/figures-retain`: queued for 2
-   cores on any node (claim name `advert`); never compiled.
+2. The figures advert's mend, `feature/figures-retain`: never compiled.
+   A session has one place in the queue, and a second wait replaces the first:
+   Lir's (2 cores, any node, claim name `branches`) serves 1, then this, the
+   claim's text changed between them.
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
 3. The Tir Admin plugin's API: can start, on a branch cut from
@@ -163,7 +165,7 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
 says `retain_available: false` in `lir.figures`, though CONNACK has offered
 retained messages since `039899e`, so `$lir/nodes/<id>` says it wrongly.
 `feature/figures-retain` (`../lir-wt-figures`) has the test (`e3ca39a`), then
-the line (`0b0c143`), **not yet built**; queued for 2 cores. In order: the
+the line (`0b0c143`), **not yet built**. In order: the
 test red at `e3ca39a`, green at `0b0c143`, the suite once, a squash merge, and
 hosted CI.
 
