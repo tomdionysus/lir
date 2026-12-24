@@ -91,8 +91,10 @@ In short (the maintainer, 2026-11-19 and 20):
      any machine. `lir/broker/majority.h` holds the
      rule; both spaces answer `not_yet_safe()`. To run it, in
      `/root/lir-work/view` on node-a, node-b or node-c:
-     `majority-prefix.sh` builds Dagda `31dd64440` into `prefix-31dd64440`,
-     then `majority-tests.sh` configures and builds `majority/` and runs it
+     `majority-tests.sh`, against the shared prefix
+     `/root/dagda-31dd64440/prefix` another session is installing (the
+     coordinator says when it is there; only if it cannot be, build one with
+     `majority-prefix.sh` and name it in `LIR_PREFIX`). It configures and builds `majority/` and runs it
      (green, red four times, the suite once).
      On `develop` majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
