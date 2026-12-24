@@ -3,7 +3,7 @@
 Status: approved by the coordinator (2026-12-11), 0x89 included, with the six
 points under "The review", and its bounds. Built and tested on
 `feature/client-ids` (`586f57e`; `COMPLETED.md`, 2026-12-11).
-For 0.3.0. Changes `lir/broker/client_ids.*` on `feature/client-ids`.
+For 0.4.0. Changes `lir/broker/client_ids.*` on `feature/client-ids`.
 
 ## The fault
 
@@ -174,7 +174,7 @@ Lir proposed 5000 claims and 4 MiB waiting; the coordinator lowered both
 (2026-12-11), since the last of those would wait about 5 s or more and be
 refused by the clock after waiting. The bounds are in point 7.
 
-Before 0.3.0 is tagged, the rows of 1, 100 and 1000 are measured once more on
+Before 0.4.0 is tagged, the rows of 1, 100 and 1000 are measured once more on
 three build machines with a disk each, with clients connected and publishing
 (the coordinator, 2026-12-11). Worst times above these reopen the defaults. It
 does not hold up the code.

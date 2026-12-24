@@ -1,0 +1,154 @@
+# Lir's admin API and Tir Admin plugin (2026-12-23)
+
+A design, before any code. It replaces "The status and admin dashboard" in
+`2026-11-20-rewrite-design.md` where the two differ. The contract is Tir
+Admin's: `../../tir-admin/docs/admin-api.md` (normative) and `plugins.md`,
+with the library `tir-admin-ui`. Read on 2026-12-23, as was Dannan's admin
+kit, on its `develop`, untagged; both may still move before 0.16.0.
+
+One set of screens has two entries, a standalone page and the plugin. It is
+optional: a node with no admin listener configured serves none of it.
+
+## Which noun each part is
+
+| Part | Built on | Lir's own |
+|---|---|---|
+| Listener, routes, static files, SPA fallback, TLS | Dannan's `http::Server`, `http::Router`, `http::StaticSite` | The settings' values |
+| Credentials, scopes, errors, CORS, deadlines, OpenAPI | Dannan's `admin::Api` | Lir's scope names |
+| Paging, sorting, filtering, cursors | Dannan's `admin::ListSpec`, `ListSource`, `page` | The fields of each list |
+| `whoami`, `cluster`, `node`, `/health`, `/ready`, and everything under `/api/v1/dannan/` | Dannan's kit | The checks `node` reports |
+| Each node's figures and limits | The `lir.figures` advert, on Dannan's roster | Nothing new: it is advertised today |
+| The clients connected now, and their subscriptions | Each node's own links, asked for by a Dannan call (`Routes::call`) | The message's body |
+| Retained messages | Dagda's register space `lir/retained` | Decoding the value |
+| Ending a client's connection | A Dannan call to the node that holds it | DISCONNECT 0x98 |
+| Clearing a retained message | A Dagda commit with `RegisterExpect::at(version)` | Telling live subscribers |
+| Who may sign on | A verifier behind the kit's port: Dannan's configured tokens, or Lugh's | Nothing |
+
+## The clients, from any node
+
+An administrator sees the whole cluster from whichever node answers.
+
+- The client-id registers are not the list. A register outlives its connection,
+  until its expiry (3 hours), because a disconnect writes nothing. It says who
+  last claimed an id, never that anyone is connected.
+- The node that answers asks every node in the roster, itself included, for one
+  page in the order and filter asked for, merges the pages and cuts one. The
+  cursor is the kit's: it resumes after a key, so it needs no state on any node.
+- A node that does not answer within the call's deadline is named in
+  `unanswered`, beside `items`. The list is then what the others hold, and the
+  screen says so. It is never shown as the whole.
+- A node that stops answering between two pages is named on each page it missed.
+  The cursor still holds, being a key and not a place in any node's list: the
+  others' clients are neither repeated nor missed. The clients of a node that
+  answers again are listed from the cursor on, and those before it stay missing,
+  as the earlier page said. So a list read to its end is whole only if no page
+  named a node.
+- A node of an earlier release has no handler for the call, and is named in
+  `unanswered` the same way.
+
+## Routes
+
+All under `/api/v1/`, beside the kit's own.
+
+| Route | Scope | Answer |
+|---|---|---|
+| `GET /nodes` | `lir:read` | Each Lir node's figures and limits, and whether the limits agree |
+| `GET /clients` | `lir:read` | Clients connected now, as above |
+| `GET /clients/{id}` | `lir:read` | One connection with its subscriptions; carries an ETag |
+| `DELETE /clients/{id}` | `lir:clients.write` | Ends it: 5.0 with DISCONNECT 0x98 (Administrative action), 3.x by closing |
+| `GET /retained` | `lir:read` | Topic, size, QoS, publisher, when written, when it expires; no payload |
+| `GET /retained/{id}` | `lir:read` | One of them, no payload; carries an ETag, the register's version |
+| `GET /retained/{id}/payload` | `lir:admin` | `{"payload_base64":"..."}`, with the same ETag |
+| `DELETE /retained/{id}` | `lir:retained.write` | Removes it, if the version still stands |
+
+- `lir:admin` includes the others.
+- A node: `id`, `connections`, `published_per_second`, `limits` (an object, the
+  advert's own names). The page also has `limits_agree`.
+- A client in the list: `id`, `client_id`, `node`, `address`,
+  `transport`, `protocol` (3.1, 3.1.1 or 5.0), `connected_unix_ms`,
+  `subscriptions` (a count). One client adds `filters`, each `filter` and `qos`.
+- A retained message: `id`, `topic`, `size`, `qos`, `publisher`,
+  `written_unix_ms`, `expires_unix_ms` (or `null`).
+- A client's `{id}` names the node and the connection, not the client id. A client
+  that reconnected is another connection, so an old page cannot end a new one.
+- Ending a connection does not ban the client: it may connect again at once.
+  The confirmation says so.
+- A retained message's `{id}` is its topic in base64url, opaque to a client. A
+  topic cannot be a path segment itself: `.` and `..` are topics, and a browser
+  takes them out of a path even percent-encoded. A topic longer than the
+  listener's request line allows is listed and cannot be opened.
+- The payload is a route of its own so that `lir:retained.write` alone can read
+  the ETag it clears with; the payload still needs `lir:admin`.
+- An error of Lir's own is `lir.<code>`. None is needed yet.
+
+## Screens
+
+1. Overview: the library's, with Dannan's partition and clock.
+2. Nodes: Lir's nodes (connections, messages a second, limits, disagreement
+   marked). Its own screen, as the library's Overview is whole and reads itself.
+3. Clients: the list, then one client with its subscriptions and "Disconnect".
+4. Retained: the list, found by topic, then one message and "Clear".
+5. Dannan's four, from `dannanRoutes("lir")`.
+
+Changed from the earlier design, with the reason:
+- No conformance screen: the figures are a release gate's result, not something
+  a running node can read.
+- Shared groups join when shared subscriptions are built.
+- `tir-admin-ui` replaces `@lugh/admin-ui`, which it took over.
+
+## Code
+
+- `lir::admin`: the routes, given `admin::Api&` and the ports it reads.
+- Two ports in `lir::contract`: the node's connections (page, one, end), with
+  the links behind it, and retained administration (page, one, remove at a
+  version). Each has a fake for tests.
+- `tools/lir_node.cpp` builds the server, the verifier and the routes, starts
+  them after the store and stops them first.
+- `ui/`: the route table, `main.tsx` and `plugin.tsx`, built by Vite on a build
+  node. The package installs the result; the directory served is a setting.
+
+## Tests, from this design
+
+- A client on each of three nodes is listed whole from any one of them, and
+  paged and sorted across them with none repeated or missed.
+- A node cut off is named in `unanswered`, and the rest are listed; cut off
+  between two pages, the others' clients are still each listed once.
+- A client on another node is ended with 0x98; a stale ETag ends nothing (412).
+- A retained message rewritten since it was read is not cleared (412).
+- A clear reaches a live subscriber, and a new subscriber gets nothing.
+- Every route refuses no credential (401) and a missing scope (403).
+- The screens, in both entries, against a stand-in of the API.
+
+## Settled (2026-12-23)
+
+The maintainer:
+1. The release: whichever is ready first. The plugin goes into 0.4.0 if it is
+   ready when wills are; if sooner, releasing it ahead of them is asked then.
+   No release is approved by this.
+2. A retained message's payload is read with `lir:admin` only, as it may hold
+   anything a client published. `lir:read` sees the rest.
+3. Limits are shown, never changed. They are each node's configuration, and a
+   change here would be lost, or disagree with the file, at the next restart.
+
+Dannan (its `develop` at `eb23c577`):
+- A hosted system registers a message by name before the node starts, and the
+  name gives the number. A request and its reply are two names:
+  `lir/clients` and `lir/clients-reply`, and the same for one connection and
+  for ending one. Every node registers them with the same rules.
+- The kit takes a bearer credential; 0.16.0 ships a verifier of configured
+  tokens, and Lugh writes its own.
+- The standalone page's password sign-on, which the maintainer asked for on
+  2026-11-20 beside Lugh's, is built once for every service, in Dannan's kit,
+  in 0.16.0 (the maintainer, 2026-12-23, relayed by the coordinator). Lir
+  writes none; its page gains the form when the kit has the route, and takes a
+  configured token until then.
+
+## Order
+
+1. Done: the decisions above; the routes and scopes, checked by Tir Admin
+   (2026-12-23) before a retained message was given an `{id}`.
+2. The API, on a feature branch, against a private prefix of Dannan's `develop`
+   and Dagda's `feature/dannan-0160`. It is cut from the 0.15.0 adoption, so
+   that has to compile first.
+3. Done, 2026-12-23: the screens, tested against the stand-in only.
+4. Merged once Dannan 0.16.0 and Dagda's release on it are tagged.

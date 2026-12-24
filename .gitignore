@@ -13,3 +13,4 @@ CLAUDE.local.md
 .basemind/
 .DS_Store
 /.cache/
+/ui/node_modules/
