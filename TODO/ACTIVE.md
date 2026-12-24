@@ -83,11 +83,21 @@ In short (the maintainer, 2026-11-19 and 20):
      (`dagda/heads/space.h:70`); its holder rule is written (Dagda
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
    - **A write on one node:** majority is off on both spaces, so a write is
-     lost if its node goes for good before a peer fetches it. `majority`
-     alone does not close it at `cbe0fbf78`: it counts the active nodes, so a
-     cut-off node is its own majority (Dagda's `docs/guide/leases.md:129`).
-     The ruling is that it counts the agreed members; the coordinator has
-     asked Dagda whether keep-both does. No fix is planned until it answers.
+     lost if its node goes for good before a peer fetches it. It closes
+     with `RegisterOptions::majority` on both opens, at the 0.9.0 move: on
+     Dagda's keep-both it counts the agreed members, and a cut-off node stays
+     short however long it is alone (Dagda's word; at `cbe0fbf78` it still
+     counted the active nodes). Waits on the maintainer, in the coordinator's
+     round: what a cut-off side answers. The plan, tests first, on the
+     keep-both branch:
+     1. A retained write short of a majority is kept, not failed: today
+        `RetainedSpace` counts it as failed and logs "was not written", which
+        would be false. It needs its own count and words.
+     2. A client id's claim short of a majority: accept the CONNECT or refuse
+        it, as the maintainer decides. In a cluster of two with one node
+        down, every claim is short, so refusing means no client connects.
+     3. Tests: each of the two on a cut-off node, then after the heal; and a
+        write that finished is still read once its node is gone for good.
    - **Retiring** is local to each node; whether it needs restarts on the new
      code is unchecked, and Dannan's to answer.
    - **Wills** must not add to it: stored wills grow with clients, and Dagda's
