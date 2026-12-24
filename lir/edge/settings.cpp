@@ -44,8 +44,9 @@ inline constexpr RelaxationName client_certificate{"mqtt.client_certificate", "a
 // The admin listener's own: browsers do not take a post-quantum certificate yet.
 inline constexpr RelaxationName admin_certificate{"admin.certificate", "a classical certificate of the admin listener, for browsers"};
 
-// Listed after the Suite's own, so a client that has both takes the Suite's.
-inline constexpr const char* classical_group_list = ":X25519:P-256";
+// Listed after the Suite's own. The groups are a tuple of their own ("/"): a
+// client that has both is asked for the Suite's, whichever share it sent first.
+inline constexpr const char* classical_group_list = "/X25519:P-256";
 inline constexpr const char* classical_signature_list = ":ECDSA+SHA256:ECDSA+SHA384:ed25519";
 
 // The flag and the variable made from the key, by docs/config.md's rule.
