@@ -187,25 +187,39 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      a `Verifier&`, the `Context&`, `Node::votes`, `clock_offset_bound`,
      `RetainedAdmin&` (`broker/retained_admin.h`), `NodeClients&`,
      `Views::figures`, `readiness`, `TimeSource&`, `WallClock&`, `FileSystem&`.
-     The page's directory: its `.well-known/tir-admin.json` is the manifest
-     `Common` takes as an object; the one `StaticSite` is `Common`'s module
-     under `/admin/` (CORS) and answered at every other path (none, its
-     `spa_fallback` on, as the page's own routes are paths), after the Api's
-     routes. The router's first match wins, so a catch-all would take a missing
-     `/api/` path from the Api's fallback: `Admin` refuses those itself with
-     `Api::refuse`, 404 `not_found`. Tests first: a path
-     missing under `/api/v1/` answers the kit's 404 with the page mounted; the
-     manifest's entry is served, with CORS for a listed origin; no page, API
-     alone; each of Lir's routes is there; stop ends an open stream;
-   - `ui/vite.config.ts` names the manifest's entry `/admin/plugin-<hash>.js`;
-   - `/api/v1/cluster`: a `ListSource<ClusterMember>` over `Nodes::members()`,
-     `active()` and the votes (`up` heard of, `leaving` by its vote, `down`
-     otherwise; `joining` never). A member's Lir version is advertised nowhere:
-     add `version` to `lir.figures` (additive), empty where not known. It reads
-     `Views::figures`, which answers later, so it is a source of its own
-     (`admin/cluster_source.*`), its filtering and order the kit's
-     `VectorSource`. Dannan's `NodeConfig` has no cluster id: find what the
-     admin contract means by the cluster's `id` before giving one;
+     With `admin.ui`: `Admin` reads its `.well-known/tir-admin.json` once at
+     construction (`storage::read_whole`), refuses to start on one that does
+     not parse, and gives it to `Common` as the manifest; one `StaticSite`
+     (`immutable_prefix` `/assets/`, `spa_fallback` on) is `Common`'s module
+     under `/admin/`. **The standalone page is served there too**, not at `/`:
+     Vite's `base` and the router's `basename` are `/admin`, so the kit's one
+     route serves the page, its own paths and its files, and `/` is an open
+     route that redirects to `/admin/`. A catch-all at `/` would take a missing
+     `/api/` path, and make another method on one a 405, before the Api's
+     fallback. Without `admin.ui` the manifest is `contract` and `version`
+     alone. `/ready` is ready while the node's health is `ready` or `degraded`,
+     and says why in a fixed sentence, never a check's reason (the route is
+     open); `/api/v1/node` carries the reasons. `stop`: `http::Server::stop`,
+     then the listener's `close_all` after a `stop_bound` (5 s), as the server
+     itself waits for an answer in flight. Tests first: a path missing under
+     `/api/v1/` answers the kit's 404 with the page served; a page's own path
+     answers the page; the manifest's entry is served, with CORS for a listed
+     origin; no page, API alone; each of Lir's routes is there; stop ends a
+     request still held. For them: `run_in_real_time` moves out of
+     `edge_server_test.cpp` into a fixture, and `AdminServer::ask`'s request
+     becomes a function both use;
+   - `ui/vite.config.ts`: `base` `/admin/` for the page, the manifest's entry
+     `/admin/plugin-<hash>.js`; `ui/src/main.tsx`: `basename` `/admin`;
+   - `/api/v1/cluster`: `admin/cluster_source.*`, a `ListSource<ClusterMember>`
+     whose states are `DannanRoutes::members()`'s, so it never disagrees with
+     `/api/v1/dannan/members`: `present` is `up`, `draining` is `leaving`,
+     `silent` and `departed` are `down` (the contract's own mapping). The
+     address is the record's `host:port`; the version comes from
+     `Views::figures` (`NodeFigures::version`, last member), advertised as
+     `version` in `lir.figures` by `edge::Server::tick` (additive;
+     `docs/contract.md`), empty where not known. Filtering and order are the
+     kit's `VectorSource`. The cluster's `id` is the service's name, `lir`, as
+     the contract's example has it;
    - then the root, `tools/lir_node.cpp`: `register_client_calls` in
      `spec.prepare`; `NodeClientCalls` over `server->clients()` on every node,
      admin listener or not, its deadline below `admin.deadline_ms`; a
