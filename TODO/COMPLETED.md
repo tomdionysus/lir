@@ -11,6 +11,39 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-24: the admin API is written and passes, on `feature/admin-api`, not merged
+
+At `c8c139a`, against a private prefix of Dannan `e48f8793` (0.16.0, untagged)
+and Dagda `c32134309`, on node-d, 2 cores, release, warnings as errors.
+
+| | Result |
+|---|---|
+| Suite, once, at `e0b70dd` | 457 run, 456 passed, 1 failed, 6 disabled |
+| The one failed, mended in `c8c139a` | red with the filter broken, then green |
+| The admin tests, 97, after the mend | 97 passed |
+| The page | 28 of 28, each new test seen red; it builds |
+
+The suite was not run again after `c8c139a`, which changes one line of one
+test. That test, `NodeClientCalls.TheNodeAskedFiltersSortsAndCuts`, asked for
+`client_id=c`; the admin kit names a filter `filter[client_id]` and passes over
+a name it does not know. Its red run had not shown this, as the break failed
+the same line: a test is seen green on whole code before its red run counts.
+
+The 85 new C++ tests were each seen red for their own reason (rounds A to E of
+`build/ci/api-breaks.py`).
+
+Faults in Lir found on the way, all mended:
+- every `GET /clients` leaked, which also held a node's stop (`4adfd1f`);
+- the request head was too small for the longest cursor, 768 KiB now
+  (`4adfd1f`);
+- a removal of a retained message could outlive its request and reach the
+  delivery after the server had gone (`397983f`).
+
+Faults in the tests: two in `4adfd1f`; `SystemViews.ANodeLeavingEmptiesItsTopicsAndRejoiningFillsThem`
+(`089d94f`), which restarted a node at one simulated instant, told by Dannan's
+develop as `changed` (why it passed on 0.15.0 was not looked into); and a
+fixture that ended its client calls after its nodes (`e0b70dd`).
+
 ## 2026-12-24: the figures advert says retained messages are available
 
 `lir.figures` said `retain_available: false`, though CONNACK has offered

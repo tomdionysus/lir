@@ -49,42 +49,20 @@ In short (the maintainer, 2026-11-19 and 20):
    name each wait for the step it serves.
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
-3. The Tir Admin plugin's API: in hand, `feature/admin-api`
-   (`../lir-wt-api`), cut from `feature/dannan-0.15` with the screens merged
-   in. Written: three ports and their fakes, and every route
-   (`lir/admin/*_routes.*`) with its tests on a loopback server
-   (`lir/test/fixtures/admin_server.h`); `GET /nodes` reads
-   `Views::figures`. All three adapters too: `broker/retained_admin.*`
-   (`2dee41b`), `broker/client_registry.*` (`6101684`) and
-   `admin/node_client_calls.*` (`6bae677`). `admin/cluster_source.*` is
-   written and each node advertises its version (`07fcb61`). The listener,
-   `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
-   are written, and the password sign-on, node and page (`368e3f7`).
-   **It compiles** (2026-12-24, warnings as errors; tip `e0b70dd`),
-   against a private prefix of Dannan `e48f8793` and Dagda `c32134309`, on
-   every node in `/root/lir-work/p0160/prefix/usr`; the source and the build
-   are on node-d, `lir-src` and `lir-build` beside it, built by
-   `build/ci/api-build.sh`. (`/root/dagda-0160` will not do, its Dannan is
-   older, and is not Lir's to move.) An error in Dagda goes to Dagda.
-   The page: 28 of 28, each new test seen red, and it builds.
-   The first run of its C++ tests found four failures, all mended (`4adfd1f`):
-   a leak of every `GET /clients`, which also held a node's stop; a request
-   head too small for the longest cursor (768 KiB now); and two tests' own
-   faults. A fifth, `SystemViews.ANodeLeavingEmptiesItsTopicsAndRejoiningFillsThem`,
-   was the test's too (`089d94f`): it restarted node 2 at one simulated instant,
-   which Dannan's develop tells as `changed`, not as `left` and `joined`, as
-   its contract says, and the figures were the same, so there was nothing to
-   publish. The node now stays away past `dead_after`. Why it passed on 0.15.0
-   was not looked into. `*Admin*:EdgeServer*:*WebSocket*:SystemViews*` and
-   the retained tests of the admin port have all passed, over several runs.
-   Its 85 new C++ tests have each been seen red for their own reason
-   (2026-12-24, rounds A to D of `build/ci/api-breaks.py`, one process a
-   test, run by `build/ci/api-red.sh <jobs> <round> <filter>` on node-d,
-   which leaves the sources whole and the binary broken). They found one
-   fault, a fixture's (`e0b70dd`).
-   Next, in order: the suite once, on an unbroken build; a package build;
-   Lugh's sign-on on the page.
-   `build/ci/api-tests.sh <jobs> <filter>` builds and runs unbroken.
+3. The Tir Admin plugin's API: `feature/admin-api` (`../lir-wt-api`, tip
+   `c8c139a`), written, compiled and tested (`COMPLETED.md`, 2026-12-24); not
+   merged. The design and its reasons are in the branch's
+   `TODO/2026-12-23-admin-plugin.md`. Left:
+   - Lugh's sign-on on the page: not written, and it can be now;
+   - after Dannan 0.16.0 and a Dagda on it are tagged: the pins, a package
+     build (none is made on an untagged pin), the merge, and its first hosted
+     CI run.
+   To run it again: a private prefix of Dannan `e48f8793` and Dagda
+   `c32134309` is on every build node in `/root/lir-work/p0160/prefix/usr`;
+   source and build are beside it on node-d. `build/ci/api-tests.sh <jobs>
+   <filter>` builds and runs; `api-red.sh <jobs> <round> <filter>` runs a red
+   round and leaves the binary broken. (`/root/dagda-0160` will not do, its
+   Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -184,45 +162,7 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    2026-12-23), whose route is on Dannan's `develop`; Lir's side is
    written ("Resume here" 3). Lugh's sign-on on the
    page is not written either.
-4. The API, on `feature/admin-api`, in a private prefix of Dannan's `develop`
-   and Dagda's `feature/dannan-0160`. Merged after both are tagged. Tests
-   first, in this order:
-   - done: two ports in `lir::contract`, `connected_clients.h` and
-     `retained_admin.h`, with their fakes (`test/fixtures/admin_ports.h`);
-   - done: the routes in `lir::admin`, on `dannan::admin::Api`
-     (retained, clients, nodes), and `contract/node_clients.h`. Their tests
-     drive a server on the loopback, as Dannan's `admin_api_test.cpp` does;
-   - done: `RetainedAdmin` over `broker::RetainedSpace`, with
-     `broker_retained_admin_test.cpp` (Decisions, 2026-12-24, on `size`);
-   - done: `ConnectedClients`, as `broker::ClientRegistry`, which
-     each `broker::Link` enters and leaves; `edge::Server::clients()`;
-   - done: `NodeClients`, as `admin::NodeClientCalls` over
-     Dannan's calls, with `admin_node_client_calls_test.cpp`;
-   - the settings are written with their tests (`edge/settings.*`; the timing
-     keys in milliseconds, `_ms`, as Dannan settled on 2026-12-24);
-   - **written** (`c086202`): `lir::edge::Admin` (`edge/admin.*`),
-     its ten tests (`edge_admin_test.cpp`) and two fixtures
-     (`http_ask.h`, `real_time.h`); the page's `base` and `basename`
-     `/admin/`; a client's `{id}` as `<node>_<connection>`. The reasons are in
-     the branch's `TODO/2026-12-23-admin-plugin.md`, "Code";
-   - **written** (`07fcb61`): `/api/v1/cluster`, `admin/cluster_source.*`, a `ListSource<ClusterMember>`
-     whose states are `DannanRoutes::members()`'s, so it never disagrees with
-     `/api/v1/dannan/members`: `present` is `up`, `draining` is `leaving`,
-     `silent` and `departed` are `down` (the contract's own mapping). The
-     address is the record's `host:port`; the version comes from
-     `Views::figures` (`NodeFigures::version`, last member), advertised as
-     `version` in `lir.figures` by `edge::Server::tick` (additive;
-     `docs/contract.md`), empty where not known. Filtering and order are the
-     kit's `VectorSource`. The cluster's `id` is the service's name, `lir`, as
-     the contract's example has it;
-   - **written** (`397983f`): the root, `tools/lir_node.cpp`,
-     with the unit's `ExecReload` and the man page. How it is wired, and why, is
-     in the branch's design doc, "Code". Reading it found a removal of a
-     retained message that could outlive its request and reach the delivery
-     after the server had gone; `RetainedAdministration` now lets go of it, with
-     a test (`ARemovalThatOutlivesItTellsNobody`);
-   - **written** (`83da2f4`): a test that a WebSocket client is listed;
-   - next, a first compile in the private prefix, each test seen red once.
+4. The API: "Resume here" 3.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.4.0, before the claim board moves to it (the maintainer, 2026-12-15,
@@ -259,7 +199,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/client-bounds`, the adoption merged in | `40b50a4` | 382 of 382, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | 373 of 373, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `e0b70dd` | builds; its tests pass, each seen red; suite and package to come | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `c8c139a` | 456 of 457, 2026-12-24, the one mended and green since | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
