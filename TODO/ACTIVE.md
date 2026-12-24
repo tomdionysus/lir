@@ -60,6 +60,9 @@ In short (the maintainer, 2026-11-19 and 20):
    written and each node advertises its version (`07fcb61`). The listener,
    `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
    are written; the tip is `80b8803`. **None of it compiled, no test seen red.**
+   The prefix is building on node-a since 06:21Z, 2026-12-24 (2 cores, claim
+   `prefix`, `/root/lir-work/p0160`: Dannan `e48f8793`, Dagda `c32134309`;
+   the branch's source is in `lir-src` beside them, `80b8803`).
    Next: a first compile, in a private prefix of Dannan's `develop` and
    Dagda's `feature/dannan-0160`. Dagda's own prefix (`/root/dagda-0160` on
    every build node) will not do: its Dannan is `5ad4c7ea`, before
