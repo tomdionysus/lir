@@ -72,14 +72,23 @@ In short (the maintainer, 2026-11-19 and 20):
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
-5. **In progress:** a paper audit, from the code, against the maintainer's
-   order of 2026-12-24 (Decisions), asked for by the coordinator: each gap,
-   where it is, what it would take, what it waits on (Dannan's Admission,
-   0.15.0, or its placement with transfer, 0.17.0), and whether 0.4.0 adds
-   one. No code changes for it: the coordinator sequences those with the
-   maintainer. To answer it: what Lir keeps is two Dagda register spaces
-   (`lir/broker/client_ids.cpp`, `retained.cpp`) and payload objects, so the
-   question is mostly how Dagda copies heads, CONTROL and DATA.
+5. **The storage audit is sent** (2026-12-24, to the coordinator, who
+   sequences the fixes with the maintainer; no code changes until then). Read
+   from `feature/admin-api` `7d2bb07` and Dagda `cbe0fbf78`, nothing run:
+   - One node or many, no special node, no permanent role: met.
+   - **Capacity, the real gap:** the retained and client id spaces are whole
+     on every node (`Registers::defaults()`, `lir/broker/retained.cpp:403`,
+     `client_ids.cpp:458`), and both grow with use. Waits on Dagda:
+     `Policy::replicas` is refused until it places holders
+     (`dagda/heads/space.h:70`). Large payloads are placed on 3 nodes: met.
+   - **A write on one node:** majority is off on both spaces, so a write is
+     lost if its node goes for good before a peer fetches it. Decide with
+     keep-both, after Dagda 0.9.0's tag.
+   - **Retiring** is local to each node; whether it needs restarts on the new
+     code is unchecked, and Dannan's to answer.
+   - **Wills** must not add to it: stored wills grow with clients, and Dagda's
+     lease table holds 65,536 names for the cluster, so weigh one lease per
+     node against one per will.
 
 Nothing is open with the maintainer from Lir. Their yes is still needed for
 every tag and release and for the standing cluster's upgrade. Hosted CI on
@@ -532,7 +541,11 @@ What Lir owes others:
   add redundancy and capacity. No node special, no (permanent) role special."
   The coordinator's reading: one node or many; joining and leaving with no
   refound and no outage; data spread over subsets of nodes, not whole on
-  every node; a role any node can take over is fine.
+  every node; a role any node can take over is fine. The maintainer's
+  clarification the same day: "there are valid cases for full replication."
+  A whole copy on every node is right for small data every node reads
+  (catalogues, settings); data that grows with people, content or traffic
+  must be able to spread.
 - (2026-12-24, Lir) A retained payload kept as an object has its length
   recorded in its register, in the payload's place; one written before that
   says `null` in the admin API. Reason: Dagda gives no object's length without
