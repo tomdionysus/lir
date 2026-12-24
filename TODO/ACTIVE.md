@@ -87,14 +87,14 @@ In short (the maintainer, 2026-11-19 and 20):
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
    - **A write on one node (in hand):** `feature/majority`
      (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
-     written with its tests and docs, not compiled yet; queued for two cores on
-     any machine. `lir/broker/majority.h` holds the
+     written with its tests and docs; its first two builds stopped on
+     compile errors, both mended (`5e655ae`), no test run yet; queued for two
+     cores on any machine. `lir/broker/majority.h` holds the
      rule; both spaces answer `not_yet_safe()`. To run it, in
      `/root/lir-work/view` on any build node:
-     `majority-prefix.sh` builds Dagda `31dd64440` on Dannan 0.15.0 into
-     `prefix-31dd64440/usr` (no shared one is coming; afterwards copy it to
-     all four build nodes and send the coordinator its path), then
-     `majority-tests.sh`. It configures and builds `majority/` and runs it
+     `majority-tests.sh`, against `prefix-31dd64440/usr` there (Dagda
+     `31dd64440` on Dannan 0.15.0, built by `majority-prefix.sh`; on node-a,
+     node-b and node-c, owed to node-d, which does not answer). It configures and builds `majority/` and runs it
      (green, red four times, the suite once).
      On `develop` majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
