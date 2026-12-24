@@ -113,12 +113,12 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
         // With fewer copies than asked it stands here, as the register does,
         // and Dagda owes the rest.
         if (evidence.acknowledged() == 0) return self->finish(topic, false, "its payload's object was not written");
-        const auto owed = evidence.met ? std::nullopt : std::optional(evidence.id);
+        const auto uncopied = evidence.met ? std::nullopt : std::optional(evidence.id);
         auto& pending = self->queues.at(topic).front();
         auto bare = pending.publish;
         bare.payload.clear();
         try {
-          self->commit(topic, {dagda::heads::RegisterOp::put(topic, encode_retained(bare, pending.publisher), {evidence.id}, pending.expires_ns)}, owed);
+          self->commit(topic, {dagda::heads::RegisterOp::put(topic, encode_retained(bare, pending.publisher), {evidence.id}, pending.expires_ns)}, uncopied);
         } catch (const std::invalid_argument& error) {
           self->finish(topic, false, error.what());
         }
@@ -130,10 +130,10 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     }
   }
 
-  // `owed` is the payload's object, when it has fewer copies than asked.
-  void commit(const std::string& topic, std::vector<dagda::heads::RegisterOp> ops, std::optional<dagda::ObjectId> owed = std::nullopt) {
+  // `uncopied` is the payload's object, when it has fewer copies than asked.
+  void commit(const std::string& topic, std::vector<dagda::heads::RegisterOp> ops, std::optional<dagda::ObjectId> uncopied = std::nullopt) {
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, topic, owed](dagda::RegisterEvidence evidence) {
+    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, topic, uncopied](dagda::RegisterEvidence evidence) {
       switch (self->safety.ended(evidence, 1)) {
         case NotYetSafe::Turned::unsafe:
           self->logger.warn("retained messages are kept on this node and not yet safe: " + evidence.mutation.why);
@@ -144,7 +144,7 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
         case NotYetSafe::Turned::no:
           break;
       }
-      if (stands(evidence.mutation)) self->owe(topic, owed);
+      if (stands(evidence.mutation)) self->owe(topic, uncopied);
       self->finish(topic, stands(evidence.mutation), evidence.mutation.why);
     });
   }
