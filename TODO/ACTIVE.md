@@ -129,8 +129,7 @@ find it before the installed packages. Left to do:
 1. suback-bound: its suite once (client-bounds has passed). The slow-peer
    tests (`Delivery.ASlowPeerIsNamed`,
    `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`) are on suback-bound.
-2. What the status topics say on a clean peer stop.
-3. Random ids (`client_ids.cpp`, `link.cpp`) still use `RandomId::random()`;
+2. Random ids (`client_ids.cpp`, `link.cpp`) still use `RandomId::random()`;
    the injected `random(crypto::Entropy&)` is an IoC finding.
 `debian/` and the workflows keep the old pins until the tags. Upstream's
 exact sources are in `build/ref/`, untracked.

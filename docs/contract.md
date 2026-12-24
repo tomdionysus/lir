@@ -111,7 +111,12 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   event is published by the node that saw it. No node publishes for
   another (`TODO/2026-11-22-system-topics.md`, built on `develop`). The
   views sent at SUBSCRIBE carry RETAIN 1 though Lir stores nothing for
-  them.
+  them. A node stopped cleanly withdraws its figures first, so its
+  `$lir/nodes/<id>` empties and `$lir/cluster` stops counting it once peers
+  hear that. `$dannan/nodes/<id>` empties, and `$dannan/roster/left` is sent,
+  only when the node has been unheard for Dannan's active window (30 s by
+  default), as after a crash; a crashed node's figures stay as long. No topic
+  says that a node is stopping, or tells a clean stop from a crash.
 - **Delivery**, at QoS 0, which is all the broker serves yet: at most once,
   and in order from any one node. No order holds between messages published
   on different nodes. Nothing is replayed: a message is lost to a node that

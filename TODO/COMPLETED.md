@@ -11,6 +11,16 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-24: what the status topics say on a clean peer stop
+
+Read in the code, Lir's and Dannan 0.15.0's; not measured. Dannan 0.15.0's
+leave notice gives up the stopping node's vote and does not take it off the
+active roster, so the adoption changes nothing on Lir's topics:
+`$lir/nodes/<id>` empties when the figures' withdrawal arrives,
+`$dannan/nodes/<id>` after the active window, as after a crash. Written in
+`docs/contract.md`. Lir publishes no topic for the vote or the partition
+reading, and none was asked for.
+
 ## 2026-12-24: client-bounds passes on the adoption, not merged
 
 `feature/client-bounds` at `40b50a4`, on the same private prefix (Dannan
