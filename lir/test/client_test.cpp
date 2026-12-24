@@ -51,8 +51,9 @@ class Broker {
     std::array<uint8_t, 4096> buffer{};
   };
 
-  Broker(boost::asio::io_context& io, mqtt::Version version, std::shared_ptr<dannan::listen::Certificates> certificates = {})
-      : _version(version), _listener(io, config(std::move(certificates))) {
+  Broker(boost::asio::io_context& io, mqtt::Version version, const dannan::contract::TimeSource& time,
+         std::shared_ptr<dannan::listen::Certificates> certificates = {})
+      : _version(version), _listener(io, config(std::move(certificates)), &time) {
     _listener.start(io.get_executor(), [this](std::shared_ptr<dannan::listen::Stream> stream) {
       auto session = std::make_shared<Session>();
       session->stream = std::move(stream);
@@ -79,6 +80,7 @@ class Broker {
     dannan::listen::ListenerConfig out;
     out.name = "broker";
     out.host = "127.0.0.1";
+    if (certificates) out.tls.tuning = dannan::test::classical_tuning();
     out.certificates = std::move(certificates);
     return out;
   }
@@ -110,7 +112,7 @@ class ClientTest : public ::testing::Test {
  protected:
   void make(mqtt::Version version = mqtt::Version::v5, std::shared_ptr<dannan::listen::Certificates> certificates = {}) {
     _version = version;
-    broker = std::make_unique<Broker>(io, version, std::move(certificates));
+    broker = std::make_unique<Broker>(io, version, time, std::move(certificates));
     config.host = "127.0.0.1";
     config.port = broker->port();
     config.version = version;
@@ -731,7 +733,7 @@ TEST_F(ClientTest, TlsWithoutATrustOrItsAlgorithmsIsRefusedAtConstruction) {
   untrusting.tls = Tls{"", "", "", "", dannan::test::suite_tuning()};
   EXPECT_THROW(Client(io.get_executor(), untrusting, time, dannan::status::ScopedLogger(sink, "x")), std::invalid_argument);
   ClientConfig untuned;
-  untuned.tls = Tls{"/nonexistent/trust.pem", "", "", ""};
+  untuned.tls = Tls{"/nonexistent/trust.pem", "", "", "", {}};
   EXPECT_THROW(Client(io.get_executor(), untuned, time, dannan::status::ScopedLogger(sink, "x")), std::invalid_argument);
 }
 

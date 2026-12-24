@@ -144,20 +144,20 @@ TEST(EdgeServer, ARefusedClassicalCertificateStopsTheStart) {
   ASSERT_EQ(std::system(command.c_str()), 0);
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
-  // Its node takes one server at a time.
-  cluster.stop_server(0);
+  // A node hosts one server in its life, so each starts on a node just restarted.
+  cluster.nodes.host = [](size_t, dannan::Node&, bool) {};
   ServerConfig config;
   config.mqtt = Endpoint{"127.0.0.1", 0, std::nullopt};
   config.mqtts = Endpoint{"127.0.0.1", 0, dannan::listen::CertificatePaths{certificate, key, {}}};
   config.tls = dannan::test::classical_tuning();
   const auto start = [&] {
+    cluster.nodes.restart(0);
     cluster.servers[0] = std::make_unique<Server>(cluster.world.io, cluster.nodes.node(0).context(), cluster.retained, cluster.client_ids,
                                                   cluster.authenticator, config, cluster.time);
     cluster.servers[0]->start();
   };
   config.tls.classical.certificate->refuse = true;
   EXPECT_THROW(start(), std::runtime_error);
-  cluster.servers[0].reset();
   config.tls.classical.certificate->refuse = false;
   ASSERT_NO_THROW(start());
   EXPECT_NE(cluster.servers[0]->tls_port(), 0);

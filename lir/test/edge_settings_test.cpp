@@ -19,6 +19,7 @@
 #include "dannan/crypto/suite.h"
 #include "dannan/test/fixtures/cluster_key.h"
 #include "dannan/test/fixtures/recording_sink.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 #include "lir/edge/settings.h"
 
 // lir-node's settings (Dannan's docs/config.md): its listeners named as every
@@ -132,9 +133,17 @@ TEST(EdgeSettings, TheStoreNeedsAClusterKeyAndADataPathItsLimit) {
   EXPECT_THROW(store_options(nowhere, node_of(nowhere)), config::ConfigError);
 }
 
+// The lists a Suite gives; TlsAlgorithms' own are empty.
+dannan::crypto::TlsAlgorithms suite_algorithms() {
+  const auto tuning = dannan::test::suite_tuning();
+  dannan::crypto::TlsAlgorithms out;
+  out.groups = tuning.groups;
+  out.signature_algorithms = tuning.signature_algorithms;
+  return out;
+}
+
 dannan::listen::TlsTuning tuning_of(const Variables& variables) {
-  return tls_tuning(read_raw({}, variables), dannan::crypto::TlsAlgorithms{},
-                    dannan::status::ScopedLogger(std::make_shared<dannan::test::RecordingSink>(), "lir.tls"));
+  return tls_tuning(read_raw({}, variables), suite_algorithms(), dannan::status::ScopedLogger(std::make_shared<dannan::test::RecordingSink>(), "lir.tls"));
 }
 
 bool names(const std::string& list, const std::string& entry) { return (":" + list + ":").find(":" + entry + ":") != std::string::npos; }
@@ -142,7 +151,7 @@ bool names(const std::string& list, const std::string& entry) { return (":" + li
 // Classical TLS towards MQTT clients is allowed until its setting refuses it,
 // and the Suite's own algorithms are always listed first.
 TEST(EdgeSettings, ClassicalTlsIsAllowedUnlessRefused) {
-  const dannan::crypto::TlsAlgorithms suite;
+  const auto suite = suite_algorithms();
   const auto tuning = tuning_of({});
   EXPECT_EQ(tuning.groups.rfind(suite.groups, 0), 0u);
   EXPECT_EQ(tuning.signature_algorithms.rfind(suite.signature_algorithms, 0), 0u);
@@ -159,7 +168,7 @@ TEST(EdgeSettings, RefusedClassicalGroupsAreNotListed) {
   variables.values["LIR_TLS_RELAXATIONS_MQTT_GROUPS_REFUSE"] = "true";
   const auto tuning = tuning_of(variables);
   EXPECT_TRUE(tuning.classical.groups->refuse);
-  EXPECT_EQ(tuning.groups, dannan::crypto::TlsAlgorithms{}.groups);
+  EXPECT_EQ(tuning.groups, suite_algorithms().groups);
   EXPECT_FALSE(tuning.classical.certificate->refuse);
   EXPECT_FALSE(tuning.classical.peer->refuse);
 }
@@ -176,7 +185,7 @@ TEST(EdgeSettings, ClassicalSignaturesAreListedWhileEitherCertificateMayBeClassi
   variables.values["LIR_TLS_RELAXATIONS_MQTT_CLIENT_CERTIFICATE_REFUSE"] = "true";
   const auto both = tuning_of(variables);
   EXPECT_TRUE(both.classical.peer->refuse);
-  EXPECT_EQ(both.signature_algorithms, dannan::crypto::TlsAlgorithms{}.signature_algorithms);
+  EXPECT_EQ(both.signature_algorithms, suite_algorithms().signature_algorithms);
 }
 
 TEST(EdgeSettings, AnonymousClientsAreHeldToTheirFilters) {
