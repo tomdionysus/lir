@@ -69,9 +69,10 @@ What that means for Lir, read from the code, not run:
 Lir's settlement is always the later write, by (stamp, node id). Dagda's
 answer, 2026-12-24 (its `TODO/2026-12-23-keep-both-design.md` on
 `feature/upgrade-check`, a draft that can still move):
-- A space's form would name its rule: `keep`, or `greater`, which is what Lir
-  wants. Whether `greater` may exist is the maintainer's to rule; Dagda has
-  put Lir's two spaces to the coordinator. Not built on until answered.
+- A space's form names its rule: `keep`, or the later write wins, which is
+  what Lir wants. The maintainer allows the second by name (Decisions,
+  2026-12-24), so retained messages and client ids need no settle path. Dagda
+  gives the name with its draft 2.
 - Under `keep`, a refusal carries every conflicted key's whole entry; one
   conditional write naming the registers it replaces settles a key; two nodes
   settling it alike make no conflict. A put against a remove is a conflict,
@@ -81,10 +82,13 @@ answer, 2026-12-24 (its `TODO/2026-12-23-keep-both-design.md` on
   must go on accepting a CONNECT and a retained message on such a write, as
   both sides of a split serve (Decisions, 2026-12-01).
 
-Waits on Dagda saying the API is fixed. If `greater` is refused, the settle path is written then, tests
-first, on a feature branch against Dagda's develop with keep-both; Lir does not
-move to 0.9.0 without it. The heal test runs again on that Dagda: a result
-from the adoption's prefix is of the behaviour before it.
+Waits on Dagda's name for the rule. Then, on a feature branch against Dagda's
+develop with keep-both, tests first: both spaces are opened with it, and a
+topic and a client id written on both sides of a split are written again after
+the heal. Lir does not move to 0.9.0 without it. To check there: what a lone
+node's write answers in these spaces, since a majority space now counts the
+agreed members and answers short of majority. The heal test runs again on that
+Dagda: a result from the adoption's prefix is of the behaviour before it.
 
 **Meanwhile (the coordinator, 2026-12-23, on the maintainer's yes):** while a
 release is awaited, build and test against the upstream's develop from a
@@ -514,6 +518,13 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-24, the maintainer, relayed by the coordinator) A program may
+  declare "later write wins" for a space when it opens it: "Yes, by name,
+  never default". Lir declares it for retained messages and client ids.
+  Reason: MQTT keeps a topic's last retained message, and a later CONNECT
+  takes a client id over.
+- (2026-12-24, the maintainer, relayed by the coordinator) A majority space
+  counts the agreed members, so a lone node answers short of majority.
 - (2026-12-24, the maintainer, relayed by the coordinator) Dagda 0.9.0 is not
   tagged until keep-both is in and gated. A cut-off node's write is "Kept, not
   yet safe"; kept-aside values go "Only when the owner settles"; a blind write
