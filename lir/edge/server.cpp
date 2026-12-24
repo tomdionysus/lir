@@ -103,7 +103,7 @@ void Server::tick() {
   dannan::json::object limits;
   limits["maximum_packet_size"] = static_cast<uint64_t>(_config.limits.maximum_packet_size);
   limits["maximum_qos"] = static_cast<uint64_t>(0);
-  limits["retain_available"] = false;
+  limits["retain_available"] = true;
   limits["session_expiry"] = static_cast<uint64_t>(0);
   const auto published = _views.published_count();
   const auto seconds = std::chrono::duration<double>(_config.figures_every).count();
