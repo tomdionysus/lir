@@ -187,6 +187,21 @@ TEST(EdgeWebSocket, MQTT_6_0_0_4) {
   EXPECT_EQ(subscriber.expect<mqtt::Publish>().topic, "sensors/kitchen");
 }
 
+// An administrator is shown a client on WebSocket as any other.
+TEST(EdgeWebSocket, ItsClientsAreListed) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  WsClient client(cluster, 0);
+  ASSERT_TRUE(client.handshaken());
+  mqtt::Connect connect;
+  connect.client_id = "client";
+  client.send(connect);
+  ASSERT_EQ(client.expect<mqtt::Connack>().reason, mqtt::reason::success);
+  const auto listed = cluster.servers[0]->clients().all();
+  ASSERT_EQ(listed.size(), 1u);
+  EXPECT_EQ(listed[0].client_id, "client");
+}
+
 // A server's stop waits for its WebSocket clients' links as for the others.
 TEST(EdgeWebSocket, AStopIsDoneOnceNoLinkIsLeft) {
   Cluster cluster(1);
