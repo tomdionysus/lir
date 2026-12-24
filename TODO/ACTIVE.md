@@ -66,18 +66,20 @@ What that means for Lir, read from the code, not run:
 - Wills (not built): one node puts a key, once, so two puts cannot meet. A put
   meets a remove only if a will is put back at a heal, which is open.
 
-Lir's settlement is always the later write, by (stamp, node id). Dagda's
-answer, 2026-12-24 (its `TODO/2026-12-23-keep-both-design.md` on
-`feature/upgrade-check`, a draft that can still move):
-- A space's form names its rule: `keep`, or the later write wins, which is
-  what Lir wants. The maintainer allows the second by name (Decisions,
-  2026-12-24), so retained messages and client ids need no settle path. Dagda
-  gives the name with its draft 2.
-- Under `keep`, a refusal carries every conflicted key's whole entry; one
-  conditional write naming the registers it replaces settles a key; two nodes
-  settling it alike make no conflict. A put against a remove is a conflict,
-  two removes or equal bytes are not. Reads answer the greater with the others
-  beside it, `changed` and the watch report the key, and objects stay claimed.
+Dagda's design is accepted by the coordinator (its
+`TODO/2026-12-24-keep-both-design-2.md` on `feature/upgrade-check`; the API is
+not built). Lir's rows, confirmed to Dagda on 2026-12-24:
+
+| Space | Rule | Majority |
+|---|---|---|
+| Retained messages, client ids | `later_write_wins`, named at every open (Decisions, 2026-12-24); no settle path | not asked |
+| Wills | `keep_both`, Lir's proposal: a dropped will would leave no sign | asked |
+
+- A `keep_both` space is not founded until every member is on 0.9.0 or
+  retired (`form_not_read`, retryable), so the wills' space may open late in a
+  rolling upgrade. Lir reads the design as not asking this of
+  `later_write_wins`, and has said so to Dagda.
+- For the wills redesign: how a put meeting another node's remove is settled.
 - A write one node took alone: a space that asks no majority answers
   finished, held 1, needed 1, with the member count; one that asks it answers
   `short_of_majority`, held 1, needed 2, and not finished, but still kept.
@@ -93,7 +95,7 @@ answer, 2026-12-24 (its `TODO/2026-12-23-keep-both-design.md` on
   change, so 0.9.0 alters nothing for it. A new one keeps both unless it
   names the rule, so Lir still has to name it.
 
-Waits on Dagda's name for the rule. Then, on a feature branch against Dagda's
+Waits on the names being on Dagda's develop. Then, on a feature branch against Dagda's
 develop with keep-both, tests first: both spaces are opened with it, and a
 topic and a client id written on both sides of a split are written again after
 the heal. Lir does not move to 0.9.0 without it. The heal test runs again on that
