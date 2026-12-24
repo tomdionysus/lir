@@ -43,8 +43,11 @@ In short (the maintainer, 2026-11-19 and 20):
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
    builds and passes (`COMPLETED.md`). It is merged into
    `feature/client-bounds` (`40b50a4`) and `feature/suback-bound` (`c5bf494`),
-   **neither compiled before 2026-12-24**: both are building on node-d, then
-   each suite once (`/root/lir-work/view/branches2.out`; trees `cb2`, `sb2`).
+   whose suites have not finished. client-bounds is built on node-d (tree
+   `/root/lir-work/view/cb2`); its suite was stopped after 257 passes and no
+   failure, when the scheduler took the cores for a priority session
+   (`cb2-partial.log`), and is run again from the start. suback-bound (`sb2`)
+   is not built.
 2. The figures advert's mend, `feature/figures-retain`: never compiled.
    A session has one place in the queue, and a second wait replaces the first:
    Lir's (2 cores, any node, claim name `branches`) serves 1, then this, the
@@ -58,8 +61,9 @@ In short (the maintainer, 2026-11-19 and 20):
    (`lir/test/fixtures/admin_server.h`); `GET /nodes` reads
    `Views::figures`. All three adapters too: `broker/retained_admin.*`
    (`2dee41b`), `broker/client_registry.*` (`6101684`) and
-   `admin/node_client_calls.*` (`6bae677`; tip `9986170`). **None of it compiled, no test
-   seen red.** Next: `lir::edge::Admin`.
+   `admin/node_client_calls.*` (`6bae677`). `admin/cluster_source.*` is
+   written and each node advertises its version (`07fcb61`, the tip). **None
+   of it compiled, no test seen red.** Next: `lir::edge::Admin`.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -271,8 +275,8 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `develop` (Dannan 0.14.2, Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
 | `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
 | `feature/dannan-0.15`, from client-ids | `c342ee6` | 368 of 369, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
-| `feature/client-bounds`, the adoption merged in | `40b50a4` | building, 2026-12-24 | its suite, then client-ids merged |
-| `feature/suback-bound`, the adoption merged in | `c5bf494` | after client-bounds, same run | its suite, then client-ids merged |
+| `feature/client-bounds`, the adoption merged in | `40b50a4` | built; suite stopped part way, to run again | its suite, then client-ids merged |
+| `feature/suback-bound`, the adoption merged in | `c5bf494` | not built; after client-bounds | its suite, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
 | `feature/admin-api`, from the adoption and admin-ui | `9986170` | never built | Dannan 0.16.0 and a Dagda on it |
