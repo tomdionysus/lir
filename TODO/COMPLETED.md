@@ -11,6 +11,29 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-24: `mqtts` and `wss` ask for the post-quantum hybrid, on the adoption's branches
+
+The coordinator asked every project that serves TLS to look, from Louhi's
+finding. Lir had the fault, in `lir/edge/settings.cpp` on the four unmerged
+branches with the adoption: `X25519MLKEM768:X25519:P-256` is one tuple to
+OpenSSL 3.5, so a client that could do the hybrid but sent an X25519 share
+first settled on plain X25519. Now `X25519MLKEM768/X25519:P-256` (`c8ae37b` on
+`feature/dannan-0.15`, merged into client-bounds, suback-bound and admin-api).
+
+| On node-c, 1 core, release, Dannan 0.15.0 | Result |
+|---|---|
+| `EdgeServer.*` and `EdgeSettings.*`, the old list | 29 run, 27 passed; the 2 written for this failed |
+| The same, mended | 29 passed |
+
+`EdgeServer.AClientThatCanDoTheHybridEndsOnIt` is a real handshake with
+OpenSSL's own client: the hybrid first, X25519 first with the hybrid offered
+(the one case that failed), X25519 alone and P-256 alone, the last two still
+served. The suite was not run.
+
+Not affected: the admin listener (the Suite's group alone), `develop`, `main`
+and the releases (no group list), and the standing cluster (the node looked
+at serves no TLS).
+
 ## 2026-12-24: the admin API is written and passes, on `feature/admin-api`, not merged
 
 At `c8c139a`, against a private prefix of Dannan `e48f8793` (0.16.0, untagged)
