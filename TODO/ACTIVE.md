@@ -60,29 +60,29 @@ In short (the maintainer, 2026-11-19 and 20):
    written and each node advertises its version (`07fcb61`). The listener,
    `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
    are written, and the password sign-on, node and page (`368e3f7`).
-   **It compiles** (07:31Z, 2026-12-24, warnings as errors; tip `b77d360`),
+   **It compiles** (2026-12-24, warnings as errors; tip `4adfd1f`),
    against a private prefix of Dannan `e48f8793` and Dagda `c32134309`, on
    every node in `/root/lir-work/p0160/prefix/usr`; the source and the build
    are on node-d, `lir-src` and `lir-build` beside it, built by
    `build/ci/api-build.sh`. (`/root/dagda-0160` will not do, its Dannan is
    older, and is not Lir's to move.) An error in Dagda goes to Dagda.
    The page: 28 of 28, each new test seen red, and it builds.
-   `*Admin*:*Retained*`: 104 of 108. The four, each to mend on the branch:
-   - `EdgeAdmin.EveryRouteIsServedToAReader`, **a real leak**: `MergedSource`
-     (`admin/client_routes.cpp`) keeps `_done`, which holds the source and the
-     call, so every `GET /clients` leaks and the server never stops. Let
-     `_done` go as it is called.
-   - `EdgeAdmin.TheLongestTopicCanBeOpened`: a cursor holds the topic escaped
-     and its id, base64url: up to 9.8 times the topic, 641 kB for one of
-     control characters. 256 KiB is too little; 768 KiB holds it.
-   - `RetainedAdministration.ALargePayloadsSizeIsToldFromItsRegister`: the
-     test's store needs `SimStoreOptions::keeps_backend`.
-   - `RetainedAdministration.ASizeThatWasNotRecordedIsNotKnown`: the same, and
-     the space is opened once in a node's run, so the test must write its old
-     register without opening it again.
-   Also the test's `stop()` runs off the io's thread, so each `EdgeAdmin` test
-   waits out the listener's 5 s bound twice: post the stop and the reset.
-   Next: those; the new C++ tests seen red; the suite once; a package build.
+   The first run of its C++ tests found four failures, all mended (`4adfd1f`):
+   a leak of every `GET /clients`, which also held a node's stop; a request
+   head too small for the longest cursor (768 KiB now); and two tests' own
+   faults. `*Admin*:EdgeServer*:*WebSocket*:SystemViews*` then pass but one,
+   and the retained tests of the admin port pass.
+   **The one, open:** `SystemViews.ANodeLeavingEmptiesItsTopicsAndRejoiningFillsThem`.
+   Node 2 restarts at once in the simulation, and node 0's subscriber hears
+   nothing of it in 33 simulated minutes, though the roster has all three. The
+   same with the fixture as it was before `4adfd1f`. Not yet known whose it is: Dannan's
+   develop changed the roster watch (its changelog, "Fixed, the roster
+   watch"). Next: one run that watches the roster and the advert directly on
+   node 0, beside Lir's views; then to Dannan if they hear nothing either.
+   After it: the new C++ tests seen red (those that failed at first have been:
+   the four above); the suite once; a package build. `build/ci/api-tests.sh
+   <jobs> <filter>` builds and runs on node-d. node-d's copy of
+   `system_views_test.cpp` holds a probe: copy the branch's over it first.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -257,7 +257,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/client-bounds`, the adoption merged in | `40b50a4` | 382 of 382, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | 373 of 373, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `b77d360` | builds; 104 of 108 of its tests, four in hand | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `4adfd1f` | builds; its tests pass but one, above | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
