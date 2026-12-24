@@ -81,8 +81,11 @@ answer, 2026-12-24 (its `TODO/2026-12-23-keep-both-design.md` on
 - A write one node took alone: a space that asks no majority answers
   finished, held 1, needed 1, with the member count; one that asks it answers
   `short_of_majority`, held 1, needed 2, and not finished, but still kept.
-  Lir's two spaces must ask no majority, as both sides of a split serve
-  (Decisions, 2026-12-01). The second is the evidence wills need.
+  Lir's two spaces must ask none, as both sides of a split serve (Decisions,
+  2026-12-01), and do not: they open with `Registers::defaults()`, and
+  `RegisterOptions` has no majority to ask for. Wills need to know another
+  node holds the put; asked of Dagda, 2026-12-24: does `held` count peers
+  where no majority is asked, or can a register space ask for one?
 - A space that exists stays on the later write until its owner asks for the
   change, so 0.9.0 alters nothing for it. A new one keeps both unless it
   names the rule, so Lir still has to name it.
