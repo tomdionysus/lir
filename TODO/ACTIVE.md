@@ -62,8 +62,9 @@ In short (the maintainer, 2026-11-19 and 20):
    `Views::figures`. All three adapters too: `broker/retained_admin.*`
    (`2dee41b`), `broker/client_registry.*` (`6101684`) and
    `admin/node_client_calls.*` (`6bae677`). `admin/cluster_source.*` is
-   written and each node advertises its version (`07fcb61`, the tip). **None
-   of it compiled, no test seen red.** Next: `lir::edge::Admin`.
+   written and each node advertises its version (`07fcb61`). The listener,
+   `edge/admin.*`, is written (`c086202`, the tip). **None of it compiled, no test
+   seen red.** Next: the root, `tools/lir_node.cpp`, then a first compile.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -183,49 +184,11 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      Dannan's calls, with `admin_node_client_calls_test.cpp`;
    - the settings are written with their tests (`edge/settings.*`; the timing
      keys in milliseconds, `_ms`, as Dannan settled on 2026-12-24);
-   - next, `lir::edge::Admin` (`edge/admin.{h,cpp}`, test
-     `edge_admin_test.cpp`), in `edge::Server`'s shape: given the ports it
-     reads, it builds its own `admin::Api`, `Common`, `DannanRoutes`, Lir's
-     three route classes, the `http::Server` and its `StreamListener`; `start()`,
-     `port()`, `stop(executor, done)`. Given: `AdminSettings`, the TLS tuning,
-     a `Verifier&`, the `Context&`, `Node::votes`, `clock_offset_bound`,
-     `RetainedAdmin&` (`broker/retained_admin.h`), `NodeClients&`,
-     `Views::figures`, `readiness`, `TimeSource&`, `WallClock&`, `FileSystem&`.
-     With `admin.ui`: `Admin` reads its `.well-known/tir-admin.json` once at
-     construction (`storage::read_whole`), refuses to start on one that does
-     not parse, and gives it to `Common` as the manifest; one `StaticSite`
-     (`immutable_prefix` `/assets/`, `spa_fallback` on) is `Common`'s module
-     under `/admin/`. **The standalone page is served there too**, not at `/`:
-     Vite's `base` and the router's `basename` are `/admin`, so the kit's one
-     route serves the page, its own paths and its files, and `/` is an open
-     route that redirects to `/admin/`. A catch-all at `/` would take a missing
-     `/api/` path, and make another method on one a 405, before the Api's
-     fallback. Without `admin.ui` the manifest is `contract` and `version`
-     alone. `/ready` is ready while the node's health is `ready` or `degraded`,
-     and says why in a fixed sentence, never a check's reason (the route is
-     open); `/api/v1/node` carries the reasons. `stop`: `http::Server::stop`,
-     then the listener's `close_all` after a `stop_bound` (5 s), which cuts a
-     client that is not taking its answer. Its `done` comes only once no
-     handler holds a request (Dannan's connection lives as long as its
-     exchange, `http/server.cpp:205`), so a node's late answer never finds
-     `Admin` gone; a request held by a handler is waited for, within the
-     calls' own deadline. Tests first: a path missing under
-     `/api/v1/` answers the kit's 404 with the page served; a page's own path
-     answers the page; the manifest's entry is served, with CORS for a listed
-     origin; no page, API alone; each of Lir's routes is there; stop waits
-     for a request still held, and cuts a client that takes nothing. For them: `run_in_real_time` moves out of
-     `edge_server_test.cpp` into a fixture, and `AdminServer::ask`'s request
-     becomes a function both use;
-   - the headers `Admin` wires were read again on 2026-12-24 (Dannan's
-     `build/wt-develop`): `http::Status` is Beast's (`Status::found` for `/`),
-     `ServerOptions::{time, wall, entropy, error_body}`;
-   - **found 2026-12-24, to be mended with it, tests first**: a client's `{id}`
-     becomes `<node>_<connection>`, not `<node>.<connection>`: `StaticSite`
-     takes a path with a dot for a file, so the page's own
-     `/admin/clients/<id>` was a 404 when loaded again; `/admin` redirects to
-     `/admin/` as `/` does, as the router's own root path has no last slash;
-   - `ui/vite.config.ts`: `base` `/admin/` for the page, the manifest's entry
-     `/admin/plugin-<hash>.js`; `ui/src/main.tsx`: `basename` `/admin`;
+   - **written** (`c086202`), not compiled: `lir::edge::Admin` (`edge/admin.*`),
+     its ten tests (`edge_admin_test.cpp`) and two fixtures
+     (`http_ask.h`, `real_time.h`); the page's `base` and `basename`
+     `/admin/`; a client's `{id}` as `<node>_<connection>`. The reasons are in
+     the branch's `TODO/2026-12-23-admin-plugin.md`, "Code";
    - **written** (`07fcb61`), not compiled: `/api/v1/cluster`, `admin/cluster_source.*`, a `ListSource<ClusterMember>`
      whose states are `DannanRoutes::members()`'s, so it never disagrees with
      `/api/v1/dannan/members`: `present` is `up`, `draining` is `leaving`,
