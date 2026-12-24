@@ -70,8 +70,10 @@ In short (the maintainer, 2026-11-19 and 20):
    <filter>` builds and runs; `api-red.sh <jobs> <round> <filter>` runs a red
    round and leaves the binary broken. (`/root/dagda-0160` will not do, its
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
-4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
-   to say the names are on its develop.
+4. Keep-both is on Dagda's develop at `31dd64440` (2026-12-24).
+   `feature/majority` names `later_write_wins` on both spaces, so it builds
+   only on that Dagda or later. Owed: the cut-off and heal tests' counts, red
+   cases included, to Dagda and the coordinator.
 5. **The storage audit is accepted** (2026-12-24, by the coordinator). The
    majority below is in hand; the capacity gap waits on Dagda. Read
    from `feature/admin-api` `7d2bb07` and Dagda `cbe0fbf78`, nothing run:
@@ -86,18 +88,17 @@ In short (the maintainer, 2026-11-19 and 20):
      (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
      written with its tests and docs, not compiled yet; queued for two cores on
      any machine. `lir/broker/majority.h` holds the
-     rule; both spaces answer `not_yet_safe()`. To run it: the tree is in
-     `view/adopt` on node-a, node-b and node-c (built only on node-c), its
-     prefix and `majority-breaks.py` beside it; `majority-tests.sh` there
-     configures if it must (green, red three times, the suite once).
+     rule; both spaces answer `not_yet_safe()`. To run it, in
+     `/root/lir-work/view` on node-a, node-b or node-c:
+     `majority-prefix.sh` builds Dagda `31dd64440` into `prefix-31dd64440`,
+     then `majority-tests.sh` configures and builds `majority/` and runs it
+     (green, red four times, the suite once).
      On `develop` majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
-     with `RegisterOptions::majority` on both opens, at the 0.9.0 move: on
-     Dagda's keep-both it counts the agreed members, and a cut-off node stays
-     short however long it is alone (Dagda's word; at `cbe0fbf78` it still
-     counted the active nodes). The maintainer has decided what a
-     cut-off side answers (Decisions, 2026-12-24). The plan, tests first; what
-     needs a cut-off node waits for keep-both's Dagda, which counts members:
+     with `RegisterOptions::majority` on both opens, at the 0.9.0 move: from
+     `31dd64440` it counts the agreed members, so a cut-off node stays short
+     however long it is alone, until its peers are retired. The maintainer has decided what a
+     cut-off side answers (Decisions, 2026-12-24). The plan, tests first:
      1. A retained write short of a majority is kept, not failed: today
         `RetainedSpace` counts it as failed and logs "was not written", which
         would be false. It needs its own count and words.
