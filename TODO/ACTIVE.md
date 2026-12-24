@@ -87,7 +87,7 @@ In short (the maintainer, 2026-11-19 and 20):
      written with its tests and docs, not compiled yet; queued for two cores. `lir/broker/majority.h` holds the
      rule; both spaces answer `not_yet_safe()`. To run it: sync the tree to
      `view/adopt` on node-c, `build/ci/majority-breaks.py` beside it, and
-     `build/ci/majority-tests.sh` (green, red twice, the suite once).
+     `build/ci/majority-tests.sh` (green, red three times, the suite once).
      On `develop` majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
      with `RegisterOptions::majority` on both opens, at the 0.9.0 move: on
@@ -105,13 +105,13 @@ In short (the maintainer, 2026-11-19 and 20):
         only `short_of_majority` is to be accepted, with the version from
         `evidence.written`. The claim made again, the refresh and the release
         read the same evidence.
-        A payload past 64 KiB is still refused on a cut-off node: its object's
-        write is not `met` there (`retained.cpp`, `start()`), against "kept, not
-        yet safe". Dagda reports it (`met` false, `acknowledged()` above 0,
-        the rest owed to repair), so Lir can go on to the commit. Asked of
-        Dagda 2026-12-24, and waiting: whether a register may name such an
-        object and its claim keeps the one copy; and how Lir learns that the
-        object, not only the register, has its copies.
+        A payload past 64 KiB goes on to its commit when at least one copy is
+        acknowledged. It is safe when the register finished and
+        `Objects::copies(id)` shows a majority of its set and none owed: a
+        ticket is forgotten in a long split (Dagda, 2026-12-24). The count is in
+        memory, so a restart forgets it and nothing says so but the
+        contract; marks that outlive a restart would be a register beside the
+        message, not written.
         The admin API shows neither space's `not_yet_safe()` yet, and its
         `remove` reads `finished`: both at that branch's merge.
      3. Tests: each of the two on a cut-off node, then after the heal; and a
