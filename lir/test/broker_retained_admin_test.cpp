@@ -296,6 +296,28 @@ TEST(RetainedAdministration, AClearFollowedByAWriteDoesNotTellSubscribersItIsGon
   EXPECT_EQ(text(admin.payload("a/b").payload), "two");
 }
 
+// A node stopping destroys the administration, then its delivery, then the
+// store: a removal still under way is made, and reaches for neither.
+TEST(RetainedAdministration, ARemovalThatOutlivesItTellsNobody) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  auto admin = std::make_unique<Admin>(cluster, 0);
+  admin->retain(retained_of("a/b", "one"));
+  const auto found = admin->one("a/b");
+  ASSERT_TRUE(found.entry.has_value());
+  Client live(cluster, 0);
+  live.connect();
+  live.subscribe({"a/#"});
+  (void)live.publishes();
+  const auto before = cluster.retained[0]->committed();
+  std::optional<Removed> removed;
+  admin->port().remove("a/b", found.entry->version, admin->executor(), [&](Removed out) { removed = out; });
+  admin.reset();
+  ASSERT_TRUE(cluster.run([&] { return removed.has_value() && cluster.retained[0]->committed() > before; }));
+  EXPECT_EQ(*removed, Removed::removed);
+  EXPECT_TRUE(live.publishes().empty());
+}
+
 TEST(RetainedAdministration, ASpaceThatIsNotOpenIsNotReadAsEmpty) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);

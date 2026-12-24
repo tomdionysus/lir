@@ -175,8 +175,22 @@ Changed from the earlier design, with the reason:
 - `/ready` is ready while the node's health is `ready` or `degraded`. It says
   why not in a fixed sentence, as anyone may ask it; the checks' own reasons
   are in `/api/v1/node`.
-- `tools/lir_node.cpp` builds the server, the verifier and the routes, starts
-  them after the store and stops them first.
+- `tools/lir_node.cpp` wires it, written, not yet compiled:
+  - Lir's messages are registered in `spec.prepare`, on every node, and every
+    node answers for its own clients whether or not it has the listener.
+  - A call to another node takes 5 s, and never more than half of
+    `admin.deadline_ms`, so a silent node is named before the answer is late.
+  - SIGHUP (the unit's `ExecReload`) reads the configuration again for its
+    tokens only. When that fails it is logged and the tokens in force stay.
+  - `Admin` is made before the server starts, so a bad page stops the start,
+    and started after it. It is not stopped in the drain, so `/ready` says the
+    node is draining.
+  - Stopped in order: `Admin`, the retained administration, the calls, the
+    server, the client ids, the retained messages, the store. `Admin` and the
+    server share one bound of 30 s.
+  - A removal can outlive its request (a cut connection, a passed deadline), and
+    the server goes before the store. `RetainedAdministration` therefore lets go
+    of the delivery as it goes: such a removal is made, and tells nobody.
 - `ui/`: the route table, `main.tsx` and `plugin.tsx`, built by Vite on a build
   node. The package installs the result; the directory served is a setting.
 

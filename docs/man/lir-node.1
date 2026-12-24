@@ -24,7 +24,11 @@ the subscribers on every node. Each node says where it serves in Dannan's
 roster, where clients and the other nodes find it.
 .PP
 It runs until SIGTERM or SIGINT, then withdraws what it advertises, closes
-its clients and leaves the cluster.
+its clients and leaves the cluster. SIGHUP reads the admin API's tokens again
+(see
+.BR admin.* ),
+and nothing else: any other setting is taken at the start only. Tokens that
+cannot be read are logged, and those in force stay.
 .SH SETTINGS
 Settings come from, each overriding the one before: the defaults, the YAML
 file
@@ -204,5 +208,5 @@ The node's state: its identity, Dannan's, and the store's under
 The sealed root of the node's key custody.
 .SH EXIT STATUS
 0 once drained and stopped by a signal, 1 when the node could not run or a
-second signal stopped it at once, or clients were still closing 30 s after the
+second signal stopped it at once, or clients or admin requests were still closing 30 s after the
 drain's bound, 2 for a setting that cannot be used.

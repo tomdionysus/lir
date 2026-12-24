@@ -13,8 +13,10 @@
 // adverts and closes its clients within the close bound, then closes its
 // store and leaves the cluster. A drain that runs out of time, or is cut short
 // by a second signal, is still waited for, up to stop_bound, before what the
-// clients use is destroyed.
+// clients use is destroyed. With an admin listener configured it serves the
+// admin API too, stopped before the rest; SIGHUP reads its tokens again.
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -26,11 +28,15 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "dagda/context.h"
 #include "dagda/domain/storage_key.h"
 #include "dagda/node.h"
 #include "dagda/store/local_store_files.h"
+#include "dannan/admin/tokens.h"
+#include "dannan/config/config.h"
 #include "dannan/contract/time_source.h"
 #include "dannan/crypto/algorithm.h"
 #include "dannan/crypto/openssl/adapters.h"
@@ -38,9 +44,12 @@
 #include "dannan/identity/cluster_key.h"
 #include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
+#include "lir/admin/node_client_calls.h"
 #include "lir/auth/anonymous.h"
 #include "lir/broker/client_ids.h"
 #include "lir/broker/retained.h"
+#include "lir/broker/retained_admin.h"
+#include "lir/edge/admin.h"
 #include "lir/edge/server.h"
 #include "lir/edge/settings.h"
 #include "lir/version.h"
@@ -66,9 +75,39 @@ void open_within(const std::string& what, const std::function<void(std::function
 
 constexpr std::chrono::milliseconds open_bound{30000};
 
-// How long after the drain the last client may take to go. The drain's own
-// 30 s and this end within systemd's 90 s.
+// How long after the drain the last client and admin request may take to go,
+// both together. The drain's own 30 s and this end within systemd's 90 s.
 constexpr std::chrono::seconds stop_bound{30};
+
+// How long another node may take to answer for its clients: never more than
+// half of an admin call's own deadline, so one that says nothing is named as
+// unanswered before the whole answer is late.
+std::chrono::milliseconds client_call_deadline(const lir::edge::LirSettings& settings) {
+  constexpr std::chrono::milliseconds most{5000};
+  if (!settings.admin) return most;
+  return std::clamp<std::chrono::milliseconds>(settings.admin->api.deadline / 2, std::chrono::milliseconds{1}, most);
+}
+
+// The admin tokens as the configuration now has them, read as the program
+// reads it at the start.
+class ConfiguredTokens final : public dannan::admin::TokenStore {
+ public:
+  // `environment` outlives it.
+  ConfiguredTokens(const dannan::config::Environment& environment, std::vector<std::string> arguments, const std::string& default_config)
+      : _arguments(std::move(arguments)) {
+    const std::string prefix(lir::edge::settings_prefix);
+    _reader.environment = &environment;
+    dannan::supervise::add_program_settings(_reader, prefix);
+    lir::edge::add_settings(_reader);
+    _reader.config_variable = prefix + "_CONFIG";
+    _reader.default_path = default_config;
+  }
+  std::vector<dannan::admin::Token> tokens() override { return lir::edge::admin_tokens(_reader.read(_arguments)); }
+
+ private:
+  dannan::config::Reader _reader;
+  const std::vector<std::string> _arguments;
+};
 
 // The store's key as every Lir store has been sealed under it: from the
 // cluster key's first version, whatever version the cluster itself runs on.
@@ -89,6 +128,8 @@ int main(int argc, char** argv) {
   const dannan::contract::SystemWallClock wall;
   dannan::storage::PosixFileSystem files;
   dagda::store::PosixLocalStoreFiles store_files;
+  const dannan::crypto::openssl::EvpHash sha3_256(dannan::crypto::algorithm::sha3_256);
+  const dannan::config::ProcessEnvironment environment;
   const dagda::domain::WrapSuite wrap{suite.exchange, suite.kdf, suite.frames, suite.entropy, suite.verifier, suite.hash};
 
   dannan::supervise::ProgramSpec spec;
@@ -104,9 +145,12 @@ int main(int argc, char** argv) {
   dagda::NodeOptions store_options;
   std::filesystem::path store_path;
   std::shared_ptr<const dagda::domain::StorageKey> storage_key;
+  std::chrono::milliseconds clock_offset_bound{};
   spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& node) {
     lir::edge::require_node(read, node);
     settings = lir::edge::lir_settings(read);
+    if (settings.admin) settings.admin->api.version = lir::kVersion;
+    clock_offset_bound = node.clock_offset_bound;
     store_options = lir::edge::store_options(read, node);
     store_path = store_options.state;
     store_options.wall = &wall;
@@ -114,10 +158,20 @@ int main(int argc, char** argv) {
     store_options.store_files = &store_files;
     storage_key = load_storage_key(files, *read.path_of("cluster.key"));
   };
-  // The store is opened on the Dannan node before it starts, registering
-  // Dagda's message types before the routes freeze.
+  // Before the node starts, as its routes freeze then: the store, which
+  // registers Dagda's message types, and Lir's own.
   std::unique_ptr<dagda::Node> store;
-  spec.prepare = [&](dannan::Node& node) { store = std::make_unique<dagda::Node>(node.context(), wrap, storage_key, std::move(store_options)); };
+  std::optional<lir::admin::ClientCallTypes> client_call_types;
+  spec.prepare = [&](dannan::Node& node) {
+    store = std::make_unique<dagda::Node>(node.context(), wrap, storage_key, std::move(store_options));
+    client_call_types = lir::admin::register_client_calls(node.context().routes());
+  };
+  // Nothing built on the node's context outlives it.
+  const auto close_store = [&] {
+    if (store) store->stop();
+    store.reset();
+  };
+  spec.unprepare = close_store;
 
   std::unique_ptr<lir::contract::Authenticator> authenticator;
 #ifdef LIR_WITH_LUGH
@@ -129,34 +183,51 @@ int main(int argc, char** argv) {
   // the server gone.
   std::mutex serving;
   std::unique_ptr<lir::edge::Server> server;
+  // What the admin listener reads and acts through. The tokens are read again
+  // on a reload, which may come as the program stops: they need nothing of the
+  // node's, and last as long as this.
+  ConfiguredTokens tokens(environment, {argv + 1, argv + argc}, spec.default_config);
+  std::unique_ptr<dannan::admin::TokenVerifier> verifier;
+  std::unique_ptr<lir::admin::NodeClientCalls> client_calls;
+  std::unique_ptr<lir::broker::RetainedAdministration> retained_admin;
+  std::unique_ptr<lir::edge::Admin> admin;
 
   return dannan::supervise::run_node_program(argc, argv, crypto.suite(), spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("lir.node");
-    // In this order before the node stops: the server, whose links hold the
-    // retained messages and the client ids and whose views unwatch the
-    // node's roster, then those two, then the store under them. Each client's
-    // link refers to the server, so it is destroyed only after them.
+    // In this order before the node stops: the admin listener, whose requests
+    // use all the rest; its retained messages' side, after which a removal
+    // still under way tells no subscriber; the calls that answer other nodes for the server's
+    // clients; the server, whose links hold the retained messages and the
+    // client ids and whose views unwatch the node's roster; then those two,
+    // then the store under them. Requests and links refer to what serves them,
+    // so each is destroyed only after them.
     program.on_stop([&, log] {
-      if (server) {
+      const auto until = std::chrono::steady_clock::now() + stop_bound;
+      const auto stopped = [&](const char* what, const std::function<void(std::function<void()>)>& stop) {
         auto gone = std::make_shared<std::promise<void>>();
-        {
+        stop([gone] { gone->set_value(); });
+        if (gone->get_future().wait_until(until) == std::future_status::ready) return;
+        // Destroying what they use now would crash in one of them.
+        log.error(std::string(what) + " are still closing after " + std::to_string(stop_bound.count()) + " s: ending without them");
+        std::fflush(nullptr);
+        std::_Exit(1);
+      };
+      if (admin) stopped("admin requests", [&](auto done) { admin->stop(program.io().get_executor(), std::move(done)); });
+      admin.reset();
+      retained_admin.reset();
+      client_calls.reset();
+      if (server) {
+        stopped("clients", [&](auto done) {
           std::lock_guard lock(serving);
-          server->stop(program.io().get_executor(), [gone] { gone->set_value(); });
-        }
-        if (gone->get_future().wait_for(stop_bound) != std::future_status::ready) {
-          // Destroying it now would crash in one of them.
-          log.error("clients are still closing after " + std::to_string(stop_bound.count()) + " s: ending without them");
-          std::fflush(nullptr);
-          std::_Exit(1);
-        }
+          server->stop(program.io().get_executor(), std::move(done));
+        });
         std::lock_guard lock(serving);
         server.reset();
       }
       client_ids.reset();
       retained.reset();
-      if (store) store->stop();
-      store.reset();
+      close_store();
     });
     log.warn("the store " + store_path.string() + " is sealed under a key derived from version 1 of the cluster key");
     store->context().require_version(dagda::context_version);
@@ -186,7 +257,40 @@ int main(int argc, char** argv) {
 
     settings.server.tls = lir::edge::tls_tuning(program.settings(), suite.tls, program.logger("lir.tls"));
     server = std::make_unique<lir::edge::Server>(program.io(), context, *retained, *client_ids, *authenticator, settings.server, context.time().source());
+    // Every node answers for its own clients, whether or not it serves
+    // administrators itself.
+    client_calls = std::make_unique<lir::admin::NodeClientCalls>(context, *client_call_types, server->clients(), client_call_deadline(settings));
+    if (settings.admin) {
+      verifier = std::make_unique<dannan::admin::TokenVerifier>(tokens, sha3_256);
+      program.on_reload([&, log] {
+        try {
+          verifier->reload();
+          log.info("the admin tokens were read again: " + std::to_string(verifier->size()) + " in force");
+        } catch (const std::exception& error) {
+          log.error(std::string("the admin tokens in force are kept: ") + error.what());
+        }
+      });
+      retained_admin = std::make_unique<lir::broker::RetainedAdministration>(*retained, server->delivery());
+      // Made before any client is served, so a page that cannot be read stops
+      // the start.
+      admin = std::make_unique<lir::edge::Admin>(
+          program.io(), context, *settings.admin, lir::edge::admin_tls_tuning(program.settings(), suite.tls, program.logger("lir.admin.tls")),
+          lir::edge::AdminPorts{
+              .verifier = *verifier,
+              .votes = [&node = program.node()] { return node.votes(); },
+              .clock_offset_bound = clock_offset_bound,
+              .retained = *retained_admin,
+              .clients = *client_calls,
+              .figures = [&](boost::asio::any_io_executor executor, auto done) { server->views().figures(std::move(executor), std::move(done)); },
+              .wall = wall,
+              .files = files});
+      if (verifier->size() == 0) log.warn("the admin API has no token configured, so every call to it is refused");
+    }
     server->start();
+    if (admin) {
+      admin->start();
+      log.info("serving the admin API on " + settings.admin->listener.address + " port " + std::to_string(admin->port()));
+    }
     context.readiness().set("lir.serving", dannan::status::Health::ready);
     log.info("serving MQTT on port " + std::to_string(server->port()) +
              (server->tls_port() ? ", TLS on " + std::to_string(server->tls_port()) : std::string()));

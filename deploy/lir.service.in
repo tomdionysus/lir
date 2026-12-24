@@ -23,6 +23,8 @@ Type=simple
 ExecStart=@LIR_NODE_BINARY@ \
     --config @LIR_CONFDIR@/config.yaml \
     --cluster-state /var/lib/lir
+# Reads the admin API's tokens again; nothing else is read but at the start.
+ExecReload=/bin/kill -HUP $MAINPID
 
 User=lir
 Group=lir
