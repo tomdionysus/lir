@@ -41,10 +41,11 @@ In short (the maintainer, 2026-11-19 and 20):
 
 **In progress and next, 2026-12-24 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop, `feature/dannan-0.15`:
-   **the prefix is ready**, so its first build takes the next cores. Lir has
-   one place in the queue (2 cores on any node, claim name `figures`); retext
-   the claim for the adoption when it is held, then queue again for 2.
-2. The figures advert's mend, `feature/figures-retain`: next after 1's build.
+   **its first build is running** on a build node (claim name `figures`,
+   source in `/root/lir-work/view/adopt`, log in `../adopt-build.log`),
+   against Lir's copy of the prefix. Then the checks in its own list below.
+2. The figures advert's mend, `feature/figures-retain`: queued for 2
+   cores on any node (claim name `advert`); never compiled.
 3. The Tir Admin plugin's API: waits for 1 to compile. Its screens are done.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
