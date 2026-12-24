@@ -102,6 +102,15 @@ Changed from the earlier design, with the reason:
 - Two ports in `lir::contract`: the node's connections (page, one, end), with
   the links behind it, and retained administration (page, one, remove at a
   version). Each has a fake for tests.
+  Written: `contract/connected_clients.h`, `contract/retained_admin.h`, and
+  the fakes in `test/fixtures/admin_ports.h`.
+- The clients' port gives a node's clients whole, without their filters, and
+  the kit's `VectorSource` sorts and cuts them. The retained port gives parts in
+  topic order only: Dagda reads by key, so any other sort reads every part and
+  keeps the best page of them, never the whole list.
+- A retained message's version is opaque in the port. A removal checks it
+  against the answering node's own view, as `RegisterExpect` does: it stops a
+  stale page's removal and is not a lock across nodes.
 - `tools/lir_node.cpp` builds the server, the verifier and the routes, starts
   them after the store and stops them first.
 - `ui/`: the route table, `main.tsx` and `plugin.tsx`, built by Vite on a build
