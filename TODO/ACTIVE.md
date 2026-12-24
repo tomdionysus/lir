@@ -60,7 +60,7 @@ In short (the maintainer, 2026-11-19 and 20):
    written and each node advertises its version (`07fcb61`). The listener,
    `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
    are written, and the password sign-on, node and page (`368e3f7`).
-   **It compiles** (2026-12-24, warnings as errors; tip `089d94f`),
+   **It compiles** (2026-12-24, warnings as errors; tip `e0b70dd`),
    against a private prefix of Dannan `e48f8793` and Dagda `c32134309`, on
    every node in `/root/lir-work/p0160/prefix/usr`; the source and the build
    are on node-d, `lir-src` and `lir-build` beside it, built by
@@ -77,17 +77,13 @@ In short (the maintainer, 2026-11-19 and 20):
    publish. The node now stays away past `dead_after`. Why it passed on 0.15.0
    was not looked into. `*Admin*:EdgeServer*:*WebSocket*:SystemViews*` and
    the retained tests of the admin port have all passed, over several runs.
-   Next, in order: the new C++ tests seen red, in hand; the suite once; a
-   package build. The red runs: `build/ci/api-red.sh <jobs> <round> <filter>`
-   on node-d applies a round of `build/ci/api-breaks.py`, builds, lists what
-   stayed green, and puts the sources whole again (the binary stays broken
-   until the next build). Round A, one process a test: 63 of 85 red, 13
-   held because round A broke something else or nothing of theirs, and nine
-   (`NodeClientCalls.*`) failed as they should and then crashed. The crash is
-   the fixture's: its nodes, stopping, reached back for calls already
-   destroyed, in passing runs too; it now ends the calls first, as
-   `test/fixtures/servers.h` does. Rounds B and C break those 22 again, and
-   the admin listener's page and stop tests, each on its own.
+   Its 85 new C++ tests have each been seen red for their own reason
+   (2026-12-24, rounds A to D of `build/ci/api-breaks.py`, one process a
+   test, run by `build/ci/api-red.sh <jobs> <round> <filter>` on node-d,
+   which leaves the sources whole and the binary broken). They found one
+   fault, a fixture's (`e0b70dd`).
+   Next, in order: the suite once, on an unbroken build; a package build;
+   Lugh's sign-on on the page.
    `build/ci/api-tests.sh <jobs> <filter>` builds and runs unbroken.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
@@ -263,7 +259,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/client-bounds`, the adoption merged in | `40b50a4` | 382 of 382, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | 373 of 373, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `089d94f` | builds; its tests pass; red runs, suite and package to come | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `e0b70dd` | builds; its tests pass, each seen red; suite and package to come | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
