@@ -47,6 +47,12 @@ struct Cluster {
     for (size_t i = 0; i < size; ++i) add(i, "client-" + std::to_string(i));
   }
 
+  // The nodes go after the calls, and must not reach back for them.
+  ~Cluster() {
+    calls.clear();
+    nodes.stopping.clear();
+  }
+
   std::string id(size_t i) { return dannan::identity::to_string(nodes.id(i)); }
   // A client of node `i`, whose connection is "c-" and its client id.
   void add(size_t i, const std::string& client_id) {
