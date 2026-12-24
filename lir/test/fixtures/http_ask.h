@@ -46,10 +46,11 @@ struct HttpAnswer {
 
 // A connection of its own to the loopback, with one request sent on it.
 inline boost::asio::ip::tcp::socket http_send(boost::asio::io_context& io, uint16_t port, const std::string& method, const std::string& target,
-                                              const std::map<std::string, std::string>& fields = {}) {
+                                              const std::map<std::string, std::string>& fields = {}, const std::string& body = {}) {
   std::string text = method + " " + target + " HTTP/1.1\r\nHost: x\r\nConnection: close\r\n";
   for (const auto& [name, value] : fields) text += name + ": " + value + "\r\n";
-  text += "\r\n";
+  if (!body.empty()) text += "Content-Length: " + std::to_string(body.size()) + "\r\n";
+  text += "\r\n" + body;
   boost::asio::ip::tcp::socket socket(io);
   socket.connect({boost::asio::ip::make_address("127.0.0.1"), port});
   boost::asio::write(socket, boost::asio::buffer(text));
@@ -60,8 +61,8 @@ inline boost::asio::ip::tcp::socket http_send(boost::asio::io_context& io, uint1
 // says whether it came to.
 template <class Run>
 HttpAnswer http_ask(boost::asio::io_context& io, uint16_t port, const std::string& method, const std::string& target,
-                    const std::map<std::string, std::string>& fields, Run&& run) {
-  auto socket = http_send(io, port, method, target, fields);
+                    const std::map<std::string, std::string>& fields, Run&& run, const std::string& body = {}) {
+  auto socket = http_send(io, port, method, target, fields, body);
   boost::beast::flat_buffer buffer;
   boost::beast::http::response_parser<boost::beast::http::string_body> parser;
   parser.skip(method == "HEAD");

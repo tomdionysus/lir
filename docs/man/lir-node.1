@@ -24,11 +24,11 @@ the subscribers on every node. Each node says where it serves in Dannan's
 roster, where clients and the other nodes find it.
 .PP
 It runs until SIGTERM or SIGINT, then withdraws what it advertises, closes
-its clients and leaves the cluster. SIGHUP reads the admin API's tokens again
-(see
+its clients and leaves the cluster. SIGHUP reads the admin API's tokens
+and users again (see
 .BR admin.* ),
-and nothing else: any other setting is taken at the start only. Tokens that
-cannot be read are logged, and those in force stay.
+and nothing else: any other setting is taken at the start only. Tokens or
+users that cannot be read are logged, and those in force stay.
 .SH SETTINGS
 Settings come from, each overriding the one before: the defaults, the YAML
 file
@@ -145,6 +145,19 @@ and its
 .IR scopes ;
 it is taken from the configuration file and secrets.yaml only, and read again
 on SIGHUP.
+.B admin.users
+lists who may sign on with a password on the node's own page, each entry a
+.IR username ,
+the password's
+.I argon2id
+form and its
+.IR scopes ,
+as
+.B dannan-admin user
+prints it; it is taken from the same two files and read again likewise, but the
+first user needs a restart. An entry is a secret: keep the file that holds it
+readable by the service alone. A session lasts 12 hours, or 30 minutes unused,
+and is known to the node that gave it only.
 .B admin.cors.origins
 names the other origins whose pages may call it (none by default), and
 .B admin.ui

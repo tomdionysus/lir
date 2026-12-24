@@ -32,6 +32,9 @@ export type Retained = { id: string; topic: string; size: number | null; qos: nu
 
 export type Whoami = { subject: string; name?: string | null; scopes: string[] };
 
+// What a right password is answered with (Tir Admin's docs/admin-api.md, "Signing on with a password").
+export type Session = { token: string; expires_unix_ms: number; subject: string; name: string | null; scopes: string[] };
+
 // A cursor belongs to the order and filter it was given for, so both go with it.
 function listed(path: string, cursor: string | undefined, query: ListQuery): string {
 	const params = new URLSearchParams(listParams(query));
@@ -45,6 +48,10 @@ const message = (id: string) => `/api/v1/retained/${encodeURIComponent(id)}`;
 
 export class LirApi extends ApiClient {
 	whoami = () => this.read<Whoami>("/api/v1/whoami");
+
+	manifest = () => this.read<{ password?: string }>("/.well-known/tir-admin.json");
+	signOn = (path: string, username: string, password: string) => this.change<Session>("POST", path, { username, password });
+	signOff = (path: string) => this.change("DELETE", path);
 
 	nodes = (cursor: string | undefined, query: ListQuery, signal?: AbortSignal) => this.read<NodesPage>(listed("/api/v1/nodes", cursor, query), signal);
 

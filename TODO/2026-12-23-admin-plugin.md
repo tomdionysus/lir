@@ -227,10 +227,10 @@ Dannan (its `develop` at `eb23c577`):
 - The standalone page's password sign-on, which the maintainer asked for on
   2026-11-20 beside Lugh's, is built once for every service, in Dannan's kit,
   in 0.16.0 (the maintainer, 2026-12-23, relayed by the coordinator). Lir
-  writes none; its page gains the form when the kit has the route, and takes a
-  configured token until then. The kit has it since `c9ec9fd3` (2026-12-24).
+  writes none; its page posts to the kit's route, in the kit since `c9ec9fd3`
+  (2026-12-24).
 
-## The password sign-on (2026-12-24: settled, not written)
+## The password sign-on (2026-12-24: written, not compiled)
 
 Dannan's `docs/guide/admin.md`, "Signing on with a password", and
 `admin/sign_on.h`; Tir Admin's `docs/admin-api.md`, the section of the same name.
@@ -266,7 +266,7 @@ access token" beside it; without it, or if it cannot be read, the token form
 alone. The session's token is held in memory only. "Sign out" sends
 `DELETE /session` with it. A 401 at the form is the service's own sentence; 429
 and 503 also give the `Retry-After` wait, which `ApiClient` does not expose, so
-the form posts with the injected fetch. No route of Lir's asks for step-up;
+the page's fetch notes it on the way through. No route of Lir's asks for step-up;
 if one is asked, the page follows the contract: the password again when
 `acr_values` has `urn:dannan:acr:password` or there is only `max_age`,
 otherwise that a stronger sign-on is needed.

@@ -80,7 +80,10 @@ anonymous:
 # bearer token. tls.certificate is the node's post-quantum pair, for services
 # and tools; browsers take the ECDSA one, tls.classical_certificate.
 # `dannan-admin token` makes a token and prints its entry, which holds only its
-# hash; the entries are read again on a reload. ui is the directory of the
+# hash. `dannan-admin user` asks for a password and prints the entry of someone
+# who may sign on with it on the node's own page: that entry is a secret, so it
+# goes in secrets.yaml. Both are read again on a reload; the first user needs a
+# restart. ui is the directory of the
 # admin page, and cors.origins the other origins whose pages may call the API.
 # admin:
 #   listen: {address: 127.0.0.1, port: 9443}

@@ -14,7 +14,11 @@
 #include <string>
 #include <vector>
 
+#include "dannan/admin/sign_on.h"
+#include "dannan/crypto/algorithm.h"
+#include "dannan/crypto/openssl/adapters.h"
 #include "dannan/storage/file_system.h"
+#include "dannan/test/fixtures/sign_on_fakes.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
 #include "lir/edge/admin.h"
@@ -56,10 +60,30 @@ struct EdgeAdmin : ::testing::Test {
     settings.ui = dir.path();
   }
 
+  // A person who may sign on, a reader, as the root wires it. The hashing is the
+  // fake's, so it runs on the cluster's own io.
+  void with_password() {
+    users.held = {{.username = "ada",
+                   .subject = "person-1",
+                   .name = "Ada",
+                   .stored = passwords.hash(dannan::test::secret_of("right"), dannan::test::form_cost),
+                   .scopes = {"lir:read"}}};
+    // Every try here is from one address, and none is to wait for the last.
+    dannan::admin::SignOnOptions options;
+    options.backoff_address_ceiling = options.backoff_user_ceiling = 0ms;
+    options.unknown_cost = dannan::test::form_cost;
+    auto& context = cluster.nodes.node(0).context();
+    sign_on = std::make_unique<dannan::admin::PasswordSignOn>(options, users, passwords, sha3_256, entropy, context.time().source(), wall,
+                                                              cluster.world.io.get_executor(), context.logger("lir.test"));
+    either = std::make_unique<dannan::admin::FirstOf>(
+        std::vector<dannan::admin::FirstOf::Entry>{{*sign_on, std::string(dannan::admin::session_prefix)}, {verifier, {}}});
+  }
+
   void start() {
     auto& node = cluster.nodes.node(0);
     admin = std::make_unique<Admin>(cluster.world.io, node.context(), settings, dannan::listen::TlsTuning{},
-                                    AdminPorts{.verifier = verifier,
+                                    AdminPorts{.verifier = either ? static_cast<dannan::admin::Verifier&>(*either) : verifier,
+                                               .sign_on = sign_on.get(),
                                                .votes = [&node] { return node.votes(); },
                                                .clock_offset_bound = 500ms,
                                                .retained = retained,
@@ -82,11 +106,14 @@ struct EdgeAdmin : ::testing::Test {
     admin.reset();
   }
 
-  test::HttpAnswer ask(const std::string& method, const std::string& target, std::map<std::string, std::string> fields = {}) {
-    return test::http_ask(cluster.world.io, admin->port(), method, target, fields,
-                          [this](const auto& done) { return test::run_in_real_time(cluster.world, done, 10s); });
+  test::HttpAnswer ask(const std::string& method, const std::string& target, std::map<std::string, std::string> fields = {}, const std::string& body = {}) {
+    return test::http_ask(
+        cluster.world.io, admin->port(), method, target, fields, [this](const auto& done) { return test::run_in_real_time(cluster.world, done, 10s); }, body);
   }
   test::HttpAnswer read(const std::string& target) { return ask("GET", target, {{"Authorization", "Bearer reader"}}); }
+  test::HttpAnswer sign(const std::string& username, const std::string& password) {
+    return ask("POST", "/session", {{"Content-Type", "application/json"}}, R"({"username":")" + username + R"(","password":")" + password + "\"}");
+  }
 
   dannan::test::TempDir dir;
   test::Servers cluster{1};
@@ -96,6 +123,12 @@ struct EdgeAdmin : ::testing::Test {
   dannan::test::SteppedWall wall{1793700000000ull};
   dannan::storage::PosixFileSystem files;
   AdminSettings settings;
+  dannan::test::HeldUsers users;
+  dannan::test::FormHash passwords;
+  dannan::crypto::openssl::EvpHash sha3_256{dannan::crypto::algorithm::sha3_256};
+  dannan::crypto::openssl::SystemEntropy entropy;
+  std::unique_ptr<dannan::admin::PasswordSignOn> sign_on;
+  std::unique_ptr<dannan::admin::FirstOf> either;
   // While set, a read of the figures is not answered.
   bool hold = false;
   std::vector<std::function<void(system::ClusterFigures)>> held;
@@ -188,6 +221,51 @@ TEST_F(EdgeAdmin, WithoutAPageTheApiIsServedAlone) {
   const auto manifest = ask("GET", "/.well-known/tir-admin.json").object();
   EXPECT_EQ(manifest, (dannan::json::object{{"contract", 1}, {"version", "1.2.3"}}));
   for (const auto* path : {"/", "/admin", "/admin/"}) EXPECT_EQ(ask("GET", path).status, 404u) << path;
+}
+
+// The page asks for a password only where the manifest says one is taken.
+TEST_F(EdgeAdmin, TheManifestSaysWhereToSignOn) {
+  with_page();
+  with_password();
+  start();
+  const auto manifest = ask("GET", "/.well-known/tir-admin.json").object();
+  ASSERT_TRUE(manifest.contains("password"));
+  EXPECT_EQ(manifest.at("password").as_string(), "/session");
+  EXPECT_EQ(manifest.at("entry").as_string(), "/admin/plugin-2b.js");
+}
+
+// A password gives a token that is taken as any other is, until it is given up;
+// a configured token still serves beside it.
+TEST_F(EdgeAdmin, APasswordGivesATokenUntilItIsGivenUp) {
+  with_password();
+  start();
+  const auto signed_on = sign("ada", "right");
+  ASSERT_EQ(signed_on.status, 200u) << signed_on.body;
+  const std::map<std::string, std::string> bearer{{"Authorization", "Bearer " + std::string(signed_on.object().at("token").as_string())}};
+  const auto who = ask("GET", "/api/v1/whoami", bearer);
+  ASSERT_EQ(who.status, 200u) << who.body;
+  EXPECT_EQ(who.object().at("subject").as_string(), "person-1");
+  EXPECT_EQ(ask("GET", "/api/v1/nodes", bearer).status, 200u);
+  EXPECT_EQ(read("/api/v1/nodes").status, 200u);
+  EXPECT_EQ(ask("DELETE", "/session", bearer).status, 204u);
+  EXPECT_EQ(ask("GET", "/api/v1/nodes", bearer).status, 401u);
+}
+
+// Which of the two was wrong is not said.
+TEST_F(EdgeAdmin, AWrongPasswordAndAnUnknownUserAreAnsweredAlike) {
+  with_password();
+  start();
+  const auto wrong = sign("ada", "wrong");
+  const auto unknown = sign("eve", "right");
+  EXPECT_EQ(wrong.status, 401u);
+  EXPECT_EQ(unknown.status, 401u);
+  EXPECT_EQ(wrong.body, unknown.body);
+  EXPECT_EQ(sign_on->session_count(), 0u);
+}
+
+TEST_F(EdgeAdmin, WithNobodyToSignOnThereIsNoSignOn) {
+  start();
+  EXPECT_EQ(sign("ada", "right").status, 404u);
 }
 
 // A page installed in part is found at the start, not by whoever opens it.

@@ -14,6 +14,7 @@
 
 #include "dagda/node.h"
 #include "dannan/admin/api.h"
+#include "dannan/admin/sign_on.h"
 #include "dannan/admin/tokens.h"
 #include "dannan/config/config.h"
 #include "dannan/crypto/suite.h"
@@ -63,6 +64,9 @@
 //     on it, which browsers still need.
 //   admin.tokens: [{subject, name, sha3_256, scopes}], from the file and
 //     secrets.yaml only; read again on a reload.
+//   admin.users: [{username, argon2id, scopes, subject, name}], who may sign
+//     on with a password, from the same two and read again likewise. An entry
+//     is made by `dannan-admin user`, and is a secret.
 //   admin.cors.origins: the other origins whose pages may call it (none).
 //   admin.ui: the directory of the page and the console's module; none: the
 //     API alone.
@@ -122,6 +126,9 @@ dannan::listen::TlsTuning admin_tls_tuning(const dannan::config::Settings& setti
 // admin.tokens, none when not given. Throws dannan::config::ConfigError naming
 // the entry that cannot be used.
 std::vector<dannan::admin::Token> admin_tokens(const dannan::config::Settings& settings);
+
+// admin.users, likewise.
+std::vector<dannan::admin::User> admin_users(const dannan::config::Settings& settings);
 
 // The node's Dagda store (TODO/2026-11-23-retained.md, "Settled since"): its
 // state in "dagda" under the node's state directory, heads on, and

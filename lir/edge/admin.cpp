@@ -28,6 +28,9 @@ namespace {
 // Where the module and the page are served.
 constexpr const char* page_prefix = "/admin/";
 
+// Where the manifest says to sign on with a password: the contract's path.
+constexpr const char* sign_on_path = "/session";
+
 std::optional<dannan::http::StaticSite> site_of(const AdminSettings& settings, dannan::storage::FileSystem& files) {
   if (settings.ui.empty()) return std::nullopt;
   dannan::http::StaticSiteOptions options;
@@ -49,12 +52,13 @@ json::object manifest_of(const AdminSettings& settings, dannan::storage::FileSys
   return parsed->as_object();
 }
 
-kit::CommonOptions common_options(const AdminSettings& settings, const dannan::Context& context, dannan::storage::FileSystem& files) {
+kit::CommonOptions common_options(const AdminSettings& settings, const dannan::Context& context, const AdminPorts& ports) {
   kit::CommonOptions out;
   out.cluster_id = settings.api.service;
   out.node_id = dannan::identity::to_string(context.nodes().self().id);
   out.version = settings.api.version;
-  out.manifest = manifest_of(settings, files);
+  out.manifest = manifest_of(settings, ports.files);
+  if (ports.sign_on) out.manifest["password"] = sign_on_path;
   if (!settings.ui.empty()) out.module_prefix = page_prefix;
   return out;
 }
@@ -106,17 +110,18 @@ Admin::Admin(boost::asio::io_context& io, dannan::Context& context, AdminSetting
       _dannan(_api, context.nodes(), context.hlc(), _time, ports.wall, ports.votes, ports.clock_offset_bound),
       _cluster([this] { return _dannan.members(); }, [&context] { return context.nodes().snapshot().all; }, ports.figures),
       _common(
-          common_options(settings, context, ports.files), _api, _time, [&context] { return ready(context); }, [&context] { return checks(context); }, _cluster,
+          common_options(settings, context, ports), _api, _time, [&context] { return ready(context); }, [&context] { return checks(context); }, _cluster,
           _site ? &*_site : nullptr),
       _clients(_api, ports.clients),
       _retained(_api, ports.retained),
       _nodes(_api, ports.figures),
       _listener(listener_of(io, settings, std::move(tls), _time)),
-      _server(io.get_executor(), server_options(_api, _time), router(), nullptr, context.logger("lir.admin")) {}
+      _server(io.get_executor(), server_options(_api, _time), router(ports.sign_on), nullptr, context.logger("lir.admin")) {}
 
 Admin::~Admin() { _listener->stop(); }
 
-dannan::http::Router Admin::router() {
+dannan::http::Router Admin::router(kit::PasswordSignOn* sign_on) {
+  if (sign_on) sign_on->add_routes(_api);
   // Exact paths, not a page at the root: a catch-all there would take a missing
   // /api/ path before the kit's 404 does.
   if (_site) {

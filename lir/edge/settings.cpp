@@ -89,6 +89,7 @@ std::optional<AdminSettings> admin_settings(const config::Settings& settings) {
   // Read whether or not the listener is given, so a value that cannot be used
   // is found when it is written and not when the listener is turned on.
   (void)admin_tokens(settings);
+  (void)admin_users(settings);
   AdminSettings out;
   auto& api = out.api;
   api.service = "lir";
@@ -132,8 +133,9 @@ void add_settings(config::Reader& reader) {
   supervise::add_listener_settings(reader, prefix, "ws", ws_port);
   supervise::add_listener_settings(reader, prefix, "wss", wss_port);
   supervise::add_listener_settings(reader, prefix, "admin", admin_port);
-  // A list of maps: from the file and secrets.yaml, with no flag or variable.
+  // Lists of maps: from the file and secrets.yaml, with no flag or variable.
   reader.settings.push_back({"admin.tokens", Kind::node, "", "", "the admin API's tokens: [{subject, name, sha3_256, scopes}]"});
+  reader.settings.push_back({"admin.users", Kind::node, "", "", "who may sign on to the admin API: [{username, argon2id, scopes, subject, name}]"});
   for (auto s : {
            setting("mqtt.advertise", Kind::value, "the host clients dial"),
            setting("mqtt.client_certificates", Kind::value, "never, optional or required, on mqtts and wss"),
@@ -288,6 +290,14 @@ std::vector<dannan::admin::Token> admin_tokens(const config::Settings& settings)
     return dannan::admin::tokens_from(settings.node("admin.tokens"));
   } catch (const std::exception& error) {
     throw config::ConfigError(std::string("admin.tokens: ") + error.what());
+  }
+}
+
+std::vector<dannan::admin::User> admin_users(const config::Settings& settings) {
+  try {
+    return dannan::admin::users_from(settings.node("admin.users"));
+  } catch (const std::exception& error) {
+    throw config::ConfigError(std::string("admin.users: ") + error.what());
   }
 }
 

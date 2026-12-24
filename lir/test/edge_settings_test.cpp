@@ -427,6 +427,25 @@ TEST(EdgeSettings, AnAdminTokenThatCannotBeUsedIsRefused) {
   EXPECT_NE(why.find("admin.tokens"), std::string::npos) << why;
 }
 
+// The people who sign on with a password (Dannan's docs/guide/admin.md).
+TEST(EdgeSettings, TheAdminUsersAreReadFromTheFile) {
+  EXPECT_TRUE(admin_users(read_raw({})).empty());
+  const std::string form = "$argon2id$v=19$m=65536,t=3,p=1$c29tZXNhbHRzb21lc2FsdA$/DO3gTkjHTS3Fia9YkXB1y76GQrWBcPYFmpyrc7fosI";
+  const auto users = admin_users(read_file("users", "admin:\n  users:\n    - {username: ada, name: Ada, argon2id: \"" + form + "\", scopes: [lir:read]}\n"));
+  ASSERT_EQ(users.size(), 1u);
+  EXPECT_EQ(users[0].username, "ada");
+  EXPECT_EQ(users[0].subject, "ada");
+  EXPECT_EQ(users[0].name, "Ada");
+  EXPECT_EQ(users[0].stored, form);
+  EXPECT_EQ(users[0].scopes, std::vector<std::string>{"lir:read"});
+}
+
+// As a token is: at the start, though no listener is given.
+TEST(EdgeSettings, AnAdminUserThatCannotBeUsedIsRefused) {
+  const auto why = refusal_of([] { (void)lir_settings(read_file("bad-users", "admin:\n  users:\n    - {username: ada, scopes: [lir:read]}\n")); });
+  EXPECT_NE(why.find("admin.users"), std::string::npos) << why;
+}
+
 // The admin listener's TLS is the contract's: the Suite's key exchange alone,
 // and a browser's classical certificate as a relaxation of its own, which the
 // MQTT listeners' do not touch.

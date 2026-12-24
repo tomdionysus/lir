@@ -18,6 +18,7 @@
 #include "dannan/admin/api.h"
 #include "dannan/admin/common.h"
 #include "dannan/admin/dannan_routes.h"
+#include "dannan/admin/sign_on.h"
 #include "dannan/context.h"
 #include "dannan/contract/time_source.h"
 #include "dannan/http/server.h"
@@ -39,6 +40,8 @@ namespace lir::edge {
 // What the routes read and act through. Each outlives the Admin.
 struct AdminPorts {
   dannan::admin::Verifier& verifier;
+  // Null: no password is taken. Its sessions are `verifier`'s to know.
+  dannan::admin::PasswordSignOn* sign_on = nullptr;
   // Node::votes, and the node's NodeConfig::clock_offset_bound.
   dannan::admin::DannanRoutes::Votes votes;
   std::chrono::milliseconds clock_offset_bound;
@@ -77,7 +80,7 @@ class Admin {
   static constexpr std::chrono::seconds stop_bound{5};
 
  private:
-  dannan::http::Router router();
+  dannan::http::Router router(dannan::admin::PasswordSignOn* sign_on);
 
   boost::asio::io_context& _io;
   const dannan::contract::TimeSource& _time;

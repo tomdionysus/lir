@@ -14,9 +14,11 @@
 // store and leaves the cluster. A drain that runs out of time, or is cut short
 // by a second signal, is still waited for, up to stop_bound, before what the
 // clients use is destroyed. With an admin listener configured it serves the
-// admin API too, stopped before the rest; SIGHUP reads its tokens again.
+// admin API too, stopped before the rest; SIGHUP reads its
+// tokens, and the people who may sign on to it, again.
 
 #include <algorithm>
+#include <boost/asio/thread_pool.hpp>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +37,7 @@
 #include "dagda/domain/storage_key.h"
 #include "dagda/node.h"
 #include "dagda/store/local_store_files.h"
+#include "dannan/admin/sign_on.h"
 #include "dannan/admin/tokens.h"
 #include "dannan/config/config.h"
 #include "dannan/contract/time_source.h"
@@ -88,12 +91,11 @@ std::chrono::milliseconds client_call_deadline(const lir::edge::LirSettings& set
   return std::clamp<std::chrono::milliseconds>(settings.admin->api.deadline / 2, std::chrono::milliseconds{1}, most);
 }
 
-// The admin tokens as the configuration now has them, read as the program
-// reads it at the start.
-class ConfiguredTokens final : public dannan::admin::TokenStore {
+// The configuration as it now is, read as the program reads it at the start.
+class Configuration final {
  public:
   // `environment` outlives it.
-  ConfiguredTokens(const dannan::config::Environment& environment, std::vector<std::string> arguments, const std::string& default_config)
+  Configuration(const dannan::config::Environment& environment, std::vector<std::string> arguments, const std::string& default_config)
       : _arguments(std::move(arguments)) {
     const std::string prefix(lir::edge::settings_prefix);
     _reader.environment = &environment;
@@ -102,11 +104,29 @@ class ConfiguredTokens final : public dannan::admin::TokenStore {
     _reader.config_variable = prefix + "_CONFIG";
     _reader.default_path = default_config;
   }
-  std::vector<dannan::admin::Token> tokens() override { return lir::edge::admin_tokens(_reader.read(_arguments)); }
+  dannan::config::Settings read() { return _reader.read(_arguments); }
 
  private:
   dannan::config::Reader _reader;
   const std::vector<std::string> _arguments;
+};
+
+class ConfiguredTokens final : public dannan::admin::TokenStore {
+ public:
+  explicit ConfiguredTokens(Configuration& configuration) : _configuration(configuration) {}
+  std::vector<dannan::admin::Token> tokens() override { return lir::edge::admin_tokens(_configuration.read()); }
+
+ private:
+  Configuration& _configuration;
+};
+
+class ConfiguredUsers final : public dannan::admin::UserStore {
+ public:
+  explicit ConfiguredUsers(Configuration& configuration) : _configuration(configuration) {}
+  std::vector<dannan::admin::User> users() override { return lir::edge::admin_users(_configuration.read()); }
+
+ private:
+  Configuration& _configuration;
 };
 
 // The store's key as every Lir store has been sealed under it: from the
@@ -129,6 +149,7 @@ int main(int argc, char** argv) {
   dannan::storage::PosixFileSystem files;
   dagda::store::PosixLocalStoreFiles store_files;
   const dannan::crypto::openssl::EvpHash sha3_256(dannan::crypto::algorithm::sha3_256);
+  const dannan::crypto::openssl::Argon2id argon2id(suite.entropy);
   const dannan::config::ProcessEnvironment environment;
   const dagda::domain::WrapSuite wrap{suite.exchange, suite.kdf, suite.frames, suite.entropy, suite.verifier, suite.hash};
 
@@ -183,11 +204,18 @@ int main(int argc, char** argv) {
   // the server gone.
   std::mutex serving;
   std::unique_ptr<lir::edge::Server> server;
-  // What the admin listener reads and acts through. The tokens are read again
-  // on a reload, which may come as the program stops: they need nothing of the
-  // node's, and last as long as this.
-  ConfiguredTokens tokens(environment, {argv + 1, argv + argc}, spec.default_config);
+  // What the admin listener reads and acts through. The tokens and
+  // the users are read again on a reload, which may come as the program stops,
+  // so these last as long as this.
+  Configuration configuration(environment, {argv + 1, argv + argc}, spec.default_config);
+  ConfiguredTokens tokens(configuration);
+  ConfiguredUsers users(configuration);
   std::unique_ptr<dannan::admin::TokenVerifier> verifier;
+  // Both none where nobody is configured to sign on with a password. A hash
+  // refers to the sign-on, so its thread goes first.
+  std::unique_ptr<dannan::admin::PasswordSignOn> sign_on;
+  std::unique_ptr<boost::asio::thread_pool> hashing;
+  std::unique_ptr<dannan::admin::FirstOf> credentials;
   std::unique_ptr<lir::admin::NodeClientCalls> client_calls;
   std::unique_ptr<lir::broker::RetainedAdministration> retained_admin;
   std::unique_ptr<lir::edge::Admin> admin;
@@ -196,7 +224,8 @@ int main(int argc, char** argv) {
     auto& context = program.context();
     auto log = program.logger("lir.node");
     // In this order before the node stops: the admin listener, whose requests
-    // use all the rest; its retained messages' side, after which a removal
+    // use all the rest; the thread that hashes passwords, whose last hash still
+    // reads the node's clock; the retained messages' side, after which a removal
     // still under way tells no subscriber; the calls that answer other nodes for the server's
     // clients; the server, whose links hold the retained messages and the
     // client ids and whose views unwatch the node's roster; then those two,
@@ -215,6 +244,7 @@ int main(int argc, char** argv) {
       };
       if (admin) stopped("admin requests", [&](auto done) { admin->stop(program.io().get_executor(), std::move(done)); });
       admin.reset();
+      if (hashing) hashing->join();
       retained_admin.reset();
       client_calls.reset();
       if (server) {
@@ -262,12 +292,33 @@ int main(int argc, char** argv) {
     client_calls = std::make_unique<lir::admin::NodeClientCalls>(context, *client_call_types, server->clients(), client_call_deadline(settings));
     if (settings.admin) {
       verifier = std::make_unique<dannan::admin::TokenVerifier>(tokens, sha3_256);
+      std::vector<dannan::admin::FirstOf::Entry> kinds;
+      if (!users.users().empty()) {
+        // One thread, as the sign-on hashes one password at a time.
+        hashing = std::make_unique<boost::asio::thread_pool>(1);
+        sign_on = std::make_unique<dannan::admin::PasswordSignOn>(dannan::admin::SignOnOptions{}, users, argon2id, sha3_256, suite.entropy,
+                                                                  context.time().source(), wall, hashing->get_executor(), program.logger("lir.admin.sign-on"));
+        kinds.push_back({*sign_on, std::string(dannan::admin::session_prefix)});
+      }
+      kinds.push_back({*verifier, {}});
+      credentials = std::make_unique<dannan::admin::FirstOf>(std::move(kinds));
+      // Each by itself: one that cannot be read does not hold back the other.
       program.on_reload([&, log] {
         try {
           verifier->reload();
           log.info("the admin tokens were read again: " + std::to_string(verifier->size()) + " in force");
         } catch (const std::exception& error) {
           log.error(std::string("the admin tokens in force are kept: ") + error.what());
+        }
+        try {
+          if (sign_on) {
+            sign_on->reload();
+            log.info("the admin users were read again");
+          } else if (!users.users().empty()) {
+            log.warn("admin.users had nobody when this node started: a restart is needed before anyone can sign on with a password");
+          }
+        } catch (const std::exception& error) {
+          log.error(std::string("the admin users in force are kept: ") + error.what());
         }
       });
       retained_admin = std::make_unique<lir::broker::RetainedAdministration>(*retained, server->delivery());
@@ -276,7 +327,8 @@ int main(int argc, char** argv) {
       admin = std::make_unique<lir::edge::Admin>(
           program.io(), context, *settings.admin, lir::edge::admin_tls_tuning(program.settings(), suite.tls, program.logger("lir.admin.tls")),
           lir::edge::AdminPorts{
-              .verifier = *verifier,
+              .verifier = *credentials,
+              .sign_on = sign_on.get(),
               .votes = [&node = program.node()] { return node.votes(); },
               .clock_offset_bound = clock_offset_bound,
               .retained = *retained_admin,
@@ -284,7 +336,7 @@ int main(int argc, char** argv) {
               .figures = [&](boost::asio::any_io_executor executor, auto done) { server->views().figures(std::move(executor), std::move(done)); },
               .wall = wall,
               .files = files});
-      if (verifier->size() == 0) log.warn("the admin API has no token configured, so every call to it is refused");
+      if (verifier->size() == 0 && !sign_on) log.warn("the admin API has neither a token nor a user configured, so every call to it is refused");
     }
     server->start();
     if (admin) {

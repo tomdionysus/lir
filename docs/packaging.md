@@ -22,7 +22,7 @@ record of 2026-11-20. The packages are:
   (and any TLS pair in `/etc/lir/tls`), makes the node's key custody once
   (`lir-node(1)`, "KEY CUSTODY"), then enables the service. A purge
   removes `/etc/lir` and keeps `/var/lib/lir`, the node's identity. The
-  status and admin dashboard joins it when it exists.
+  admin page (`ui/`) is not in it yet.
 - Debug symbols for each, as `-dbgsym` packages.
 
 The packages are built with debhelper from `debian/`, driving the CMake

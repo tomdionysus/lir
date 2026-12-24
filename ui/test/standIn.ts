@@ -15,9 +15,9 @@ type Item = Record<string, unknown> & { id: string };
 
 const PAGE = 2;
 
-const answer = (status: number, body?: unknown, etag?: string) =>
-	new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...(etag && { etag }) } });
-const refuse = (status: number, code: string, message: string) => answer(status, { error: { code, message } });
+const answer = (status: number, body?: unknown, etag?: string, more: Record<string, string> = {}) =>
+	new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...(etag && { etag }), ...more } });
+export const refuse = (status: number, code: string, message: string, more?: Record<string, string>) => answer(status, { error: { code, message } }, undefined, more);
 
 export const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 export const idOf = (topic: string) => base64(new TextEncoder().encode(topic)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -48,6 +48,12 @@ export const retained = (topic: string, more: Partial<Retained> = {}): Retained 
 
 export class StandIn {
 	token = "good";
+	// The password of its one user, ada. Empty: it takes none, and its manifest names no sign-on.
+	password = "";
+	// What the next sign-on is answered with, whatever was typed.
+	turnedAway: Response | undefined;
+	// While set, every route behind the sign-on asks for this step-up (RFC 9470).
+	stepUp = "";
 	scopes = ["lir:read"];
 	nodes: LirNode[] = [{ id: "node-1", connections: 2, published_per_second: 1.5, limits: { maximum_qos: 0 } }];
 	clients: OneClient[] = [];
@@ -64,12 +70,31 @@ export class StandIn {
 		const method = init?.method ?? "GET";
 		const asked = { method, origin: url.origin, path: url.pathname + url.search, authorization: headers.get("authorization"), ifMatch: headers.get("if-match") };
 		this.asked.push(asked);
+		if (asked.path === "/.well-known/tir-admin.json") return answer(200, { contract: 1, version: "1.2.3", ...(this.password && { password: "/session" }) });
+		if (asked.path === "/session" && this.password) return this._session(method, headers, String(init?.body ?? ""));
 		if (asked.authorization !== `Bearer ${this.token}`) return refuse(401, "unauthorised", "This token is not known");
+		if (this.stepUp)
+			return refuse(401, "step_up_required", "Sign on again", { "www-authenticate": `Bearer error="insufficient_user_authentication", ${this.stepUp}` });
 		return this._route(method, url, asked.ifMatch);
 	};
 
 	etag(id: string): string {
 		return `"${this.versions.get(id) ?? 1}"`;
+	}
+
+	private _session(method: string, headers: Headers, body: string): Response {
+		if (method === "DELETE") {
+			if (headers.get("authorization") === `Bearer ${this.token}`) this.token = "";
+			return new Response(null, { status: 204 });
+		}
+		const turnedAway = this.turnedAway;
+		this.turnedAway = undefined;
+		if (turnedAway) return turnedAway;
+		if (headers.get("content-type") !== "application/json") return refuse(400, "invalid", "Not JSON");
+		const typed = JSON.parse(body);
+		if (typed.username !== "ada" || typed.password !== this.password) return refuse(401, "unauthorized", "The username or the password is wrong");
+		this.token = "dss_1";
+		return answer(200, { token: this.token, token_type: "Bearer", expires_unix_ms: 1797192000000, subject: "person-1", name: "Ada", scopes: this.scopes });
 	}
 
 	private _may(scope: string): boolean {
