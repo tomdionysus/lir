@@ -46,8 +46,9 @@ In short (the maintainer, 2026-11-19 and 20):
    and both pass whole. Nothing is left to run on it before keep-both.
 2. The figures advert's mend, `feature/figures-retain`: its test was red, then
    green; the suite was stopped at 120 passes and no failure, the cores asked
-   for by a priority session, and is run again from the start (built tree
-   `/root/lir-work/view/fig` on node-d). Then the squash merge.
+   for by a priority session. It is building and running again from the start
+   on node-b (1 core, claim `branches`; `/root/lir-work/view/fig`, logs
+   `fig-build.log` and `fig.log` beside it). Then the squash merge.
    A session has one place in the queue, and a second wait replaces the first:
    Lir's (2 cores, any node, claim name `branches`) serves 1, then this, the
    claim's text changed between them.
@@ -65,7 +66,12 @@ In short (the maintainer, 2026-11-19 and 20):
    `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
    are written; the tip is `83da2f4`. **None of it compiled, no test seen red.**
    Next: a first compile, in a private prefix of Dannan's `develop` and
-   Dagda's `feature/dannan-0160`.
+   Dagda's `feature/dannan-0160`. Dagda's own prefix (`/root/dagda-0160` on
+   every build node) will not do: its Dannan is `5ad4c7ea`, before
+   `ProgramSpec::unprepare` (`972710f2`), the admin scope rule (`57a7fb25`)
+   and the password sign-on (`c9ec9fd3`, landed 2026-12-24). Dagda is asked
+   whether it refreshes it; if not, Lir builds both. The page's password form
+   can be written now that the kit's route is on Dannan's `develop`.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
