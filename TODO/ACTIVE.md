@@ -78,16 +78,19 @@ answer, 2026-12-24 (its `TODO/2026-12-23-keep-both-design.md` on
   settling it alike make no conflict. A put against a remove is a conflict,
   two removes or equal bytes are not. Reads answer the greater with the others
   beside it, `changed` and the watch report the key, and objects stay claimed.
-- Open: what `finished` says of a write one node took alone. Lir told Dagda it
-  must go on accepting a CONNECT and a retained message on such a write, as
-  both sides of a split serve (Decisions, 2026-12-01).
+- A write one node took alone: a space that asks no majority answers
+  finished, held 1, needed 1, with the member count; one that asks it answers
+  `short_of_majority`, held 1, needed 2, and not finished, but still kept.
+  Lir's two spaces must ask no majority, as both sides of a split serve
+  (Decisions, 2026-12-01). The second is the evidence wills need.
+- A space that exists stays on the later write until its owner asks for the
+  change, so 0.9.0 alters nothing for it. A new one keeps both unless it
+  names the rule, so Lir still has to name it.
 
 Waits on Dagda's name for the rule. Then, on a feature branch against Dagda's
 develop with keep-both, tests first: both spaces are opened with it, and a
 topic and a client id written on both sides of a split are written again after
-the heal. Lir does not move to 0.9.0 without it. To check there: what a lone
-node's write answers in these spaces, since a majority space now counts the
-agreed members and answers short of majority. The heal test runs again on that
+the heal. Lir does not move to 0.9.0 without it. The heal test runs again on that
 Dagda: a result from the adoption's prefix is of the behaviour before it.
 
 **Meanwhile (the coordinator, 2026-12-23, on the maintainer's yes):** while a
