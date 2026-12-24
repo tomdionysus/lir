@@ -445,6 +445,10 @@ TEST(ClientIds, AfterAHealTheOlderConnectionEnds) {
   EXPECT_TRUE(older.closes());
   EXPECT_TRUE(newer.quiet());
   EXPECT_TRUE(newer.open());
+  // Neither side's claim stands in the way of the next.
+  Client next(cluster, 0);
+  EXPECT_EQ(next.connect_as("c").reason, reason::success);
+  EXPECT_TRUE(next.open());
 }
 
 TEST(ClientIds, OtherClientIdsAreUntouched) {

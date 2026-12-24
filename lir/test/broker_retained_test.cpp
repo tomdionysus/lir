@@ -429,6 +429,11 @@ TEST(Retained, AfterAHealEveryNodeSendsTheLaterWrite) {
   Seen last;
   EXPECT_TRUE(eventually(cluster, 0, "t", {{"t", "right"}}, &last)) << last["t"];
   EXPECT_TRUE(eventually(cluster, 1, "t", {{"t", "right"}}, &last)) << last["t"];
+  // Neither side's write stands in the way of the next.
+  left.send(retained_of("t", "after"));
+  EXPECT_TRUE(eventually(cluster, 0, "t", {{"t", "after"}}, &last)) << last["t"];
+  EXPECT_TRUE(eventually(cluster, 1, "t", {{"t", "after"}}, &last)) << last["t"];
+  EXPECT_EQ(cluster.retained[0]->failed(), 0u);
 }
 
 // A write on a node cut off from its peers is kept and served there, not
@@ -459,6 +464,20 @@ TEST(Retained, AWriteOnACutOffNodeIsKeptAndNotYetSafe) {
   ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 3; }));
   EXPECT_EQ(space.failed(), 0u);
   EXPECT_EQ(space.not_yet_safe(), 0u);
+}
+
+// A node alone so long that its roster has dropped its peer is still not a
+// majority: the peer is a member until an operator retires it.
+TEST(Retained, AWriteOnANodeLongAloneIsNotYetSafe) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  auto& space = *cluster.retained[0];
+  cluster.nodes.network().partition({{0}, {1}});
+  ASSERT_TRUE(cluster.run([&] { return cluster.nodes.node(0).context().nodes().active().size() == 1; }));
+  space.retain(retained_of("t", "alone"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
+  EXPECT_EQ(space.committed(), 1u);
+  EXPECT_EQ(space.not_yet_safe(), 1u);
 }
 
 // The same of a payload kept as an object, whose copies are owed as well as

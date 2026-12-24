@@ -22,7 +22,10 @@ dagda::RegisterEvidence commit(uint64_t stamp, bool majority) {
   return out;
 }
 
-TEST(Majority, TheSpacesAskForOne) { EXPECT_TRUE(majority_registers().majority); }
+TEST(Majority, TheSpacesAskForOneAndTheLaterWrite) {
+  EXPECT_TRUE(majority_registers().majority);
+  EXPECT_EQ(majority_registers().concurrent, dagda::heads::ConcurrentRule::later_write_wins);
+}
 
 TEST(Majority, AFinishedCommitMakesTheEarlierOnesSafe) {
   NotYetSafe writes;

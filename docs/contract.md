@@ -126,8 +126,9 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   taken the interest, so a publish made after it on any of them is sent to
   that subscriber's node.
 - **A write no majority holds yet.** A retained message and a client id's
-  claim are each asked to be held by a majority of the nodes the writing
-  node counts as active. On a node cut off from the others they are taken
+  claim are each asked to be held by a majority of the cluster's members,
+  those down or cut off included until an operator retires them; so in a
+  cluster of two, neither is safe while one node is away. On a node cut off from the others they are taken
   all the same: the message is kept and served there, and the CONNECT is
   accepted. Neither is safe until the others have it: if that node is lost
   for good first, so is the write. The node's log says when it starts to

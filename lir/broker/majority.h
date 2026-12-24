@@ -15,15 +15,18 @@
 
 #include "dagda/context.h"
 
-// What Lir's register spaces ask of a commit: that a majority of the nodes
-// hold it. One that fewer took stands on this node and is owed to the others;
+// What Lir's register spaces ask of a commit: that a majority of the cluster's
+// members hold it, those cut off or down included. One that fewer took stands on this node and is owed to the others;
 // it is kept, and is not yet safe (the maintainer, 2026-12-24).
 namespace lir::broker {
 
-// No head records the majority, so every node opens the space with these.
+// No head records the majority, so every node opens the space with these. Of
+// two writes to one key made on both sides of a split the later stands (the
+// maintainer, 2026-12-24: by name, never by default).
 inline dagda::heads::RegisterOptions majority_registers() {
   auto options = dagda::Context::Registers::defaults();
   options.majority = true;
+  options.concurrent = dagda::heads::ConcurrentRule::later_write_wins;
   return options;
 }
 
