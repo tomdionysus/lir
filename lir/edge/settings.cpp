@@ -11,7 +11,6 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
-#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -29,6 +28,20 @@ inline constexpr uint16_t mqtt_port = 1883;
 inline constexpr uint16_t mqtts_port = 8883;
 inline constexpr uint16_t ws_port = 8080;
 inline constexpr uint16_t wss_port = 8443;
+
+// The classical TLS lir-node may relax to (P0): MQTT clients in the field, and
+// the certificates operators hold, are external systems Lir cannot change.
+struct RelaxationName {
+  const char* name;
+  const char* allows;
+};
+inline constexpr RelaxationName own_certificate{"mqtt.certificate", "a classical certificate of mqtts and wss"};
+inline constexpr RelaxationName classical_groups{"mqtt.groups", "classical key exchange with a client of mqtts or wss"};
+inline constexpr RelaxationName client_certificate{"mqtt.client_certificate", "a client's classical certificate on mqtts or wss"};
+
+// Listed after the Suite's own, so a client that has both takes the Suite's.
+inline constexpr const char* classical_group_list = ":X25519:P-256";
+inline constexpr const char* classical_signature_list = ":ECDSA+SHA256:ECDSA+SHA384:ed25519";
 
 // The flag and the variable made from the key, by docs/config.md's rule.
 config::Setting setting(std::string key, Kind kind, std::string what) {
@@ -80,6 +93,8 @@ void add_settings(config::Reader& reader) {
            setting("client_ids.bytes_waiting", Kind::value, "the most bytes of the claims waiting, past which the same"),
        })
     reader.settings.push_back(std::move(s));
+  for (const auto& relaxation : {own_certificate, classical_groups, client_certificate})
+    supervise::add_relaxation_setting(reader, prefix, relaxation.name, relaxation.allows);
 }
 
 void require_node(const config::Settings& settings, const dannan::NodeConfig& node) {
@@ -168,11 +183,25 @@ LirSettings lir_settings(const config::Settings& settings) {
   return out;
 }
 
+dannan::listen::TlsTuning tls_tuning(const config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite, dannan::status::ScopedLogger logger) {
+  dannan::listen::TlsTuning out;
+  out.groups = suite.groups;
+  out.signature_algorithms = suite.signature_algorithms;
+  out.classical.logger = std::move(logger);
+  out.classical.certificate = supervise::relaxation_setting(settings, own_certificate.name, own_certificate.allows);
+  out.classical.groups = supervise::relaxation_setting(settings, classical_groups.name, classical_groups.allows);
+  out.classical.peer = supervise::relaxation_setting(settings, client_certificate.name, client_certificate.allows);
+  // A refused group that is listed fails the listener's start. One list of
+  // signatures serves both certificates, and Dannan judges each by itself.
+  if (!out.classical.groups->refuse) out.groups += classical_group_list;
+  if (!out.classical.certificate->refuse || !out.classical.peer->refuse) out.signature_algorithms += classical_signature_list;
+  return out;
+}
+
 dagda::NodeOptions store_options(const config::Settings& settings, const dannan::NodeConfig& node) {
   if (!settings.find("cluster.key")) throw config::ConfigError("cluster.key is required: the store's key is derived from it");
   dagda::NodeOptions out;
   out.state = node.state_path / "dagda";
-  out.key = std::make_shared<const dagda::domain::StorageKey>(dagda::domain::StorageKey::derive_v1(node.key));
   out.heads = true;
   constexpr int64_t most = std::numeric_limits<int64_t>::max();
   const auto path = settings.path_of("storage.data.path");

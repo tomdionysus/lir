@@ -10,7 +10,14 @@
   write wins on every node. Built on Dagda 0.8.6 (`libdagda0.8.6`), held at
   that release.
 - The node's key custody can be loaded from a systemd credential.
-- Built on Dannan 0.14.2, which Dagda 0.8.6's arm64 library requires.
+- Built on Dannan 0.15.0: the cluster's handshake, identities and TLS are
+  post-quantum. `mqtts` and `wss` prefer X25519MLKEM768 and ML-DSA-65, and
+  allow classical key exchange and certificates with a warning at each use;
+  `tls.relaxations.mqtt.certificate.refuse`, `.groups.refuse` and
+  `.client_certificate.refuse` refuse them.
+- `lir::client` (breaking): `Tls` takes a required `tuning`, and an
+  `environment` when `trust` is empty. Dannan's process-wide clock and sinks
+  are gone, so a program makes its own.
 - The service units (`lir.service`, and the standing cluster's
   `lir-node.service`) start after `time-sync.target` and want it, so a node
   does not judge expiry and leases by a clock not yet set.

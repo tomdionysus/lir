@@ -52,7 +52,7 @@ struct Servers {
       edge::ServerConfig config;
       config.mqtt = edge::Endpoint{"127.0.0.1", 0, std::nullopt};
       if (configure) configure(config);
-      servers[i] = std::make_unique<edge::Server>(world.io, node.context(), retained, client_ids, authenticator, config, &time);
+      servers[i] = std::make_unique<edge::Server>(world.io, node.context(), retained, client_ids, authenticator, config, time);
       servers[i]->start();
     };
     nodes.stopping.push_back([this](size_t i) { stop_server(i); });

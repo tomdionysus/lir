@@ -38,7 +38,11 @@ receive; retained publish; a will; wildcard subscribe kept across
 reconnects; reconnect with jittered backoff; finding Lir's nodes in the
 process's Dannan roster by the `lir` advert and their `lir.endpoints`, or a
 fixed host and port without Dannan. Thread-safe, every callback posted to
-the client's strand, in order. Owed on request: QoS 2, topic aliases, user
+the client's strand, in order. Since then, for Dannan 0.15.0, `Tls` also
+takes the caller's `tuning` (the Suite's TLS algorithms, and a named
+relaxation for each classical one a broker needs), which is required, and
+the `environment` the system's trust store is found through, required with
+an empty `trust`. Owed on request: QoS 2, topic aliases, user
 properties.
 
 ## 2. The MQTT types the client exposes, `lir::mqtt`

@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <future>
 #include <memory>
@@ -27,7 +28,15 @@
 #include <string>
 
 #include "dagda/context.h"
+#include "dagda/domain/storage_key.h"
 #include "dagda/node.h"
+#include "dagda/store/local_store_files.h"
+#include "dannan/contract/time_source.h"
+#include "dannan/crypto/algorithm.h"
+#include "dannan/crypto/openssl/adapters.h"
+#include "dannan/crypto/openssl/standard.h"
+#include "dannan/identity/cluster_key.h"
+#include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
 #include "lir/auth/anonymous.h"
 #include "lir/broker/client_ids.h"
@@ -61,9 +70,27 @@ constexpr std::chrono::milliseconds open_bound{30000};
 // 30 s and this end within systemd's 90 s.
 constexpr std::chrono::seconds stop_bound{30};
 
+// The store's key as every Lir store has been sealed under it: from the
+// cluster key's first version, whatever version the cluster itself runs on.
+std::shared_ptr<const dagda::domain::StorageKey> load_storage_key(dannan::storage::FileSystem& files, const std::filesystem::path& path) {
+  namespace crypto = dannan::crypto;
+  const crypto::openssl::EvpHash sha256(crypto::algorithm::sha256);
+  const auto key = dannan::identity::load_cluster_key(files, path, sha256, std::make_shared<const crypto::openssl::EvpHkdf>(crypto::algorithm::sha256),
+                                                      dannan::identity::cluster_key_v1);
+  return std::make_shared<const dagda::domain::StorageKey>(key.derive(dagda::domain::storage_key_label_v1, 32));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+  // The real adapters, made before everything they are lent to.
+  const dannan::crypto::openssl::StandardSuite crypto;
+  const auto& suite = crypto.suite();
+  const dannan::contract::SystemWallClock wall;
+  dannan::storage::PosixFileSystem files;
+  dagda::store::PosixLocalStoreFiles store_files;
+  const dagda::domain::WrapSuite wrap{suite.exchange, suite.kdf, suite.frames, suite.entropy, suite.verifier, suite.hash};
+
   dannan::supervise::ProgramSpec spec;
   spec.name = "lir-node";
   spec.prefix = std::string(lir::edge::settings_prefix);
@@ -75,15 +102,22 @@ int main(int argc, char** argv) {
   // used stops the start (exit 2), naming it.
   lir::edge::LirSettings settings;
   dagda::NodeOptions store_options;
+  std::filesystem::path store_path;
+  std::shared_ptr<const dagda::domain::StorageKey> storage_key;
   spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& node) {
     lir::edge::require_node(read, node);
     settings = lir::edge::lir_settings(read);
     store_options = lir::edge::store_options(read, node);
+    store_path = store_options.state;
+    store_options.wall = &wall;
+    store_options.files = &files;
+    store_options.store_files = &store_files;
+    storage_key = load_storage_key(files, *read.path_of("cluster.key"));
   };
   // The store is opened on the Dannan node before it starts, registering
   // Dagda's message types before the routes freeze.
   std::unique_ptr<dagda::Node> store;
-  spec.prepare = [&](dannan::Node& node) { store = std::make_unique<dagda::Node>(node.context(), std::move(store_options)); };
+  spec.prepare = [&](dannan::Node& node) { store = std::make_unique<dagda::Node>(node.context(), wrap, storage_key, std::move(store_options)); };
 
   std::unique_ptr<lir::contract::Authenticator> authenticator;
 #ifdef LIR_WITH_LUGH
@@ -96,7 +130,7 @@ int main(int argc, char** argv) {
   std::mutex serving;
   std::unique_ptr<lir::edge::Server> server;
 
-  return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
+  return dannan::supervise::run_node_program(argc, argv, crypto.suite(), spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("lir.node");
     // In this order before the node stops: the server, whose links hold the
@@ -124,6 +158,7 @@ int main(int argc, char** argv) {
       if (store) store->stop();
       store.reset();
     });
+    log.warn("the store " + store_path.string() + " is sealed under a key derived from version 1 of the cluster key");
     store->context().require_version(dagda::context_version);
     // Every node opens the one space before it serves, so a retained publish
     // it takes is always kept.
@@ -139,18 +174,18 @@ int main(int argc, char** argv) {
       lugh.issuers = settings.lugh_issuers;
       lugh.audience = settings.lugh_audience;
       lugh.ca_path = settings.lugh_ca;
-      relying_party =
-          std::make_unique<lugh::client::RelyingParty>(program.io(), std::move(lugh), context.time().source(), dannan::contract::system_wall_clock());
+      relying_party = std::make_unique<lugh::client::RelyingParty>(program.io(), std::move(lugh), context.time().source(), wall);
       relying_party->start();
       authenticator = std::make_unique<lir::auth::Lugh>([&party = *relying_party](std::string_view token) { return party.verify(token); }, settings.anonymous,
-                                                        context.time().source(), dannan::contract::system_wall_clock());
+                                                        context.time().source(), wall);
       program.on_stop([&] { relying_party->stop(); });
     }
 #endif
     if (!authenticator) authenticator = std::make_unique<lir::auth::Anonymous>(settings.anonymous);
     if (!settings.anonymous) log.info("anonymous clients are refused");
 
-    server = std::make_unique<lir::edge::Server>(program.io(), context, *retained, *client_ids, *authenticator, settings.server, &context.time().source());
+    settings.server.tls = lir::edge::tls_tuning(program.settings(), suite.tls, program.logger("lir.tls"));
+    server = std::make_unique<lir::edge::Server>(program.io(), context, *retained, *client_ids, *authenticator, settings.server, context.time().source());
     server->start();
     context.readiness().set("lir.serving", dannan::status::Health::ready);
     log.info("serving MQTT on port " + std::to_string(server->port()) +

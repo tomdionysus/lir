@@ -11,10 +11,15 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "dannan/config/node_settings.h"
+#include "dannan/crypto/suite.h"
+#include "dannan/test/fixtures/cluster_key.h"
+#include "dannan/test/fixtures/recording_sink.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 #include "lir/edge/settings.h"
 
 // lir-node's settings (Dannan's docs/config.md): its listeners named as every
@@ -44,6 +49,12 @@ config::Settings read_raw(const std::vector<std::string>& arguments, const Varia
 }
 
 LirSettings read(std::vector<std::string> arguments, const Variables& variables = {}) { return lir_settings(read_raw(arguments, variables)); }
+
+// The node's own settings, its cluster key read as a root reads it.
+dannan::NodeConfig node_of(const config::Settings& settings) {
+  static const Variables none;  // Outlives every NodeConfig made from it.
+  return config::node_config(settings, none, dannan::test::cluster_key_reader());
+}
 
 // A cluster key, which Dannan's settings read: any file that is not empty.
 std::string key_path() {
@@ -81,7 +92,7 @@ TEST(EdgeSettings, TheNodesDannanSettingsAreUnderCluster) {
   Variables variables;
   variables.values["LIR_CLUSTER_LISTEN_PORT"] = "7500";
   const auto raw = read_raw({"--cluster-name", "node-a", "--cluster-state", "/var/lib/lir", "--cluster-key", key_path()}, variables);
-  const auto node = config::node_config(raw);
+  const auto node = node_of(raw);
   EXPECT_EQ(node.port, 7500);
   EXPECT_EQ(node.node_name, "node-a");
   EXPECT_NO_THROW(require_node(raw, node));
@@ -89,18 +100,16 @@ TEST(EdgeSettings, TheNodesDannanSettingsAreUnderCluster) {
 
 TEST(EdgeSettings, ANodeNeedsAStateAndAWayToProveItself) {
   const auto keyed = read_raw({"--cluster-key", key_path()});
-  EXPECT_THROW(require_node(keyed, config::node_config(keyed)), config::ConfigError);
+  EXPECT_THROW(require_node(keyed, node_of(keyed)), config::ConfigError);
   const auto stated = read_raw({"--cluster-state", "/s"});
-  EXPECT_THROW(require_node(stated, config::node_config(stated)), config::ConfigError);
+  EXPECT_THROW(require_node(stated, node_of(stated)), config::ConfigError);
 }
 
-// The node's Dagda store: its state under the node's, heads on, a key from
-// the cluster key, and a DATA backend only where storage.data.path names one.
-TEST(EdgeSettings, TheStoreLivesUnderTheNodesStateWithItsKeyFromTheClusterKey) {
+// The node's Dagda store: its state under the node's, heads on, and a DATA backend only where storage.data.path names one.
+TEST(EdgeSettings, TheStoreLivesUnderTheNodesState) {
   const auto raw = read_raw({"--cluster-state", "/var/lib/lir", "--cluster-key", key_path()});
-  const auto store = store_options(raw, config::node_config(raw));
+  const auto store = store_options(raw, node_of(raw));
   EXPECT_EQ(store.state, std::filesystem::path("/var/lib/lir") / "dagda");
-  EXPECT_TRUE(store.key);
   EXPECT_TRUE(store.heads);
   EXPECT_TRUE(store.pool.backends.empty());
 }
@@ -108,7 +117,7 @@ TEST(EdgeSettings, TheStoreLivesUnderTheNodesStateWithItsKeyFromTheClusterKey) {
 TEST(EdgeSettings, TheStoresDataBackendIsStorageData) {
   const auto raw = read_raw({"--cluster-state", "/s", "--cluster-key", key_path(), "--storage-data-path", "/data", "--storage-data-limit", "1048576",
                              "--storage-data-reserve-free", "4096"});
-  const auto store = store_options(raw, config::node_config(raw));
+  const auto store = store_options(raw, node_of(raw));
   ASSERT_EQ(store.pool.backends.size(), 1u);
   EXPECT_EQ(store.pool.backends[0].path, std::filesystem::path("/data"));
   EXPECT_EQ(store.pool.backends[0].limit, 1048576u);
@@ -117,11 +126,66 @@ TEST(EdgeSettings, TheStoresDataBackendIsStorageData) {
 
 TEST(EdgeSettings, TheStoreNeedsAClusterKeyAndADataPathItsLimit) {
   const auto unkeyed = read_raw({"--cluster-state", "/s"});
-  EXPECT_THROW(store_options(unkeyed, config::node_config(unkeyed)), config::ConfigError);
+  EXPECT_THROW(store_options(unkeyed, node_of(unkeyed)), config::ConfigError);
   const auto unbounded = read_raw({"--cluster-state", "/s", "--cluster-key", key_path(), "--storage-data-path", "/data"});
-  EXPECT_THROW(store_options(unbounded, config::node_config(unbounded)), config::ConfigError);
+  EXPECT_THROW(store_options(unbounded, node_of(unbounded)), config::ConfigError);
   const auto nowhere = read_raw({"--cluster-state", "/s", "--cluster-key", key_path(), "--storage-data-limit", "1048576"});
-  EXPECT_THROW(store_options(nowhere, config::node_config(nowhere)), config::ConfigError);
+  EXPECT_THROW(store_options(nowhere, node_of(nowhere)), config::ConfigError);
+}
+
+// The lists a Suite gives; TlsAlgorithms' own are empty.
+dannan::crypto::TlsAlgorithms suite_algorithms() {
+  const auto tuning = dannan::test::suite_tuning();
+  dannan::crypto::TlsAlgorithms out;
+  out.groups = tuning.groups;
+  out.signature_algorithms = tuning.signature_algorithms;
+  return out;
+}
+
+dannan::listen::TlsTuning tuning_of(const Variables& variables) {
+  return tls_tuning(read_raw({}, variables), suite_algorithms(), dannan::status::ScopedLogger(std::make_shared<dannan::test::RecordingSink>(), "lir.tls"));
+}
+
+bool names(const std::string& list, const std::string& entry) { return (":" + list + ":").find(":" + entry + ":") != std::string::npos; }
+
+// Classical TLS towards MQTT clients is allowed until its setting refuses it,
+// and the Suite's own algorithms are always listed first.
+TEST(EdgeSettings, ClassicalTlsIsAllowedUnlessRefused) {
+  const auto suite = suite_algorithms();
+  const auto tuning = tuning_of({});
+  EXPECT_EQ(tuning.groups.rfind(suite.groups, 0), 0u);
+  EXPECT_EQ(tuning.signature_algorithms.rfind(suite.signature_algorithms, 0), 0u);
+  EXPECT_TRUE(names(tuning.groups, "X25519"));
+  EXPECT_TRUE(names(tuning.signature_algorithms, "ECDSA+SHA256"));
+  ASSERT_TRUE(tuning.classical.logger && tuning.classical.certificate && tuning.classical.groups && tuning.classical.peer);
+  EXPECT_FALSE(tuning.classical.certificate->refuse);
+  EXPECT_FALSE(tuning.classical.groups->refuse);
+  EXPECT_FALSE(tuning.classical.peer->refuse);
+}
+
+TEST(EdgeSettings, RefusedClassicalGroupsAreNotListed) {
+  Variables variables;
+  variables.values["LIR_TLS_RELAXATIONS_MQTT_GROUPS_REFUSE"] = "true";
+  const auto tuning = tuning_of(variables);
+  EXPECT_TRUE(tuning.classical.groups->refuse);
+  EXPECT_EQ(tuning.groups, suite_algorithms().groups);
+  EXPECT_FALSE(tuning.classical.certificate->refuse);
+  EXPECT_FALSE(tuning.classical.peer->refuse);
+}
+
+// One list of signatures serves the server's certificate and a client's: the
+// classical ones go once both are refused.
+TEST(EdgeSettings, ClassicalSignaturesAreListedWhileEitherCertificateMayBeClassical) {
+  Variables variables;
+  variables.values["LIR_TLS_RELAXATIONS_MQTT_CERTIFICATE_REFUSE"] = "true";
+  const auto one = tuning_of(variables);
+  EXPECT_TRUE(one.classical.certificate->refuse);
+  EXPECT_FALSE(one.classical.peer->refuse);
+  EXPECT_TRUE(names(one.signature_algorithms, "ECDSA+SHA256"));
+  variables.values["LIR_TLS_RELAXATIONS_MQTT_CLIENT_CERTIFICATE_REFUSE"] = "true";
+  const auto both = tuning_of(variables);
+  EXPECT_TRUE(both.classical.peer->refuse);
+  EXPECT_EQ(both.signature_algorithms, suite_algorithms().signature_algorithms);
 }
 
 TEST(EdgeSettings, AnonymousClientsAreHeldToTheirFilters) {

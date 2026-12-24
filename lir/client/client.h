@@ -16,8 +16,10 @@
 #include <optional>
 #include <string>
 
+#include "dannan/config/environment.h"
 #include "dannan/context.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/listen/certificates.h"
 #include "dannan/status/log.h"
 #include "lir/mqtt/packet.h"
 
@@ -36,15 +38,22 @@
 namespace lir::client {
 
 // The server's certificate is checked against `trust` (a PEM bundle; empty:
-// the system's store) and its name against `server_name` (empty: the host
+// the system's store, found through `environment`) and its name against `server_name` (empty: the host
 // connected to; an IP address is checked against the certificate's IP
 // addresses, and sent as no SNI). A client certificate is offered when both
-// of its paths are given. Read when the client is made.
+// of its paths are given. Read when the client is made, which throws
+// std::invalid_argument for an empty `trust` with no `environment`, or a
+// `tuning` with no groups or signature algorithms.
 struct Tls {
   std::filesystem::path trust;
   std::string server_name;
   std::filesystem::path certificate_chain;
   std::filesystem::path private_key;
+  // The caller's Suite's algorithms (dannan::crypto::Suite::tls), with a named
+  // relaxation for each classical one a broker needs. Required.
+  dannan::listen::TlsTuning tuning;
+  // Required with an empty `trust`; read only while the client is made.
+  const dannan::config::Environment* environment = nullptr;
 };
 
 struct Message {
