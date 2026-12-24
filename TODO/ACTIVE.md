@@ -52,10 +52,10 @@ In short (the maintainer, 2026-11-19 and 20):
    read the board again before each run on a claim, not only the first.
 3. The Tir Admin plugin's API: in hand, `feature/admin-api`
    (`../lir-wt-api`), cut from `feature/dannan-0.15` with the screens merged
-   in. Written: the two ports and their fakes, and the retained routes
-   (`lir/admin/retained_routes.*`) with their test and its loopback server
-   (`lir/test/fixtures/admin_server.h`). **None of it compiled, no test
-   seen red.** Next: the clients' routes.
+   in. Written: three ports and their fakes, and the retained and the
+   clients' routes (`lir/admin/*_routes.*`) with their tests on a loopback
+   server (`lir/test/fixtures/admin_server.h`). **None of it compiled, no
+   test seen red.** Next: `GET /nodes`, then the adapters.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
