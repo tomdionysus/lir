@@ -42,15 +42,15 @@ In short (the maintainer, 2026-11-19 and 20):
 **In progress and next, 2026-12-24 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
    builds and passes (`COMPLETED.md`). It is merged into
-   `feature/client-bounds` (`40b50a4`) and `feature/suback-bound` (`c5bf494`),
-   and both pass whole. Nothing is left to run on it before keep-both.
+   `feature/client-bounds` (`a7b45a1`) and `feature/suback-bound` (`1b3f0aa`),
+   and both passed whole before the TLS group list's mend was merged in. Nothing is left to run on it before keep-both.
 2. The figures advert's mend is on `develop` (`759e713`, `COMPLETED.md`).
    A session has one place in the queue, and a second wait replaces the first:
    name each wait for the step it serves.
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
 3. The Tir Admin plugin's API: `feature/admin-api` (`../lir-wt-api`, tip
-   `c8c139a`), written, compiled and tested (`COMPLETED.md`, 2026-12-24); not
+   `7d2bb07`), written, compiled and tested (`COMPLETED.md`, 2026-12-24); not
    merged. The design and its reasons are in the branch's
    `TODO/2026-12-23-admin-plugin.md`. Left:
    - Lugh's sign-on, node and page together: waits for Lugh's verifier for
@@ -122,7 +122,7 @@ the two serves all three branches. Dannan's own develop is 0.16.0, which that
 Dagda does not take. All three branches took `develop` in on
 2026-12-23.
 
-The adoption is `feature/dannan-0.15` (`c342ee6`, on both remotes, in
+The adoption is `feature/dannan-0.15` (`c8ae37b`, on both remotes, in
 `../lir-wt-ids`, cut from client-ids `6b4bd2c`). Built and passed on a build
 node, 2026-12-24. The prefix is Aonbharr's, read only, on all four build nodes
 at `~/aonbharr/build-cbe0fbf78/prefix/usr`. Lir's copy, on node-c and node-d, `/root/lir-work/view/prefix-cbe0fbf78`; the tree beside it is `adopt`.
@@ -199,11 +199,11 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 |---|---|---|---|
 | `develop` (Dannan 0.14.2, Dagda 0.8.6) | `759e713` and after | 327 of 327, 2026-12-24 | - |
 | `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
-| `feature/dannan-0.15`, from client-ids | `c342ee6` | 368 of 369, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
-| `feature/client-bounds`, the adoption merged in | `40b50a4` | 382 of 382, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
-| `feature/suback-bound`, the adoption merged in | `c5bf494` | 373 of 373, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
+| `feature/dannan-0.15`, from client-ids | `c8ae37b` | 368 of 369 at `c342ee6`, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
+| `feature/client-bounds`, the adoption merged in | `a7b45a1` | 382 of 382 at `40b50a4`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
+| `feature/suback-bound`, the adoption merged in | `1b3f0aa` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `c8c139a` | 456 of 457, 2026-12-24, the one mended and green since | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `7d2bb07` | 458 of 458, 2026-12-24 | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
