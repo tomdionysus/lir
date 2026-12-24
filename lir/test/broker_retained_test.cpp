@@ -483,7 +483,9 @@ TEST(Retained, AWriteOnANodeLongAloneIsNotYetSafe) {
 // The same of a payload kept as an object, whose copies are owed as well as
 // its register: both are counted, and both are safe after the heal.
 TEST(Retained, ALargePayloadOnACutOffNodeIsKeptAndNotYetSafe) {
-  Cluster cluster(2);
+  dagda::test::SimStoreOptions options;
+  options.keeps_backend = true;
+  Cluster cluster(2, options);
   ASSERT_TRUE(cluster.joined);
   auto& space = *cluster.retained[0];
   space.retain(retained_of("t", "before"), "writer");
@@ -511,7 +513,9 @@ TEST(Retained, ALargePayloadOnACutOffNodeIsKeptAndNotYetSafe) {
 // A payload whose message was replaced is no longer kept, so it is not
 // counted: only the two registers are.
 TEST(Retained, ALargePayloadReplacedOnACutOffNodeIsNotCounted) {
-  Cluster cluster(2);
+  dagda::test::SimStoreOptions options;
+  options.keeps_backend = true;
+  Cluster cluster(2, options);
   ASSERT_TRUE(cluster.joined);
   auto& space = *cluster.retained[0];
   space.retain(retained_of("t", "before"), "writer");
