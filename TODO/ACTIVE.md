@@ -43,7 +43,8 @@ In short (the maintainer, 2026-11-19 and 20):
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
    builds and passes (`COMPLETED.md`). It is merged into
    `feature/client-bounds` (`40b50a4`) and `feature/suback-bound` (`c5bf494`),
-   **neither compiled since**: each is built and its suite run once.
+   **neither compiled before 2026-12-24**: both are building on node-d, then
+   each suite once (`/root/lir-work/view/branches2.out`; trees `cb2`, `sb2`).
 2. The figures advert's mend, `feature/figures-retain`: never compiled.
    A session has one place in the queue, and a second wait replaces the first:
    Lir's (2 cores, any node, claim name `branches`) serves 1, then this, the
@@ -55,10 +56,10 @@ In short (the maintainer, 2026-11-19 and 20):
    in. Written: three ports and their fakes, and every route
    (`lir/admin/*_routes.*`) with its tests on a loopback server
    (`lir/test/fixtures/admin_server.h`); `GET /nodes` reads
-   `Views::figures`. Two of the three adapters too:
-   `broker/retained_admin.*` (`2dee41b`) and `broker/client_registry.*`
-   (`6101684`). **None of it compiled, no test seen red.** Next, the last one:
-   `NodeClients` over Dannan's calls.
+   `Views::figures`. All three adapters too: `broker/retained_admin.*`
+   (`2dee41b`), `broker/client_registry.*` (`6101684`) and
+   `admin/node_client_calls.*` (`6bae677`). **None of it compiled, no test
+   seen red.** Next: the listener's settings, then `tools/lir_node.cpp`.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -117,8 +118,7 @@ Dagda does not take. All three branches took `develop` in on
 The adoption is `feature/dannan-0.15` (`c342ee6`, on both remotes, in
 `../lir-wt-ids`, cut from client-ids `6b4bd2c`). Built and passed on a build
 node, 2026-12-24. The prefix is Aonbharr's, read only, on all four build nodes
-at `~/aonbharr/build-cbe0fbf78/prefix/usr`. Lir's copy, on node-c only so far,
-is `/root/lir-work/view/prefix-cbe0fbf78`; the tree beside it is `adopt`.
+at `~/aonbharr/build-cbe0fbf78/prefix/usr`. Lir's copy, on node-c and node-d, `/root/lir-work/view/prefix-cbe0fbf78`; the tree beside it is `adopt`.
 Copying needs cores held; `CMAKE_PREFIX_PATH` at the copy's `usr` is enough to
 find it before the installed packages. Left to do:
 1. client-bounds and suback-bound: build each, its suite once. The slow-peer
@@ -175,14 +175,12 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      `broker_retained_admin_test.cpp` (Decisions, 2026-12-24, on `size`);
    - done, not compiled: `ConnectedClients`, as `broker::ClientRegistry`, which
      each `broker::Link` enters and leaves; `edge::Server::clients()`;
-   - next: `NodeClients`, as follows;
-   - the calls between nodes, registered by name through `Routes::add` in
-     `spec.prepare`, on every node, before the node starts, and answered with
-     `bind_deferred`. A call carries the raw query pairs and how many items
-     are wanted; each node reads them with `admin::list_query` on the same
-     schema, so the query needs no wire form of its own. The asking node
-     merges by `spec.before`, cuts, and names who did not answer;
-   - the real adapters, the settings, and `tools/lir_node.cpp`.
+   - done, not compiled: `NodeClients`, as `admin::NodeClientCalls` over
+     Dannan's calls, with `admin_node_client_calls_test.cpp`;
+   - next: the settings, and `tools/lir_node.cpp`: `register_client_calls`
+     before the node starts and the adapter on every node, admin listener or
+     not; the listener starts after the store and stops first;
+   - then a first compile in the private prefix, each test seen red once.
    To check: that a WebSocket client is in the registry (`edge.cpp` passes it,
    no test says so), and that
    `http::StaticSite` serves `/.well-known/tir-admin.json`.
@@ -227,11 +225,11 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `develop` (Dannan 0.14.2, Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
 | `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
 | `feature/dannan-0.15`, from client-ids | `c342ee6` | 368 of 369, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
-| `feature/client-bounds`, the adoption merged in | `40b50a4` | not since the merge | cores, then client-ids merged |
-| `feature/suback-bound`, the adoption merged in | `c5bf494` | not since the merge | cores, then client-ids merged |
+| `feature/client-bounds`, the adoption merged in | `40b50a4` | building, 2026-12-24 | its suite, then client-ids merged |
+| `feature/suback-bound`, the adoption merged in | `c5bf494` | after client-bounds, same run | its suite, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `6101684` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `6bae677` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
