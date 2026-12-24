@@ -81,9 +81,13 @@ In short (the maintainer, 2026-11-19 and 20):
    package build. The red runs: `build/ci/api-red.sh <jobs> <round> <filter>`
    on node-d applies a round of `build/ci/api-breaks.py`, builds, lists what
    stayed green, and puts the sources whole again (the binary stays broken
-   until the next build). In round A 16 tests failed as they should, one held
-   (`AdminClients.EveryRouteAsksForACredentialAndItsScope`), and a break then
-   crashed the run, so the rest have still to be run: one process each.
+   until the next build). Round A, one process a test: 63 of 85 red, 13
+   held because round A broke something else or nothing of theirs, and nine
+   (`NodeClientCalls.*`) failed as they should and then crashed. The crash is
+   the fixture's: its nodes, stopping, reached back for calls already
+   destroyed, in passing runs too; it now ends the calls first, as
+   `test/fixtures/servers.h` does. Rounds B and C break those 22 again, and
+   the admin listener's page and stop tests, each on its own.
    `build/ci/api-tests.sh <jobs> <filter>` builds and runs unbroken.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
