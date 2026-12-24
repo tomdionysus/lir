@@ -6,6 +6,7 @@
 #
 
 add_executable(lir_tests
+  admin_retained_routes_test.cpp
   auth_anonymous_test.cpp
   broker_client_ids_test.cpp
   broker_delivery_test.cpp
