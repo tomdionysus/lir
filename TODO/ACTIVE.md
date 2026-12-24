@@ -40,13 +40,16 @@ In short (the maintainer, 2026-11-19 and 20):
 ## Resume here
 
 **In progress and next, 2026-12-24 (each is detailed below):**
-1. The adoption of Dannan 0.15.0 and Dagda's develop, `feature/dannan-0.15`:
-   **its first build is running** on a build node (claim name `figures`,
-   source in `/root/lir-work/view/adopt`, log in `../adopt-build.log`),
-   against Lir's copy of the prefix. Then the checks in its own list below.
+1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
+   builds and passes (`COMPLETED.md`). It is merged into
+   `feature/client-bounds` (`40b50a4`) and `feature/suback-bound` (`c5bf494`),
+   **neither compiled since**: each is built and its suite run once.
 2. The figures advert's mend, `feature/figures-retain`: queued for 2
    cores on any node (claim name `advert`); never compiled.
-3. The Tir Admin plugin's API: waits for 1 to compile. Its screens are done.
+   A claim that looks idle can pass to another session before its `until`:
+   read the board again before each run on a claim, not only the first.
+3. The Tir Admin plugin's API: can start, on a branch cut from
+   `feature/dannan-0.15`. Its screens are done.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -99,33 +102,24 @@ untagged pin; an integration fault goes to the upstream session and the
 coordinator at once. For Lir: Dagda's pushed develop (`cbe0fbf78`, read
 `origin/develop`, the local branch lags) needs Dannan 0.15.0, so one prefix of
 the two serves all three branches. Dannan's own develop is 0.16.0, which that
-Dagda does not take. First comes the adoption (item 5 below), then the heal
-test. All three branches took `develop` in on 2026-12-23, not yet built.
+Dagda does not take. All three branches took `develop` in on
+2026-12-23.
 
-The adoption is `feature/dannan-0.15` (`391a379`, on both remotes, in
-`../lir-wt-ids`, cut from client-ids `6b4bd2c`). **Written, never compiled.**
-In order:
-1. The prefix, ready on all four build nodes at one path (Aonbharr,
-   2026-12-24): `~/aonbharr/build-cbe0fbf78/prefix/usr`, Dagda
-   `cbe0fbf78` on Dannan 0.15.0, with fixture headers; nothing run on it yet.
-   Read only: copy it to `/root/lir-work/view/prefix-cbe0fbf78` and build
-   against the copy, first through `CMAKE_PREFIX_PATH`. The board refuses
-   even the copy without cores held. Check with `ldd` that the test binary
-   loads the copy's libraries, not the installed 0.14.2 and 0.8.6.
-2. The first build, and what the compiler finds. Then:
-   - each new test seen red once: the three relaxation tests in
-     `edge_settings_test.cpp` and
-     `ClientTest.TlsWithoutATrustOrItsAlgorithmsIsRefusedAtConstruction`;
-   - `EdgeServer.ARefusedClassicalCertificateStopsTheStart`, red once as well;
-   - check that the Dagda pin (0.8.6, its develop's own number)
-     finds the prefix and not the installed package of the same version;
-   - what the status topics say on a clean peer stop.
-   Random ids (`client_ids.cpp`, `link.cpp`) still use `RandomId::random()`;
-   the injected `random(crypto::Entropy&)` is an IoC finding for afterwards.
-   `debian/` and the workflows keep the old pins until the tags. Upstream's
-   exact sources are in `build/ref/`, untracked.
-3. The whole suite once, then the heal test and the slow-peer tests; then the
-   adoption is merged into client-bounds and suback-bound.
+The adoption is `feature/dannan-0.15` (`c342ee6`, on both remotes, in
+`../lir-wt-ids`, cut from client-ids `6b4bd2c`). Built and passed on a build
+node, 2026-12-24. The prefix is Aonbharr's, read only, on all four build nodes
+at `~/aonbharr/build-cbe0fbf78/prefix/usr`. Lir's copy, on node-c only so far,
+is `/root/lir-work/view/prefix-cbe0fbf78`; the tree beside it is `adopt`.
+Copying needs cores held; `CMAKE_PREFIX_PATH` at the copy's `usr` is enough to
+find it before the installed packages. Left to do:
+1. client-bounds and suback-bound: build each, its suite once. The slow-peer
+   tests (`Delivery.ASlowPeerIsNamed`,
+   `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`) are on suback-bound.
+2. What the status topics say on a clean peer stop.
+3. Random ids (`client_ids.cpp`, `link.cpp`) still use `RandomId::random()`;
+   the injected `random(crypto::Entropy&)` is an IoC finding.
+`debian/` and the workflows keep the old pins until the tags. Upstream's
+exact sources are in `build/ref/`, untracked.
 
 **Build nodes:** four, all in the standing cluster; none is preferred, build
 cold on any free one. Each has `libdannan-dev` 0.14.2 and `libdagda-dev`
@@ -149,8 +143,7 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
 
 **The Tir Admin plugin comes next** (the maintainer, relayed by the
 coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
-ahead of Lir's other work off the critical path; the adoption's build goes
-first when its prefix lands. The design is
+ahead of Lir's other work off the critical path; the adoption is on it. The design is
 `TODO/2026-12-23-admin-plugin.md`, newer on `feature/admin-ui`
 (`../lir-wt-admin`) than here: read that one.
 1. Done: the screens, on that branch, unmerged (`COMPLETED.md`). Their hosted
@@ -161,7 +154,7 @@ first when its prefix lands. The design is
    2026-12-23). The page takes a configured token until then, and needs the
    form once the kit's route is on Dannan's `develop`. Lugh's sign-on on the
    page is not written either.
-4. The API on a feature branch cut from the adoption once that compiles, in a
+4. The API on a feature branch cut from the adoption, in a
    private prefix of Dannan's `develop` and Dagda's `feature/dannan-0160`.
    Merged after both are tagged. To check there: that `http::StaticSite`
    serves `/.well-known/tir-admin.json`.

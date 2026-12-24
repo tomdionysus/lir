@@ -11,6 +11,31 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-24: Dannan 0.15.0 and Dagda's develop adopted, on `feature/dannan-0.15`, not merged
+
+At `c342ee6`, against a private prefix of Dannan 0.15.0 (tagged) and Dagda
+`cbe0fbf78` (untagged, reporting 0.8.6); `ldd` shows the test binary loading
+the prefix's libraries. Lir's own code compiled as written; three test files
+needed mending.
+
+| On a build node, 2 cores, release, warnings as errors | Result |
+|---|---|
+| Suite, once | 369 run, 368 passed, 1 failed, 6 disabled |
+| The five new TLS tests, their guarantees broken | 5 red |
+| The same, restored | 5 green |
+
+- The one failure, `EdgeServer.ARefusedClassicalCertificateStopsTheStart`,
+  was the test's fault: a channel stays open for its node's life, so a node
+  hosts one Lir server, and the test started several. It now restarts the
+  node for each, and passes. The suite was not run again: only test files
+  changed after it.
+- `EdgeSettings.ClassicalTlsIsAllowedUnlessRefused` first stayed green when
+  broken: it began from `TlsAlgorithms{}`, whose lists are empty, so "the
+  Suite's come first" was always true. The settings tests now use real lists.
+- Both heal tests pass, once each: `Retained.AfterAHealEveryNodeSendsTheLaterWrite`
+  and `ClientIds.AfterAHealTheOlderConnectionEnds`. This is Dagda before
+  keep-both; they run again after it. Dagda was told.
+
 ## 2026-12-23: the admin screens, on `feature/admin-ui`, not merged
 
 The Tir Admin plugin's screens and both entries (the console's plugin, the
