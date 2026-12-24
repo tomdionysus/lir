@@ -26,8 +26,10 @@ using contract::NodeClients;
 namespace {
 
 // The node and the connection: a client that reconnects has another id, so an
-// old page cannot end a new connection.
-std::string id_of(const ClusterClient& item) { return item.node + "." + item.client.connection; }
+// old page cannot end a new connection. No dot: the page serves a path with one
+// as a file, and the id is the last part of its own screen's path.
+constexpr char id_separator = '_';
+std::string id_of(const ClusterClient& item) { return item.node + id_separator + item.client.connection; }
 
 struct Named {
   std::string id;
@@ -39,7 +41,7 @@ struct Named {
 std::optional<Named> named(const NodeClients& clients, const std::shared_ptr<kit::Call>& call) {
   const auto& id = call->exchange()->parameters().at("id");
   for (const auto& node : clients.nodes())
-    if (id.size() > node.size() + 1 && id.starts_with(node) && id[node.size()] == '.') return Named{id, node, id.substr(node.size() + 1)};
+    if (id.size() > node.size() + 1 && id.starts_with(node) && id[node.size()] == id_separator) return Named{id, node, id.substr(node.size() + 1)};
   return std::nullopt;
 }
 

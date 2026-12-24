@@ -71,6 +71,9 @@ All under `/api/v1/`, beside the kit's own.
   `written_unix_ms`, `expires_unix_ms` (or `null`).
 - A client's `{id}` names the node and the connection, not the client id. A client
   that reconnected is another connection, so an old page cannot end a new one.
+  It is `<node>_<connection>`, with no dot: the page is served by a static site
+  that takes a path with a dot for a file, so reloading that client's own screen
+  would have been a 404.
 - Ending a connection does not ban the client: it may connect again at once.
   The confirmation says so.
 - A retained message's `{id}` is its topic in base64url, opaque to a client. A
@@ -161,9 +164,14 @@ Changed from the earlier design, with the reason:
   the version is `version` in each node's `lir.figures`, empty from a node too
   old to say it. The cluster's `id` is the service's name, `lir`, as in the
   contract's example.
-- The page is served under `/admin/`, where the module is, and `/` redirects
-  there: a catch-all at `/` would take a missing `/api/` path from the kit's
-  404.
+- `edge/admin.*` is the listener with all of it, written, not yet compiled. It
+  is given the ports and creates none of them.
+- The page is served under `/admin/`, where the module is. `/` redirects there,
+  as a catch-all at `/` would take a missing `/api/` path from the kit's 404;
+  so does `/admin`, the path the page's router gives its own root.
+- A page whose manifest is missing or does not parse stops the start.
+- A stop is done once no handler holds a request, as an answer still uses what
+  is destroyed next. A client that has not taken its answer in 5 s is cut.
 - `/ready` is ready while the node's health is `ready` or `degraded`. It says
   why not in a fixed sentence, as anyone may ask it; the checks' own reasons
   are in `/api/v1/node`.

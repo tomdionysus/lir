@@ -19,6 +19,7 @@ add_executable(lir_tests
   broker_retained_admin_test.cpp
   broker_retained_test.cpp
   client_test.cpp
+  edge_admin_test.cpp
   edge_server_test.cpp
   edge_settings_test.cpp
   edge_test.cpp

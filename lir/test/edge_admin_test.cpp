@@ -1,0 +1,236 @@
+//
+// Lir - The Message Broker
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+#include <gtest/gtest.h>
+
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "dannan/storage/file_system.h"
+#include "dannan/test/fixtures/stepped_time.h"
+#include "dannan/test/fixtures/temp_dir.h"
+#include "lir/edge/admin.h"
+#include "lir/test/fixtures/admin_ports.h"
+#include "lir/test/fixtures/admin_server.h"
+#include "lir/test/fixtures/http_ask.h"
+#include "lir/test/fixtures/real_time.h"
+#include "lir/test/fixtures/servers.h"
+
+// The admin listener as a node serves it (TODO/2026-12-23-admin-plugin.md):
+// the kit's routes, Dannan's, Lir's, the page and the console's module.
+namespace lir::edge {
+namespace {
+
+using namespace std::chrono_literals;
+
+struct EdgeAdmin : ::testing::Test {
+  EdgeAdmin() {
+    settings.listener = Endpoint{"127.0.0.1", 0, std::nullopt};
+    settings.api.service = "lir";
+    settings.api.version = "1.2.3";
+    settings.api.cors_origins = {"https://console.example"};
+  }
+  ~EdgeAdmin() override { stop(); }
+
+  void SetUp() override { ASSERT_TRUE(cluster.joined); }
+
+  void write(const std::string& name, const std::string& text) {
+    const auto path = dir.path() / name;
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary) << text;
+  }
+  // The directory the package installs, and the setting that names it.
+  void with_page() {
+    write("index.html", "the page");
+    write("assets/index-1a.js", "its script");
+    write("plugin-2b.js", "the module");
+    write(".well-known/tir-admin.json", R"({"contract":1,"version":"1.2.3","entry":"/admin/plugin-2b.js"})");
+    settings.ui = dir.path();
+  }
+
+  void start() {
+    auto& node = cluster.nodes.node(0);
+    admin = std::make_unique<Admin>(cluster.world.io, node.context(), settings, dannan::listen::TlsTuning{},
+                                    AdminPorts{.verifier = verifier,
+                                               .votes = [&node] { return node.votes(); },
+                                               .clock_offset_bound = 500ms,
+                                               .retained = retained,
+                                               .clients = clients,
+                                               .figures =
+                                                   [this](boost::asio::any_io_executor executor, std::function<void(system::ClusterFigures)> done) {
+                                                     if (hold) return held.push_back(std::move(done));
+                                                     cluster.servers[0]->views().figures(std::move(executor), std::move(done));
+                                                   },
+                                               .wall = wall,
+                                               .files = files});
+    admin->start();
+  }
+  void stop() {
+    if (!admin) return;
+    for (auto& done : std::exchange(held, {})) done({});
+    bool stopped = false;
+    admin->stop(cluster.world.io.get_executor(), [&] { stopped = true; });
+    EXPECT_TRUE(cluster.world.run_until([&] { return stopped; }, test::max_steps));
+    admin.reset();
+  }
+
+  test::HttpAnswer ask(const std::string& method, const std::string& target, std::map<std::string, std::string> fields = {}) {
+    return test::http_ask(cluster.world.io, admin->port(), method, target, fields,
+                          [this](const auto& done) { return test::run_in_real_time(cluster.world, done, 10s); });
+  }
+  test::HttpAnswer read(const std::string& target) { return ask("GET", target, {{"Authorization", "Bearer reader"}}); }
+
+  dannan::test::TempDir dir;
+  test::Servers cluster{1};
+  test::FakeVerifier verifier;
+  test::FakeRetainedAdmin retained;
+  test::FakeNodeClients clients;
+  dannan::test::SteppedWall wall{1793700000000ull};
+  dannan::storage::PosixFileSystem files;
+  AdminSettings settings;
+  // While set, a read of the figures is not answered.
+  bool hold = false;
+  std::vector<std::function<void(system::ClusterFigures)>> held;
+  std::unique_ptr<Admin> admin;
+};
+
+TEST_F(EdgeAdmin, EveryRouteIsServedToAReader) {
+  start();
+  for (const auto* path : {"/api/v1/whoami", "/api/v1/cluster", "/api/v1/node", "/api/v1/dannan/members", "/api/v1/dannan/peers", "/api/v1/dannan/partition",
+                           "/api/v1/dannan/clock", "/api/v1/clients", "/api/v1/retained", "/api/v1/nodes", "/api/v1/openapi.json"}) {
+    EXPECT_EQ(read(path).status, 200u) << path;
+    EXPECT_EQ(ask("GET", path).status, 401u) << path;
+  }
+}
+
+// The cluster is Lir's, and this node is named in it as Dannan names it.
+TEST_F(EdgeAdmin, TheClusterAndTheNodeAreNamed) {
+  start();
+  const auto listed = read("/api/v1/cluster").object();
+  EXPECT_EQ(listed.at("id").as_string(), "lir");
+  const auto node = read("/api/v1/node").object();
+  EXPECT_EQ(node.at("id").as_string(), cluster.id(0));
+  EXPECT_EQ(node.at("version").as_string(), "1.2.3");
+}
+
+// Anyone may ask whether the node is ready; only a reader is told why not.
+TEST_F(EdgeAdmin, AReasonIsForAReaderOnly) {
+  start();
+  EXPECT_EQ(ask("GET", "/health").status, 200u);
+  EXPECT_EQ(ask("GET", "/ready").status, 200u);
+  auto& readiness = cluster.nodes.node(0).context().readiness();
+  readiness.set("lir.test", dannan::status::Health::degraded, "the path /secret");
+  EXPECT_EQ(ask("GET", "/ready").status, 200u);
+  readiness.set("lir.test", dannan::status::Health::not_ready, "the path /secret");
+  const auto open = ask("GET", "/ready");
+  EXPECT_EQ(open.status, 503u);
+  EXPECT_EQ(open.body.find("/secret"), std::string::npos) << open.body;
+  const auto node = read("/api/v1/node");
+  EXPECT_NE(node.body.find("the path /secret"), std::string::npos) << node.body;
+}
+
+// The page's own paths are the page, one connection's screen among them; its
+// files are themselves; and what is missing under /api/ is the kit's to say.
+TEST_F(EdgeAdmin, ThePageIsServedBesideTheApi) {
+  with_page();
+  start();
+  const auto screen = "/admin/clients/" + cluster.id(0) + "_0123456789abcdef";
+  for (const auto& path : {std::string("/admin/"), std::string("/admin/retained"), screen}) {
+    const auto page = ask("GET", path);
+    EXPECT_EQ(page.status, 200u) << path;
+    EXPECT_EQ(page.body, "the page") << path;
+  }
+  const auto script = ask("GET", "/admin/assets/index-1a.js");
+  EXPECT_EQ(script.body, "its script");
+  EXPECT_NE(script.field("Cache-Control").find("immutable"), std::string::npos);
+  const auto missing = ask("GET", "/api/v1/missing");
+  EXPECT_EQ(missing.status, 404u);
+  EXPECT_EQ(missing.code(), "not_found");
+}
+
+// The router's own root path is /admin, with no last slash.
+TEST_F(EdgeAdmin, TheRootLeadsToThePage) {
+  with_page();
+  start();
+  for (const auto* path : {"/", "/admin"}) {
+    const auto answer = ask("GET", path);
+    EXPECT_EQ(answer.status, 302u) << path;
+    EXPECT_EQ(answer.field("Location"), "/admin/") << path;
+  }
+}
+
+// The console is on another origin: it reads the manifest, then the module the
+// manifest names.
+TEST_F(EdgeAdmin, TheConsoleFindsTheModule) {
+  with_page();
+  start();
+  const std::map<std::string, std::string> console{{"Origin", "https://console.example"}};
+  const auto manifest = ask("GET", "/.well-known/tir-admin.json", console);
+  ASSERT_EQ(manifest.status, 200u);
+  EXPECT_EQ(manifest.field("Access-Control-Allow-Origin"), "https://console.example");
+  const auto module = ask("GET", std::string(manifest.object().at("entry").as_string()), console);
+  EXPECT_EQ(module.body, "the module");
+  EXPECT_EQ(module.field("Access-Control-Allow-Origin"), "https://console.example");
+  EXPECT_EQ(ask("GET", "/admin/plugin-2b.js", {{"Origin", "https://other.example"}}).field("Access-Control-Allow-Origin"), "");
+}
+
+TEST_F(EdgeAdmin, WithoutAPageTheApiIsServedAlone) {
+  start();
+  EXPECT_EQ(read("/api/v1/nodes").status, 200u);
+  const auto manifest = ask("GET", "/.well-known/tir-admin.json").object();
+  EXPECT_EQ(manifest, (dannan::json::object{{"contract", 1}, {"version", "1.2.3"}}));
+  for (const auto* path : {"/", "/admin", "/admin/"}) EXPECT_EQ(ask("GET", path).status, 404u) << path;
+}
+
+// A page installed in part is found at the start, not by whoever opens it.
+TEST_F(EdgeAdmin, AManifestThatCannotBeReadStopsTheStart) {
+  with_page();
+  write(".well-known/tir-admin.json", "{");
+  EXPECT_THROW(start(), std::runtime_error);
+  std::filesystem::remove(dir.path() / ".well-known/tir-admin.json");
+  EXPECT_THROW(start(), std::runtime_error);
+}
+
+// What answers a request may still use what whoever stopped this destroys
+// next, so the stop is not done before it.
+TEST_F(EdgeAdmin, AStopWaitsForARequestStillHeld) {
+  start();
+  hold = true;
+  auto socket = test::http_send(cluster.world.io, admin->port(), "GET", "/api/v1/nodes", {{"Authorization", "Bearer reader"}});
+  ASSERT_TRUE(test::run_in_real_time(cluster.world, [&] { return !held.empty(); }, 10s));
+  size_t stopped = 0;
+  admin->stop(cluster.world.io.get_executor(), [&] { ++stopped; });
+  admin->stop(cluster.world.io.get_executor(), [&] { ++stopped; });
+  const auto from = cluster.world.now_ms();
+  cluster.world.run_until([&] { return cluster.world.now_ms() - from > 10000; }, test::max_steps);
+  EXPECT_EQ(stopped, 0u);
+  held.front()({});
+  held.clear();
+  EXPECT_TRUE(cluster.world.run_until([&] { return stopped == 2; }, test::max_steps));
+}
+
+// One who takes none of a long answer is cut, well within the route's own
+// bound, and does not hold the node's stop.
+TEST_F(EdgeAdmin, AStopCutsAClientThatTakesNothing) {
+  with_page();
+  write("large.bin", std::string(size_t{48} << 20, 'x'));
+  start();
+  auto socket = test::http_send(cluster.world.io, admin->port(), "GET", "/admin/large.bin");
+  ASSERT_TRUE(test::run_in_real_time(cluster.world, [&] { return socket.available() > 0; }, 10s));
+  bool stopped = false;
+  const auto from = cluster.world.now_ms();
+  admin->stop(cluster.world.io.get_executor(), [&] { stopped = true; });
+  EXPECT_TRUE(cluster.world.run_until([&] { return stopped; }, test::max_steps));
+  EXPECT_LT(cluster.world.now_ms() - from, 15000u);
+}
+
+}  // namespace
+}  // namespace lir::edge

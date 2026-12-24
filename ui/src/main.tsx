@@ -18,7 +18,7 @@ import { screens } from "./screens.tsx";
 import { Standalone } from "./standalone.tsx";
 
 function Screens({ signOut }: { signOut: () => void }) {
-	const router = useMemo(() => createBrowserRouter(screens({ embedded: false, copy: copyText, signOut })), []);
+	const router = useMemo(() => createBrowserRouter(screens({ embedded: false, copy: copyText, signOut }), { basename: "/admin" }), []);
 	return <RouterProvider router={router} />;
 }
 

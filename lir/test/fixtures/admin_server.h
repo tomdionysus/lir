@@ -7,28 +7,21 @@
 
 #pragma once
 
-#include <gtest/gtest.h>
-
 #include <boost/asio/io_context.hpp>
-#include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/post.hpp>
-#include <boost/asio/write.hpp>
-#include <boost/beast/core/flat_buffer.hpp>
-#include <boost/beast/http.hpp>
 #include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "dannan/admin/api.h"
 #include "dannan/http/server.h"
-#include "dannan/json/json.h"
 #include "dannan/listen/listener.h"
 #include "dannan/test/fixtures/stepped_time.h"
+#include "lir/test/fixtures/http_ask.h"
 
 namespace lir::test {
 
@@ -57,23 +50,7 @@ class FakeVerifier final : public dannan::admin::Verifier {
 // needs no lock.
 class AdminServer {
  public:
-  struct Answer {
-    unsigned status = 0;
-    std::string etag;
-    std::string body;
-
-    dannan::json::object object() const {
-      const auto parsed = dannan::json::parse(body);
-      if (parsed && parsed->is_object()) return parsed->as_object();
-      ADD_FAILURE() << "not a JSON object: " << body;
-      return {};
-    }
-    std::string code() const {
-      const auto out = object();
-      const auto* error = out.if_contains("error");
-      return error ? std::string(error->as_object().at("code").as_string()) : std::string();
-    }
-  };
+  using Answer = HttpAnswer;
 
   explicit AdminServer(const std::function<void(dannan::admin::Api&)>& routes) {
     dannan::admin::ApiOptions options;
@@ -100,25 +77,10 @@ class AdminServer {
 
   // One request on a connection of its own; `token` empty for no credential.
   Answer ask(const std::string& method, const std::string& target, const std::string& token, const std::string& if_match = {}) {
-    std::string text = method + " " + target + " HTTP/1.1\r\nHost: x\r\nConnection: close\r\n";
-    if (!token.empty()) text += "Authorization: Bearer " + token + "\r\n";
-    if (!if_match.empty()) text += "If-Match: " + if_match + "\r\n";
-    text += "\r\n";
-    boost::asio::ip::tcp::socket socket(io);
-    socket.connect({boost::asio::ip::make_address("127.0.0.1"), _listener.port()});
-    boost::asio::write(socket, boost::asio::buffer(text));
-    boost::beast::flat_buffer buffer;
-    boost::beast::http::response<boost::beast::http::string_body> response;
-    std::optional<boost::system::error_code> got;
-    boost::beast::http::async_read(socket, buffer, response, [&](boost::system::error_code error, size_t) { got = error; });
-    if (!run([&] { return got.has_value(); })) {
-      ADD_FAILURE() << "no answer to " << method << " " << target;
-      socket.close();
-      run([&] { return got.has_value(); });
-      return {};
-    }
-    EXPECT_FALSE(*got) << got->message();
-    return {response.result_int(), std::string(response["ETag"]), response.body()};
+    std::map<std::string, std::string> fields;
+    if (!token.empty()) fields["Authorization"] = "Bearer " + token;
+    if (!if_match.empty()) fields["If-Match"] = if_match;
+    return http_ask(io, _listener.port(), method, target, fields, [this](const std::function<bool()>& done) { return run(done); });
   }
 
   dannan::test::SteppedTime time;

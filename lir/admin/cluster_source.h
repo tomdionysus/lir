@@ -29,7 +29,7 @@ namespace lir::admin {
 class ClusterSource final : public dannan::admin::ListSource<dannan::admin::ClusterMember> {
  public:
   using Members = std::function<std::vector<dannan::admin::DannanMember>()>;
-  using Records = std::function<std::vector<dannan::NodeRecord>()>;
+  using Records = std::function<std::vector<dannan::membership::NodeRecord>()>;
 
   // DannanRoutes::members, Nodes::snapshot's records and Views::figures. Each
   // is asked at every read, and outlives the reads it answers.

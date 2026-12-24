@@ -79,8 +79,8 @@ struct AdminClients : ::testing::Test {
   }
 };
 
-const std::string b_1 = "/api/v1/clients/node-b.1";
-const std::string b_1_tag = "\"node-b.1\"";
+const std::string b_1 = "/api/v1/clients/node-b_1";
+const std::string b_1_tag = "\"node-b_1\"";
 
 TEST_F(AdminClients, EveryNodesClientsAreListedInOneOrder) {
   three_nodes();
@@ -134,7 +134,7 @@ TEST_F(AdminClients, AMalformedQueryIsRefused) {
 
 TEST_F(AdminClients, OneConnectionIsShownWithItsSubscriptions) {
   add("node-b", "1", "meter", {{"home/#", 1}});
-  dannan::json::object expected{{"id", "node-b.1"},
+  dannan::json::object expected{{"id", "node-b_1"},
                                 {"client_id", "meter"},
                                 {"node", "node-b"},
                                 {"address", "192.0.2.9:50000"},
@@ -153,7 +153,7 @@ TEST_F(AdminClients, OneConnectionIsShownWithItsSubscriptions) {
 TEST_F(AdminClients, AConnectionThatIsNotThereIsNotFound) {
   three_nodes();
   // No such connection, no such node, and no connection named.
-  for (const auto* id : {"node-b.9", "node-z.1", "node-b", "node-b."})
+  for (const auto* id : {"node-b_9", "node-z_1", "node-b", "node-b_"})
     EXPECT_EQ(server.ask("GET", std::string("/api/v1/clients/") + id, "reader").status, 404u) << id;
 }
 
@@ -167,7 +167,7 @@ TEST_F(AdminClients, AConnectionOnAnotherNodeIsEnded) {
 
 TEST_F(AdminClients, AStaleTagEndsNothing) {
   three_nodes();
-  EXPECT_EQ(server.ask("DELETE", b_1, "ender", "\"node-b.0\"").status, 412u);
+  EXPECT_EQ(server.ask("DELETE", b_1, "ender", "\"node-b_0\"").status, 412u);
   EXPECT_EQ(server.ask("DELETE", b_1, "ender").status, 428u);
   EXPECT_TRUE(clients.held.at("node-b").clients.contains("1"));
 }

@@ -14,6 +14,9 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
+// Where the node serves both (lir/edge/admin.cpp).
+const BASE = "/admin/";
+
 function projectVersion(): string {
 	const text = readFileSync(new URL("../CMakeLists.txt", import.meta.url), "utf8");
 	const version = /^project\([^)]*?\bVERSION\s+(\d+\.\d+\.\d+)/m.exec(text)?.[1];
@@ -27,12 +30,14 @@ function manifest(): Plugin {
 		generateBundle(_, bundle) {
 			const entry = Object.values(bundle).find(file => file.type === "chunk" && file.isEntry);
 			if (!entry) this.error("the plugin build has no entry");
-			this.emitFile({ type: "asset", fileName: ".well-known/tir-admin.json", source: JSON.stringify({ contract: 1, version: projectVersion(), entry: `/${entry.fileName}` }) });
+			this.emitFile({ type: "asset", fileName: ".well-known/tir-admin.json", source: JSON.stringify({ contract: 1, version: projectVersion(), entry: `${BASE}${entry.fileName}` }) });
 		},
 	};
 }
 
 export default defineConfig(({ mode }) => ({
+	// The page alone: the module runs on the console's origin, where this path is not the node's.
+	...(mode === "plugin" ? {} : { base: BASE }),
 	plugins: mode === "plugin" ? [react(), manifest()] : [react()],
 	// A library build leaves this for an importer to settle, and the console settles nothing.
 	define: mode === "plugin" ? { "process.env.NODE_ENV": JSON.stringify("production") } : {},

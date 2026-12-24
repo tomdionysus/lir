@@ -40,7 +40,7 @@ struct AdminCluster : ::testing::Test {
     members.push_back(out);
   }
   void record(uint8_t last, const std::string& host, uint16_t port) {
-    dannan::NodeRecord out;
+    dannan::membership::NodeRecord out;
     out.id = node(last);
     out.host = host;
     out.port = port;
@@ -48,7 +48,7 @@ struct AdminCluster : ::testing::Test {
   }
 
   std::vector<dannan::admin::DannanMember> members;
-  std::vector<dannan::NodeRecord> records;
+  std::vector<dannan::membership::NodeRecord> records;
   system::ClusterFigures figures;
   ClusterSource source{[this] { return members; }, [this] { return records; },
                        [this](boost::asio::any_io_executor executor, std::function<void(system::ClusterFigures)> done) {

@@ -26,6 +26,7 @@
 #include "lir/client/roster.h"
 #include "lir/edge/server.h"
 #include "lir/test/fixtures/cluster.h"
+#include "lir/test/fixtures/real_time.h"
 #include "lir/test/fixtures/servers.h"
 #include "lir/test/fixtures/stream_client.h"
 
@@ -37,6 +38,7 @@ namespace {
 
 using std::chrono::steady_clock;
 using test::max_steps;
+using test::run_in_real_time;
 using namespace std::chrono_literals;
 
 struct Cluster : test::Servers {
@@ -180,23 +182,6 @@ TEST(EdgeServer, ARefusedClassicalCertificateStopsTheStart) {
   config.tls.classical.certificate->refuse = false;
   ASSERT_NO_THROW(start());
   EXPECT_NE(cluster.servers[0]->tls_port(), 0);
-}
-
-// Runs the world no faster than real time, for a real client in a process of
-// its own to keep pace with, until `done` holds or `patience` of real time has
-// passed: real sockets are served whenever the world's io is polled.
-template <class Done>
-bool run_in_real_time(dannan::test::sim::World& world, Done&& done, std::chrono::milliseconds patience) {
-  const auto start = steady_clock::now();
-  const auto simulated = world.now_ms();
-  while (steady_clock::now() - start < patience) {
-    if (done()) return true;
-    const auto real = std::chrono::duration_cast<std::chrono::milliseconds>(steady_clock::now() - start).count();
-    if (world.now_ms() - simulated <= static_cast<uint64_t>(real) && world.step()) continue;
-    world.io.restart();
-    if (world.io.poll() == 0) std::this_thread::sleep_for(1ms);
-  }
-  return done();
 }
 
 // On a terminal, a client writes each line as it goes; into a pipe it holds
