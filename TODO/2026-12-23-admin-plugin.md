@@ -228,7 +228,64 @@ Dannan (its `develop` at `eb23c577`):
   2026-11-20 beside Lugh's, is built once for every service, in Dannan's kit,
   in 0.16.0 (the maintainer, 2026-12-23, relayed by the coordinator). Lir
   writes none; its page gains the form when the kit has the route, and takes a
-  configured token until then.
+  configured token until then. The kit has it since `c9ec9fd3` (2026-12-24).
+
+## The password sign-on (2026-12-24: settled, not written)
+
+Dannan's `docs/guide/admin.md`, "Signing on with a password", and
+`admin/sign_on.h`; Tir Admin's `docs/admin-api.md`, the section of the same name.
+
+Settings (`edge/settings.*`): `admin.users`, `Kind::node` beside
+`admin.tokens`, so from the file and secrets.yaml only. `admin_users()` wraps
+`users_from` in a ConfigError as `admin_tokens()` does, and `admin_settings()`
+reads both whether or not the listener is given.
+
+`Admin` (`edge/admin.*`): `AdminPorts` gains `PasswordSignOn* sign_on`, null
+where none is offered. Given one, its `add_routes(_api)` comes before
+`_api.install`, and the manifest gains `"password": "/session"`.
+
+The root (`tools/lir_node.cpp`):
+- One reader of the configuration serves two stores, tokens and users.
+- Offered when at least one user is configured at the start. The manifest is
+  fixed then, so the first user needs a restart; later changes, a reload.
+- `Argon2id(suite.entropy)`; `SignOnOptions` at the kit's defaults.
+  `refuse_plain` is not needed: Lir's plaintext listener is loopback only.
+- `FirstOf({{sign_on, session_prefix}, {tokens, {}}})` is the Api's verifier.
+- Hashing on a `boost::asio::thread_pool` of one thread, made by the root.
+  A request can be answered at its deadline while its hash still runs, so the
+  pool is joined after the admin listener has stopped. The sign-on is declared
+  in `main` beside `tokens`: a finished hash posts its answer to the io
+  context with the sign-on in it, and a reload may come late.
+- On a reload the tokens and the users are read each on its own: one that
+  cannot be read leaves the other's change in force. The warning that nobody
+  can call the API is for neither tokens nor users.
+
+The page (`ui/src/standalone.tsx`): it reads `/.well-known/tir-admin.json`.
+With `password` there, a username and password form comes first, with "Use an
+access token" beside it; without it, or if it cannot be read, the token form
+alone. The session's token is held in memory only. "Sign out" sends
+`DELETE /session` with it. A 401 at the form is the service's own sentence; 429
+and 503 also give the `Retry-After` wait, which `ApiClient` does not expose, so
+the form posts with the injected fetch. No route of Lir's asks for step-up;
+if one is asked, the page follows the contract: the password again when
+`acr_values` has `urn:dannan:acr:password` or there is only `max_age`,
+otherwise that a stronger sign-on is needed.
+
+Tests first, from the contract:
+- `edge_settings_test`: users read from the file; one that cannot be used is
+  refused, naming `admin.users`, with no listener given.
+- `edge_admin_test`: a password gives a token that reads a route; `DELETE` ends
+  it; a wrong password and an unknown user get one 401; the manifest has the
+  field only when offered, and `POST /session` is 404 when not. Dannan's
+  `test/fixtures/sign_on_fakes.h` has `HeldUsers`, `FormHash`, `form_cost` and
+  `secret_of`; hashing goes to the test's io. `http_send` needs a body.
+- `ui/test/entries.test.tsx`, with `standIn.ts` answering the manifest and
+  `/session`: signs on, signs out, wrong password, 429's wait, no `password` in
+  the manifest, an ended session.
+
+Then the header comment in `settings.h`, `config/config.yaml` (the entry is a
+secret: mode 0600, made by `dannan-admin user`), `lir_node.cpp`'s own comment,
+the man page, `docs/packaging.md` and the CHANGELOG.
 
 ## Order
 
