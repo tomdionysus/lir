@@ -17,13 +17,18 @@
 #include <string>
 #include <vector>
 
+#include "dannan/config/node_settings.h"
+#include "dannan/crypto/suite.h"
 #include "dannan/test/fixtures/child_process.h"
+#include "dannan/test/fixtures/environment.h"
+#include "dannan/test/fixtures/recording_sink.h"
 #include "dannan/test/fixtures/sim/nodes.h"
 #include "dannan/test/fixtures/sim/world.h"
 #include "dannan/test/fixtures/temp_dir.h"
 #include "dannan/test/fixtures/tls_tuning.h"
 #include "lir/client/roster.h"
 #include "lir/edge/server.h"
+#include "lir/edge/settings.h"
 #include "lir/test/fixtures/cluster.h"
 #include "lir/test/fixtures/servers.h"
 #include "lir/test/fixtures/stream_client.h"
@@ -132,22 +137,29 @@ TEST(EdgeServer, WssWithoutTlsIsRefusedAndAnUnservedTransportHasNoListener) {
   EXPECT_EQ(cluster.servers[0]->tls_port(), 0);
 }
 
+// An ECDSA P-256 certificate and its key, made in `dir`; none if openssl fails.
+std::optional<dannan::listen::CertificatePaths> classical_pair(const std::filesystem::path& dir) {
+  const auto key = dir / "key.pem";
+  const auto certificate = dir / "certificate.pem";
+  const std::string command = "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=localhost -keyout " + key.string() +
+                              " -out " + certificate.string() + " >/dev/null 2>&1";
+  if (std::system(command.c_str()) != 0) return std::nullopt;
+  return dannan::listen::CertificatePaths{certificate, key, {}};
+}
+
 // A classical certificate of the node's own is served while its relaxation
 // allows it, and stops the start once refused: never served in silence.
 TEST(EdgeServer, ARefusedClassicalCertificateStopsTheStart) {
   dannan::test::TempDir dir;
-  const auto key = dir.path() / "key.pem";
-  const auto certificate = dir.path() / "certificate.pem";
-  const std::string command = "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=localhost -keyout " + key.string() +
-                              " -out " + certificate.string() + " >/dev/null 2>&1";
-  ASSERT_EQ(std::system(command.c_str()), 0);
+  const auto pair = classical_pair(dir.path());
+  ASSERT_TRUE(pair);
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
   // A node hosts one server in its life, so each starts on a node just restarted.
   cluster.nodes.host = [](size_t, dannan::Node&, bool) {};
   ServerConfig config;
   config.mqtt = Endpoint{"127.0.0.1", 0, std::nullopt};
-  config.mqtts = Endpoint{"127.0.0.1", 0, dannan::listen::CertificatePaths{certificate, key, {}}};
+  config.mqtts = Endpoint{"127.0.0.1", 0, *pair};
   config.tls = dannan::test::classical_tuning();
   const auto start = [&] {
     cluster.nodes.restart(0);
@@ -224,6 +236,61 @@ TEST(EdgeServer, RealClientsOnDifferentNodesReachEachOther) {
     for (const auto& line : said) account += line + "\n";
     EXPECT_TRUE(received) << "mosquitto_sub said:\n" << account << "the last mosquitto_pub said:\n" << published;
     EXPECT_EQ(subscriber.wait(steady_clock::now() + 5s), 0);
+  }
+}
+
+// The TLS a node serves with no setting given.
+dannan::listen::TlsTuning default_tls() {
+  const dannan::test::GivenEnvironment none{{}};
+  dannan::config::Reader reader;
+  reader.environment = &none;
+  dannan::config::add_node_settings(reader, settings_prefix);
+  add_settings(reader);
+  const auto suite = dannan::test::suite_tuning();
+  dannan::crypto::TlsAlgorithms algorithms;
+  algorithms.groups = suite.groups;
+  algorithms.signature_algorithms = suite.signature_algorithms;
+  return tls_tuning(reader.read({}), algorithms, dannan::status::ScopedLogger(std::make_shared<dannan::test::RecordingSink>(), "lir.tls"));
+}
+
+// A client that can do the post-quantum hybrid ends on it, whichever group it
+// sends a share of first; one that cannot is still served.
+TEST(EdgeServer, AClientThatCanDoTheHybridEndsOnIt) {
+  dannan::test::TempDir dir;
+  const auto pair = classical_pair(dir.path());
+  ASSERT_TRUE(pair);
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  // A node hosts one server in its life, so this one starts on a node just restarted.
+  cluster.nodes.host = [](size_t, dannan::Node&, bool) {};
+  cluster.nodes.restart(0);
+  ServerConfig config;
+  config.mqtt = Endpoint{"127.0.0.1", 0, std::nullopt};
+  config.mqtts = Endpoint{"127.0.0.1", 0, *pair};
+  config.tls = default_tls();
+  cluster.servers[0] = std::make_unique<Server>(cluster.world.io, cluster.nodes.node(0).context(), cluster.retained, cluster.client_ids, cluster.authenticator,
+                                                config, cluster.time);
+  cluster.servers[0]->start();
+  struct Case {
+    const char* offered;
+    const char* agreed;  // What openssl says of it.
+  };
+  constexpr const char* hybrid = "Negotiated TLS1.3 group: X25519MLKEM768";
+  for (const auto& [offered, agreed] : {Case{"X25519MLKEM768:X25519", hybrid}, Case{"X25519:X25519MLKEM768", hybrid},
+                                        Case{"X25519", "Peer Temp Key: X25519, 253 bits"}, Case{"P-256", "Peer Temp Key: ECDH, prime256v1, 256 bits"}}) {
+    SCOPED_TRACE(std::string("offering ") + offered);
+    dannan::test::ChildProcess client(
+        {"/usr/bin/env", "openssl", "s_client", "-connect", "127.0.0.1:" + std::to_string(cluster.servers[0]->tls_port()), "-tls1_3", "-groups", offered},
+        log_for("s_client"), terminal());
+    std::string said;
+    run_in_real_time(
+        cluster.world,
+        [&] {
+          while (const auto line = client.line(steady_clock::now() + 2ms)) said += *line + "\n";
+          return said.find(agreed) != std::string::npos || client.wait(steady_clock::now()).has_value();
+        },
+        10s);
+    EXPECT_NE(said.find(agreed), std::string::npos) << said;
   }
 }
 

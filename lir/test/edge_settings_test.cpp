@@ -153,9 +153,9 @@ bool names(const std::string& list, const std::string& entry) { return (":" + li
 TEST(EdgeSettings, ClassicalTlsIsAllowedUnlessRefused) {
   const auto suite = suite_algorithms();
   const auto tuning = tuning_of({});
-  EXPECT_EQ(tuning.groups.rfind(suite.groups, 0), 0u);
   EXPECT_EQ(tuning.signature_algorithms.rfind(suite.signature_algorithms, 0), 0u);
-  EXPECT_TRUE(names(tuning.groups, "X25519"));
+  // In a tuple of their own: in the Suite's, a client's first share would decide.
+  EXPECT_EQ(tuning.groups, suite.groups + "/X25519:P-256");
   EXPECT_TRUE(names(tuning.signature_algorithms, "ECDSA+SHA256"));
   ASSERT_TRUE(tuning.classical.logger && tuning.classical.certificate && tuning.classical.groups && tuning.classical.peer);
   EXPECT_FALSE(tuning.classical.certificate->refuse);
