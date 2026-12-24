@@ -189,7 +189,11 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      `Views::figures`, `readiness`, `TimeSource&`, `WallClock&`, `FileSystem&`.
      The page's directory: its `.well-known/tir-admin.json` is the manifest
      `Common` takes as an object; the one `StaticSite` is `Common`'s module
-     under `/admin/` (CORS) and mounted at `/` (none). Tests first: a path
+     under `/admin/` (CORS) and answered at every other path (none, its
+     `spa_fallback` on, as the page's own routes are paths), after the Api's
+     routes. The router's first match wins, so a catch-all would take a missing
+     `/api/` path from the Api's fallback: `Admin` refuses those itself with
+     `Api::refuse`, 404 `not_found`. Tests first: a path
      missing under `/api/v1/` answers the kit's 404 with the page mounted; the
      manifest's entry is served, with CORS for a listed origin; no page, API
      alone; each of Lir's routes is there; stop ends an open stream;
@@ -197,7 +201,11 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    - `/api/v1/cluster`: a `ListSource<ClusterMember>` over `Nodes::members()`,
      `active()` and the votes (`up` heard of, `leaving` by its vote, `down`
      otherwise; `joining` never). A member's Lir version is advertised nowhere:
-     add `version` to `lir.figures` (additive), empty where not known;
+     add `version` to `lir.figures` (additive), empty where not known. It reads
+     `Views::figures`, which answers later, so it is a source of its own
+     (`admin/cluster_source.*`), its filtering and order the kit's
+     `VectorSource`. Dannan's `NodeConfig` has no cluster id: find what the
+     admin contract means by the cluster's `id` before giving one;
    - then the root, `tools/lir_node.cpp`: `register_client_calls` in
      `spec.prepare`; `NodeClientCalls` over `server->clients()` on every node,
      admin listener or not, its deadline below `admin.deadline_ms`; a
