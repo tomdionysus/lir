@@ -77,8 +77,8 @@ not built). Lir's rows, confirmed to Dagda on 2026-12-24:
 
 - A `keep_both` space is not founded until every member is on 0.9.0 or
   retired (`form_not_read`, retryable), so the wills' space may open late in a
-  rolling upgrade. Lir reads the design as not asking this of
-  `later_write_wins`, and has said so to Dagda.
+  rolling upgrade. `later_write_wins` is not held up so, and naming it for a
+  space founded before 0.9.0 is accepted (Dagda, 2026-12-24).
 - For the wills redesign: how a put meeting another node's remove is settled.
 - A write one node took alone: a space that asks no majority answers
   finished, held 1, needed 1, with the member count; one that asks it answers
