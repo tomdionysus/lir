@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "dannan/encoding/base.h"
+#include "lir/admin/etag.h"
 
 namespace lir::admin {
 
@@ -40,14 +41,6 @@ std::optional<std::string> topic_of(const std::shared_ptr<kit::Call>& call) {
                                                                dannan::encoding::Strictness::canonical);
   if (topic && topic->empty()) topic.reset();
   return topic;
-}
-
-std::string etag_of(const std::string& version) { return "\"" + version + "\""; }
-
-http::Headers with_etag(const std::string& version) {
-  http::Headers out;
-  out.set("ETag", etag_of(version));
-  return out;
 }
 
 json::value json_of(const RetainedEntry& entry) {

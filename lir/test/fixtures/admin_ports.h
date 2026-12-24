@@ -10,14 +10,18 @@
 #include <algorithm>
 #include <boost/asio/post.hpp>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "lir/admin/client_routes.h"
 #include "lir/contract/connected_clients.h"
+#include "lir/contract/node_clients.h"
 #include "lir/contract/retained_admin.h"
 
-// The admin API's two ports, held in memory. Used from one thread.
+// The admin API's ports, held in memory. Used from one thread.
 namespace lir::test {
 
 class FakeConnectedClients final : public contract::ConnectedClients {
@@ -43,6 +47,41 @@ class FakeConnectedClients final : public contract::ConnectedClients {
   }
 
   std::map<std::string, contract::ConnectedClientDetail> clients;
+};
+
+// Several nodes' clients, each node answering as a real one does.
+class FakeNodeClients final : public contract::NodeClients {
+ public:
+  std::vector<std::string> nodes() const override {
+    std::vector<std::string> out;
+    for (const auto& [node, clients] : held) out.push_back(node);
+    return out;
+  }
+  void page(std::string node, Query query, size_t most, boost::asio::any_io_executor executor,
+            std::function<void(std::optional<std::vector<contract::ConnectedClient>>)> done) override {
+    std::optional<std::vector<contract::ConnectedClient>> out;
+    largest_page = std::max(largest_page, most);
+    if (!silent.contains(node)) out = admin::client_page(_spec, node, held.at(node).all(), query, most);
+    boost::asio::post(executor, [done = std::move(done), out = std::move(out)] { done(out); });
+  }
+  void one(std::string node, std::string connection, boost::asio::any_io_executor executor, std::function<void(One)> done) override {
+    if (silent.contains(node)) return boost::asio::post(executor, [done = std::move(done)] { done({}); });
+    held.at(node).one(std::move(connection), executor,
+                      [done = std::move(done)](std::optional<contract::ConnectedClientDetail> client) { done({true, std::move(client)}); });
+  }
+  void end(std::string node, std::string connection, boost::asio::any_io_executor executor, std::function<void(Ended)> done) override {
+    if (silent.contains(node)) return boost::asio::post(executor, [done = std::move(done), out = when_silent] { done(out); });
+    held.at(node).end(std::move(connection), executor, [done = std::move(done)](bool ended) { done(ended ? Ended::ended : Ended::gone); });
+  }
+
+  std::map<std::string, FakeConnectedClients> held;
+  // The nodes that do not answer, and what ending a connection there comes to.
+  std::set<std::string> silent;
+  Ended when_silent = Ended::unreachable;
+  size_t largest_page = 0;
+
+ private:
+  const dannan::admin::ListSpec<admin::ClusterClient> _spec = admin::client_spec();
 };
 
 class FakeRetainedAdmin final : public contract::RetainedAdmin {

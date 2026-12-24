@@ -70,6 +70,7 @@ endif()
 # The broker, linked into lir-node and the tests; static, as no other
 # program links it (the public libraries are lir::mqtt and lir::client).
 add_library(lir STATIC
+  admin/client_routes.cpp
   admin/retained_routes.cpp
   auth/anonymous.cpp
   broker/client_ids.cpp
