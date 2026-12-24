@@ -78,8 +78,8 @@ All under `/api/v1/`, beside the kit's own.
   The confirmation says so.
 - A retained message's `{id}` is its topic in base64url, opaque to a client. A
   topic cannot be a path segment itself: `.` and `..` are topics, and a browser
-  takes them out of a path even percent-encoded. A topic longer than the
-  listener's request line allows is listed and cannot be opened.
+  takes them out of a path even percent-encoded. The listener
+  takes a request head of 256 KiB, so the longest topic can be opened.
 - The payload is a route of its own so that `lir:retained.write` alone can read
   the ETag it clears with; the payload still needs `lir:admin`.
 - An error of Lir's own is `lir.<code>`. None is needed yet.

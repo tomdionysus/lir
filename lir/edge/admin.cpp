@@ -31,6 +31,11 @@ constexpr const char* page_prefix = "/admin/";
 // Where the manifest says to sign on with a password: the contract's path.
 constexpr const char* sign_on_path = "/session";
 
+// A retained message's path holds its topic, up to 65,535 bytes, in base64url,
+// and a list's cursor holds the topic it stopped at. This is room for either
+// beside what the head carries otherwise.
+constexpr size_t head_bytes = 256 * 1024;
+
 std::optional<dannan::http::StaticSite> site_of(const AdminSettings& settings, dannan::storage::FileSystem& files) {
   if (settings.ui.empty()) return std::nullopt;
   dannan::http::StaticSiteOptions options;
@@ -97,6 +102,7 @@ dannan::http::ServerOptions server_options(const kit::Api& api, const dannan::co
   dannan::http::ServerOptions out;
   out.time = &time;
   out.error_body = api.error_body();
+  out.header_bytes = head_bytes;
   return out;
 }
 

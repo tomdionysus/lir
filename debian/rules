@@ -30,6 +30,18 @@ override_dh_auto_configure:
 		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
 		-DLIR_BUILD_TESTING=$(TESTS)
 
+# The admin page, which npm writes to build/ui. Its lock file names the screen
+# library by ssh, for which a build machine may have no key.
+override_dh_auto_build:
+	cd ui && GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf \
+		GIT_CONFIG_VALUE_0=ssh://git@github.com/ npm ci --no-audit --no-fund
+	cd ui && npm run build
+	dh_auto_build
+
+override_dh_auto_clean:
+	dh_auto_clean
+	rm -rf build/ui ui/node_modules
+
 # The test binary rather than ctest. Every connection the tests make, the
 # real MQTT clients' among them, is on the loopback interface.
 override_dh_auto_test:
@@ -55,6 +67,7 @@ override_dh_install:
 	dh_install -plir usr/lib/systemd/system/lir.service
 	dh_install -plir etc/lir/config.yaml
 	dh_install -plir usr/share/man/man1/lir-node.1
+	dh_install -plir build/ui usr/share/lir
 
 # The packaged configuration needs the cluster's key first, so the service
 # is installed disabled and not started. An upgrade restarts it if it is

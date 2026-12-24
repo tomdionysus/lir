@@ -22,7 +22,8 @@ record of 2026-11-20. The packages are:
   (and any TLS pair in `/etc/lir/tls`), makes the node's key custody once
   (`lir-node(1)`, "KEY CUSTODY"), then enables the service. A purge
   removes `/etc/lir` and keeps `/var/lib/lir`, the node's identity. The
-  admin page (`ui/`) is not in it yet.
+  admin page (`ui/`) is in `/usr/share/lir/ui`, served when `admin.ui`
+  names it.
 - Debug symbols for each, as `-dbgsym` packages.
 
 The packages are built with debhelper from `debian/`, driving the CMake
@@ -55,6 +56,8 @@ tools/build-deb.sh
 
 The packages are written to `build-deb/`. The tests run inside the build,
 the real MQTT clients' among them; `DEB_BUILD_OPTIONS=nocheck` skips them.
+The admin page is built inside it too (`npm ci`, which fetches the page's
+dependencies, so the build needs the network).
 
 `tools/ci.sh deb` does all of it on a build node, as root: the build
 dependencies by `apt-get build-dep`, Lir's packages, then lintian, failing

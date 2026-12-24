@@ -154,6 +154,23 @@ TEST_F(EdgeAdmin, TheClusterAndTheNodeAreNamed) {
   EXPECT_EQ(node.at("version").as_string(), "1.2.3");
 }
 
+// Every topic MQTT allows can be listed past, opened and shown on the page.
+TEST_F(EdgeAdmin, TheLongestTopicCanBeOpened) {
+  with_page();
+  for (const char first : {'a', 'b'}) {
+    contract::RetainedEntry entry;
+    entry.topic = first + std::string(65534, '"');
+    retained.put(std::move(entry), {'x'});
+  }
+  start();
+  const auto page = read("/api/v1/retained?limit=1").object();
+  const auto next = read("/api/v1/retained?limit=1&cursor=" + std::string(page.at("next").as_string()));
+  ASSERT_EQ(next.status, 200u) << next.body.substr(0, 200);
+  const auto id = std::string(next.object().at("items").as_array().at(0).as_object().at("id").as_string());
+  EXPECT_EQ(read("/api/v1/retained/" + id).status, 200u);
+  EXPECT_EQ(ask("GET", "/admin/retained/" + id).body, "the page");
+}
+
 // Anyone may ask whether the node is ready; only a reader is told why not.
 TEST_F(EdgeAdmin, AReasonIsForAReaderOnly) {
   start();

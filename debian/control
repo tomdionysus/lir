@@ -6,6 +6,9 @@ Build-Depends:
  debhelper-compat (= 13),
  dh-sequence-installsysusers,
  cmake,
+ git,
+ nodejs (>= 20.19),
+ npm,
  libdannan-dev (>= 0.14.2),
  libdannan-dev (<< 0.15~),
  libdagda-dev (>= 0.8.6),
@@ -86,6 +89,8 @@ Description: clustered MQTT broker
  subscribers on every node.
  .
  Retained messages are kept in Dagda, the store, which each node runs.
+ .
+ The admin API's page is in /usr/share/lir/ui, served when admin.ui names it.
  .
  This package holds lir-node and its service, installed disabled: put the
  cluster's key in /etc/lir/cluster.key and set /etc/lir/config.yaml, then
