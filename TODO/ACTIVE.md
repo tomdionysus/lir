@@ -66,12 +66,22 @@ What that means for Lir, read from the code, not run:
 - Wills (not built): one node puts a key, once, so two puts cannot meet. A put
   meets a remove only if a will is put back at a heal, which is open.
 
-Lir's settlement is always the later write, by (stamp, node id). Asked of
-Dagda, 2026-12-24: whether a space's owner can declare that rule at `open`
-(perhaps the maintainer's to rule), or else what a refusal carries, how a key
-is settled and by two nodes at once, which pairs conflict, what reads and
-`changed` show, whether objects stay claimed, and how "kept, not yet safe"
-reads in the evidence. The settle path is written after the answers, tests
+Lir's settlement is always the later write, by (stamp, node id). Dagda's
+answer, 2026-12-24 (its `TODO/2026-12-23-keep-both-design.md` on
+`feature/upgrade-check`, a draft that can still move):
+- A space's form would name its rule: `keep`, or `greater`, which is what Lir
+  wants. Whether `greater` may exist is the maintainer's to rule; Dagda has
+  put Lir's two spaces to the coordinator. Not built on until answered.
+- Under `keep`, a refusal carries every conflicted key's whole entry; one
+  conditional write naming the registers it replaces settles a key; two nodes
+  settling it alike make no conflict. A put against a remove is a conflict,
+  two removes or equal bytes are not. Reads answer the greater with the others
+  beside it, `changed` and the watch report the key, and objects stay claimed.
+- Open: what `finished` says of a write one node took alone. Lir told Dagda it
+  must go on accepting a CONNECT and a retained message on such a write, as
+  both sides of a split serve (Decisions, 2026-12-01).
+
+Waits on Dagda saying the API is fixed. If `greater` is refused, the settle path is written then, tests
 first, on a feature branch against Dagda's develop with keep-both; Lir does not
 move to 0.9.0 without it. The heal test runs again on that Dagda: a result
 from the adoption's prefix is of the behaviour before it.
