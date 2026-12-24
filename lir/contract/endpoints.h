@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
@@ -47,6 +48,12 @@ inline Endpoints parse_endpoints(std::string_view advert) {
     rest.remove_prefix(semi + 1);
   }
   return out;
+}
+
+// "host:port", an IPv6 host in brackets.
+inline std::string host_port(const std::string& host, uint16_t port) {
+  const bool v6 = host.find(':') != std::string::npos;
+  return (v6 ? "[" + host + "]" : host) + ":" + std::to_string(port);
 }
 
 }  // namespace lir::contract

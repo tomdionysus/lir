@@ -23,7 +23,7 @@ topic is one of two kinds:
 
 | Topic | Kind | Built on | When a subscriber gets it |
 |---|---|---|---|
-| `$lir/nodes/<id>` | view, current state | Each Lir node's `lir.figures` advert (connections, sessions, message counters, its limits), read from the roster on every node with `Nodes::watch_advert` | At SUBSCRIBE, one message per node in the roster, sent with RETAIN 1; then on each change, at most once per advert interval; an empty message when the node leaves the roster |
+| `$lir/nodes/<id>` | view, current state | Each Lir node's `lir.figures` advert (connections, publishes a second, its limits, the version it runs), read from the roster on every node with `Nodes::watch_advert` | At SUBSCRIBE, one message per node in the roster, sent with RETAIN 1; then on each change, at most once per advert interval; an empty message when the node leaves the roster |
 | `$dannan/nodes/<id>` | view, current state | Dannan's own node record and telemetry (its peers and their latency), as every node sees them | As above |
 | `$lir/cluster` | view, current state | Computed on each node from the same adverts: nodes, connections, sessions, messages a second, whether every node runs the same limits | At SUBSCRIBE, RETAIN 1; then on each change |
 | `$dannan/roster/joined`, `/left`, `/changed` | view, events | Each node's own `Nodes::watch` (RosterChange) | From SUBSCRIBE on, once per change as that node saw it; never stored |

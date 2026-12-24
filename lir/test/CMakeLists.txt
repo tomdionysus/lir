@@ -7,6 +7,7 @@
 
 add_executable(lir_tests
   admin_client_routes_test.cpp
+  admin_cluster_source_test.cpp
   admin_node_client_calls_test.cpp
   admin_node_routes_test.cpp
   admin_retained_routes_test.cpp

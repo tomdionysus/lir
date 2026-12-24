@@ -44,12 +44,14 @@ namespace lir::system {
 inline constexpr std::string_view figures_advert = "lir.figures";
 
 // One node's figures, as it last advertised them. A figure it did not send, or
-// sent as something else, is zero.
+// sent as something else, is zero, or empty.
 struct NodeFigures {
   std::string node;
   uint64_t connections = 0;
   double published_per_second = 0;
   dannan::json::object limits;
+  // The Lir it runs.
+  std::string version{};
 };
 
 struct ClusterFigures {

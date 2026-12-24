@@ -13,6 +13,7 @@
 
 #include "dannan/json/json.h"
 #include "lir/contract/endpoints.h"
+#include "lir/version.h"
 
 namespace lir::edge {
 
@@ -44,12 +45,6 @@ bool wildcard(const std::string& address) {
   boost::system::error_code error;
   const auto parsed = boost::asio::ip::make_address(address, error);
   return !error && parsed.is_unspecified();
-}
-
-// "host:port", an IPv6 host in brackets.
-std::string host_port(const std::string& host, uint16_t port) {
-  const bool v6 = host.find(':') != std::string::npos;
-  return (v6 ? "[" + host + "]" : host) + ":" + std::to_string(port);
 }
 
 }  // namespace
@@ -93,7 +88,7 @@ void Server::start() {
   for (auto& [transport, listener] : _listeners) {
     const bool websocket = transport == "ws" || transport == "wss";
     listener->start(_io.get_executor(), websocket ? _edge.accepted_websocket() : _edge.accepted());
-    endpoints[transport] = host_port(host, listener->port());
+    endpoints[transport] = contract::host_port(host, listener->port());
   }
   _started = true;
   const auto text = contract::endpoints_advert(endpoints);
@@ -116,6 +111,7 @@ void Server::tick() {
   figures["connections"] = connections;
   figures["published_per_second"] = seconds > 0 ? static_cast<double>(published - _ticker->published) / seconds : 0.0;
   figures["limits"] = std::move(limits);
+  figures["version"] = std::string(kVersion);
   _ticker->published = published;
   const auto bytes = dannan::json::to_bytes(figures);
   if (std::string text(bytes.begin(), bytes.end()); text != _ticker->last) {

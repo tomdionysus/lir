@@ -154,6 +154,19 @@ Changed from the earlier design, with the reason:
   are told only once it is committed, and not when a later write of the topic
   already waits on that node: its publish has reached them, and an empty
   message after it would say it was cleared.
+- `admin/cluster_source.*` is `/api/v1/cluster`'s members, written, not yet
+  compiled. Their states are `DannanRoutes::members()`'s in the contract's
+  words, so the two lists never disagree: `present` is `up`, `draining` is
+  `leaving`, `silent` and `departed` are `down`. The address is the roster's;
+  the version is `version` in each node's `lir.figures`, empty from a node too
+  old to say it. The cluster's `id` is the service's name, `lir`, as in the
+  contract's example.
+- The page is served under `/admin/`, where the module is, and `/` redirects
+  there: a catch-all at `/` would take a missing `/api/` path from the kit's
+  404.
+- `/ready` is ready while the node's health is `ready` or `degraded`. It says
+  why not in a fixed sentence, as anyone may ask it; the checks' own reasons
+  are in `/api/v1/node`.
 - `tools/lir_node.cpp` builds the server, the verifier and the routes, starts
   them after the store and stops them first.
 - `ui/`: the route table, `main.tsx` and `plugin.tsx`, built by Vite on a build

@@ -17,6 +17,7 @@
 #include "dannan/json/json.h"
 #include "lir/test/fixtures/servers.h"
 #include "lir/test/fixtures/stream_client.h"
+#include "lir/version.h"
 
 // The system topics (TODO/2026-11-22-system-topics.md), on a cluster where
 // every node runs Lir's server: each view rendered by the subscriber's own
@@ -136,6 +137,7 @@ TEST(SystemViews, EveryNodesFiguresAreReadOnAnyNode) {
   for (const auto& node : got->nodes) {
     connections[node.node] = node.connections;
     EXPECT_FALSE(node.limits.empty()) << node.node;
+    EXPECT_EQ(node.version, std::string(lir::kVersion)) << node.node;
   }
   EXPECT_EQ(connections, (std::map<std::string, uint64_t>{{cluster.id(0), 0}, {cluster.id(1), 0}, {cluster.id(2), 1}}));
   EXPECT_TRUE(got->limits_agree);

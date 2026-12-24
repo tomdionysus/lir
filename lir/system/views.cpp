@@ -102,6 +102,7 @@ struct Views::Inner : std::enable_shared_from_this<Views::Inner> {
     for (const auto& [node, figure] : figures) {
       NodeFigures one{node, number<uint64_t>(figure, "connections"), number<double>(figure, "published_per_second"), {}};
       if (const auto* limits = figure.if_contains("limits"); limits && limits->is_object()) one.limits = limits->as_object();
+      if (const auto* version = figure.if_contains("version"); version && version->is_string()) one.version = std::string(version->as_string());
       out.nodes.push_back(std::move(one));
       if (out.nodes.back().limits != out.nodes.front().limits) out.limits_agree = false;
     }
