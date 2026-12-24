@@ -21,13 +21,19 @@ active roster, so the adoption changes nothing on Lir's topics:
 `docs/contract.md`. Lir publishes no topic for the vote or the partition
 reading, and none was asked for.
 
-## 2026-12-24: client-bounds passes on the adoption, not merged
+## 2026-12-24: client-bounds and suback-bound pass on the adoption, not merged
 
 `feature/client-bounds` at `40b50a4`, on the same private prefix (Dannan
 0.15.0, Dagda `cbe0fbf78`), release, warnings as errors, on a build node: the
 suite once from the start, 382 of 382, 6 disabled, 725 s. An earlier run was
-stopped at 257 passes, when the cores went to a priority session. This is
-Dagda before keep-both.
+stopped at 257 passes, when the cores went to a priority session.
+
+`feature/suback-bound` at `c5bf494`, the same way: 373 of 373, 6 disabled,
+682 s. The slow-peer tests pass on the released Dannan 0.15.0:
+`Delivery.ASlowPeerIsNamed`, `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, and
+each in real time.
+
+Both ran on Dagda before keep-both.
 
 ## 2026-12-24: Dannan 0.15.0 and Dagda's develop adopted, on `feature/dannan-0.15`, not merged
 
