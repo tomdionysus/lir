@@ -58,7 +58,7 @@ In short (the maintainer, 2026-11-19 and 20):
    (`lir/test/fixtures/admin_server.h`); `GET /nodes` reads
    `Views::figures`. All three adapters too: `broker/retained_admin.*`
    (`2dee41b`), `broker/client_registry.*` (`6101684`) and
-   `admin/node_client_calls.*` (`6bae677`). **None of it compiled, no test
+   `admin/node_client_calls.*` (`6bae677`; tip `5308dfe`). **None of it compiled, no test
    seen red.** Next: the listener's settings, then `tools/lir_node.cpp`.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
@@ -177,9 +177,28 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      each `broker::Link` enters and leaves; `edge::Server::clients()`;
    - done, not compiled: `NodeClients`, as `admin::NodeClientCalls` over
      Dannan's calls, with `admin_node_client_calls_test.cpp`;
-   - next: the settings, and `tools/lir_node.cpp`: `register_client_calls`
-     before the node starts and the adapter on every node, admin listener or
-     not; the listener starts after the store and stops first;
+   - next: the settings, in `edge/settings.*`, tests first in
+     `edge_settings_test.cpp`. Dannan reads no `admin.*` setting and will not in
+     0.16.0 (asked and answered 2026-12-24; a shared reader is a question for the
+     maintainer after its tag). So Lir reads its own, by the kit's fixed names,
+     which a shared one would read too: the `admin` listener by
+     `add_listener_settings`, served only when given a port or an address;
+     `admin.cors.origins`; `admin.tokens` (kind `node`, parsed by
+     `admin::tokens_from`, through a `TokenStore` in the root);
+     `admin.page_ceiling` and `admin.page_default`. A directory for the page, too.
+     The timing keys wait on Dannan saying their unit: the guide says
+     `admin.deadline`, the note `admin.deadline_ms`. The kit's defaults serve;
+   - then `tools/lir_node.cpp`: `register_client_calls` in `spec.prepare` and
+     the adapter on every node, admin listener or not; the listener starts after
+     the store and stops first, before the server it reads. `admin::Common` takes
+     the manifest as a JSON object (read from the page's directory) and serves
+     the module under a `module_prefix` with CORS; the page itself is the same
+     `StaticSite` mounted at `/`, without it. So `ui/vite.config.ts` has to name
+     the entry under that prefix (`/admin/plugin-<hash>.js`), not at the root.
+     To check: `Api::install` sets the router's fallback, and the site's mount
+     at `/` must not take a missing `/api/v1/` path from it;
+     `admin::DannanRoutes` needs `Node::votes()`; `/api/v1/cluster` needs a
+     `ListSource<ClusterMember>` from the agreed members;
    - then a first compile in the private prefix, each test seen red once.
    To check: that a WebSocket client is in the registry (`edge.cpp` passes it,
    no test says so), and that
@@ -229,7 +248,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | after client-bounds, same run | its suite, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `6bae677` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `5308dfe` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
