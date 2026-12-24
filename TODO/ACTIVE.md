@@ -83,8 +83,12 @@ In short (the maintainer, 2026-11-19 and 20):
      (`dagda/heads/space.h:70`); its holder rule is written (Dagda
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
    - **A write on one node (in hand):** `feature/majority`
-     (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`; no
-     commit yet). Majority is off on both spaces, so a write is
+     (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
+     written with its tests, not compiled yet. `lir/broker/majority.h` holds the
+     rule; both spaces answer `not_yet_safe()`. To run it: sync the tree to
+     `view/adopt` on node-c, `build/ci/majority-breaks.py` beside it, and
+     `build/ci/majority-tests.sh` (green, red twice, the suite once).
+     On `develop` majority is off on both spaces, so a write is
      lost if its node goes for good before a peer fetches it. It closes
      with `RegisterOptions::majority` on both opens, at the 0.9.0 move: on
      Dagda's keep-both it counts the agreed members, and a cut-off node stays
@@ -101,6 +105,12 @@ In short (the maintainer, 2026-11-19 and 20):
         only `short_of_majority` is to be accepted, with the version from
         `evidence.written`. The claim made again, the refresh and the release
         read the same evidence.
+        A payload past 64 KiB is still refused on a cut-off node: its object's
+        write is not `met` there (`retained.cpp`, `start()`), against "kept, not
+        yet safe". Next after the tests: ask Dagda whether a register may name
+        an object with one copy landed and the rest owed.
+        The admin API shows neither space's `not_yet_safe()` yet, and its
+        `remove` reads `finished`: both at that branch's merge.
      3. Tests: each of the two on a cut-off node, then after the heal; and a
         write that finished is still read once its node is gone for good.
    - **Retiring** is local to each node; whether it needs restarts on the new
