@@ -59,7 +59,7 @@ In short (the maintainer, 2026-11-19 and 20):
    `Views::figures`. All three adapters too: `broker/retained_admin.*`
    (`2dee41b`), `broker/client_registry.*` (`6101684`) and
    `admin/node_client_calls.*` (`6bae677`; tip `9986170`). **None of it compiled, no test
-   seen red.** Next: `tools/lir_node.cpp`.
+   seen red.** Next: `lir::edge::Admin`.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -179,23 +179,35 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      Dannan's calls, with `admin_node_client_calls_test.cpp`;
    - the settings are written with their tests (`edge/settings.*`; the timing
      keys in milliseconds, `_ms`, as Dannan settled on 2026-12-24);
-   - next, the root: a `TokenStore` over `admin_tokens`, which on a reload reads
-     the configuration again (`Program::settings()` is the start's);
-   - then `tools/lir_node.cpp`: `register_client_calls` in `spec.prepare` and
-     the adapter on every node, admin listener or not; the listener starts after
-     the store and stops first, before the server it reads. `admin::Common` takes
-     the manifest as a JSON object (read from the page's directory) and serves
-     the module under a `module_prefix` with CORS; the page itself is the same
-     `StaticSite` mounted at `/`, without it. So `ui/vite.config.ts` has to name
-     the entry under that prefix (`/admin/plugin-<hash>.js`), not at the root.
-     To check: `Api::install` sets the router's fallback, and the site's mount
-     at `/` must not take a missing `/api/v1/` path from it;
-     `admin::DannanRoutes` needs `Node::votes()`; `/api/v1/cluster` needs a
-     `ListSource<ClusterMember>` from the agreed members;
+   - next, `lir::edge::Admin` (`edge/admin.{h,cpp}`, test
+     `edge_admin_test.cpp`), in `edge::Server`'s shape: given the ports it
+     reads, it builds its own `admin::Api`, `Common`, `DannanRoutes`, Lir's
+     three route classes, the `http::Server` and its `StreamListener`; `start()`,
+     `port()`, `stop(executor, done)`. Given: `AdminSettings`, the TLS tuning,
+     a `Verifier&`, the `Context&`, `Node::votes`, `clock_offset_bound`,
+     `RetainedAdmin&` (`broker/retained_admin.h`), `NodeClients&`,
+     `Views::figures`, `readiness`, `TimeSource&`, `WallClock&`, `FileSystem&`.
+     The page's directory: its `.well-known/tir-admin.json` is the manifest
+     `Common` takes as an object; the one `StaticSite` is `Common`'s module
+     under `/admin/` (CORS) and mounted at `/` (none). Tests first: a path
+     missing under `/api/v1/` answers the kit's 404 with the page mounted; the
+     manifest's entry is served, with CORS for a listed origin; no page, API
+     alone; each of Lir's routes is there; stop ends an open stream;
+   - `ui/vite.config.ts` names the manifest's entry `/admin/plugin-<hash>.js`;
+   - `/api/v1/cluster`: a `ListSource<ClusterMember>` over `Nodes::members()`,
+     `active()` and the votes (`up` heard of, `leaving` by its vote, `down`
+     otherwise; `joining` never). A member's Lir version is advertised nowhere:
+     add `version` to `lir.figures` (additive), empty where not known;
+   - then the root, `tools/lir_node.cpp`: `register_client_calls` in
+     `spec.prepare`; `NodeClientCalls` over `server->clients()` on every node,
+     admin listener or not, its deadline below `admin.deadline_ms`; a
+     `TokenStore` over `admin_tokens`, which on SIGHUP reads the configuration
+     again (`Program::settings()` is the start's) and keeps the tokens in force
+     when that fails. Stopped in this order: `Admin`, the calls, the server,
+     the client ids, the retained messages, the store;
    - then a first compile in the private prefix, each test seen red once.
    To check: that a WebSocket client is in the registry (`edge.cpp` passes it,
-   no test says so), and that
-   `http::StaticSite` serves `/.well-known/tir-admin.json`.
+   no test says so).
 
 **The figures advert** (found 2026-12-23): on `develop`, `edge/server.cpp:106`
 says `retain_available: false` in `lir.figures`, though CONNACK has offered
