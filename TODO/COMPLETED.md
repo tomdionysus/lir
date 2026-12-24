@@ -11,6 +11,14 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-24: client-bounds passes on the adoption, not merged
+
+`feature/client-bounds` at `40b50a4`, on the same private prefix (Dannan
+0.15.0, Dagda `cbe0fbf78`), release, warnings as errors, on a build node: the
+suite once from the start, 382 of 382, 6 disabled, 725 s. An earlier run was
+stopped at 257 passes, when the cores went to a priority session. This is
+Dagda before keep-both.
+
 ## 2026-12-24: Dannan 0.15.0 and Dagda's develop adopted, on `feature/dannan-0.15`, not merged
 
 At `c342ee6`, against a private prefix of Dannan 0.15.0 (tagged) and Dagda

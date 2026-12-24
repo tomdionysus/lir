@@ -43,12 +43,10 @@ In short (the maintainer, 2026-11-19 and 20):
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
    builds and passes (`COMPLETED.md`). It is merged into
    `feature/client-bounds` (`40b50a4`) and `feature/suback-bound` (`c5bf494`),
-   whose suites have not finished. client-bounds is built on node-d (tree
-   `/root/lir-work/view/cb2`); its suite was stopped after 257 passes and no
-   failure, when the scheduler took the cores for a priority session
-   (`cb2-partial.log`), and is run again from the start. suback-bound (`sb2`)
-   is not built.
-2. The figures advert's mend, `feature/figures-retain`: never compiled.
+   client-bounds passes whole, 382 of 382. suback-bound is building on node-d
+   (tree `/root/lir-work/view/sb2`, log `sb2-build.log`), its suite next.
+2. The figures advert's mend, `feature/figures-retain`: `e3ca39a` is building
+   beside it (tree `fig`), for the red run.
    A session has one place in the queue, and a second wait replaces the first:
    Lir's (2 cores, any node, claim name `branches`) serves 1, then this, the
    claim's text changed between them.
@@ -128,7 +126,7 @@ node, 2026-12-24. The prefix is Aonbharr's, read only, on all four build nodes
 at `~/aonbharr/build-cbe0fbf78/prefix/usr`. Lir's copy, on node-c and node-d, `/root/lir-work/view/prefix-cbe0fbf78`; the tree beside it is `adopt`.
 Copying needs cores held; `CMAKE_PREFIX_PATH` at the copy's `usr` is enough to
 find it before the installed packages. Left to do:
-1. client-bounds and suback-bound: build each, its suite once. The slow-peer
+1. suback-bound: its suite once (client-bounds has passed). The slow-peer
    tests (`Delivery.ASlowPeerIsNamed`,
    `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`) are on suback-bound.
 2. What the status topics say on a clean peer stop.
@@ -214,7 +212,7 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
 says `retain_available: false` in `lir.figures`, though CONNACK has offered
 retained messages since `039899e`, so `$lir/nodes/<id>` says it wrongly.
 `feature/figures-retain` (`../lir-wt-figures`) has the test (`e3ca39a`), then
-the line (`0b0c143`), **not yet built**. In order: the
+the line (`0b0c143`); the first build is in hand. In order: the
 test red at `e3ca39a`, green at `0b0c143`, the suite once, a squash merge, and
 hosted CI.
 
@@ -250,9 +248,9 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `develop` (Dannan 0.14.2, Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
 | `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
 | `feature/dannan-0.15`, from client-ids | `c342ee6` | 368 of 369, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
-| `feature/client-bounds`, the adoption merged in | `40b50a4` | built; suite stopped part way, to run again | its suite, then client-ids merged |
-| `feature/suback-bound`, the adoption merged in | `c5bf494` | not built; after client-bounds | its suite, then client-ids merged |
-| `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
+| `feature/client-bounds`, the adoption merged in | `40b50a4` | 382 of 382, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
+| `feature/suback-bound`, the adoption merged in | `c5bf494` | first build in hand | its suite, then client-ids merged |
+| `feature/figures-retain`, from `develop` | `0b0c143` | first build in hand | its red and green runs, the suite |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
 | `feature/admin-api`, from the adoption and admin-ui | `83da2f4` | never built | Dannan 0.16.0 and a Dagda on it |
 
