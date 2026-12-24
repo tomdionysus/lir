@@ -77,10 +77,14 @@ In short (the maintainer, 2026-11-19 and 20):
    publish. The node now stays away past `dead_after`. Why it passed on 0.15.0
    was not looked into. `*Admin*:EdgeServer*:*WebSocket*:SystemViews*` and
    the retained tests of the admin port have all passed, over several runs.
-   Next, in order: the new C++ tests seen red (the ones above that failed by a
-   real fault have been); the suite once; a package build.
-   `build/ci/api-tests.sh <jobs> <filter>` builds and runs on node-d, whose
-   source copy is the branch's.
+   Next, in order: the new C++ tests seen red, in hand; the suite once; a
+   package build. The red runs: `build/ci/api-red.sh <jobs> <round> <filter>`
+   on node-d applies a round of `build/ci/api-breaks.py`, builds, lists what
+   stayed green, and puts the sources whole again (the binary stays broken
+   until the next build). In round A 16 tests failed as they should, one held
+   (`AdminClients.EveryRouteAsksForACredentialAndItsScope`), and a break then
+   crashed the run, so the rest have still to be run: one process each.
+   `build/ci/api-tests.sh <jobs> <filter>` builds and runs unbroken.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
