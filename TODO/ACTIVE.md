@@ -55,9 +55,10 @@ In short (the maintainer, 2026-11-19 and 20):
    in. Written: three ports and their fakes, and every route
    (`lir/admin/*_routes.*`) with its tests on a loopback server
    (`lir/test/fixtures/admin_server.h`); `GET /nodes` reads
-   `Views::figures`. **None of it compiled, no test seen red.** Next, the
-   adapters: `RetainedAdmin` over the retained space, `ConnectedClients`
-   over a registry of links, `NodeClients` over Dannan's calls.
+   `Views::figures`. The first adapter too, `broker/retained_admin.*`
+   (`2dee41b`). **None of it compiled, no test seen red.** Next, the other
+   adapters: `ConnectedClients` over a registry of links, `NodeClients`
+   over Dannan's calls.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -170,9 +171,9 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    - done, not compiled: the routes in `lir::admin`, on `dannan::admin::Api`
      (retained, clients, nodes), and `contract/node_clients.h`. Their tests
      drive a server on the loopback, as Dannan's `admin_api_test.cpp` does;
-   - next: `RetainedAdmin` over the space `broker::RetainedSpace` opens. To
-     settle first: a payload too large for its register is an object, so its
-     `size` needs Dagda to say an object's length without reading it;
+   - done, not compiled: `RetainedAdmin` over `broker::RetainedSpace`, with
+     `broker_retained_admin_test.cpp` (Decisions, 2026-12-24, on `size`);
+   - next: `ConnectedClients` over a registry of links;
    - the calls between nodes, registered by name through `Routes::add` in
      `spec.prepare`, on every node, before the node starts, and answered with
      `bind_deferred`. A call carries the raw query pairs and how many items
@@ -229,7 +230,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | not since the merge | cores, then client-ids merged |
 | `feature/figures-retain`, from `develop` | `0b0c143` | never built | cores |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | past `863a91e` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `2dee41b` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
@@ -542,6 +543,14 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-24, Lir) A retained payload kept as an object has its length
+  recorded in its register, in the payload's place; one written before that
+  says `null` in the admin API. Reason: Dagda gives no object's length without
+  reading it, and older nodes already replace that payload with the object.
+- (2026-12-24, Lir) An administrator's clear tells subscribers after its
+  commit, and not when a later write of the topic waits on that node. Reason:
+  that write's publish has reached them, and an empty one after it would say
+  the topic was cleared.
 - (2026-12-24, the maintainer, relayed by the coordinator) A program may
   declare "later write wins" for a space when it opens it: "Yes, by name,
   never default". Lir declares it for retained messages and client ids.
