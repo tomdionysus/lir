@@ -44,14 +44,9 @@ In short (the maintainer, 2026-11-19 and 20):
    builds and passes (`COMPLETED.md`). It is merged into
    `feature/client-bounds` (`40b50a4`) and `feature/suback-bound` (`c5bf494`),
    and both pass whole. Nothing is left to run on it before keep-both.
-2. The figures advert's mend, `feature/figures-retain`: its test was red, then
-   green; the suite was stopped at 120 passes and no failure, the cores asked
-   for by a priority session. It is building and running again from the start
-   on node-b (1 core, claim `branches`; `/root/lir-work/view/fig`, logs
-   `fig-build.log` and `fig.log` beside it). Then the squash merge.
+2. The figures advert's mend is on `develop` (`759e713`, `COMPLETED.md`).
    A session has one place in the queue, and a second wait replaces the first:
-   Lir's (2 cores, any node, claim name `branches`) serves 1, then this, the
-   claim's text changed between them.
+   name each wait for the step it serves.
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
 3. The Tir Admin plugin's API: in hand, `feature/admin-api`
@@ -219,13 +214,6 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    - **written** (`83da2f4`), not compiled: a test that a WebSocket client is listed;
    - next, a first compile in the private prefix, each test seen red once.
 
-**The figures advert** (found 2026-12-23): on `develop`, `edge/server.cpp:106`
-says `retain_available: false` in `lir.figures`, though CONNACK has offered
-retained messages since `039899e`, so `$lir/nodes/<id>` says it wrongly.
-`feature/figures-retain` (`../lir-wt-figures`) has the test (`e3ca39a`), then
-the line (`0b0c143`): red, then green. Left: the suite once, a squash merge,
-and hosted CI.
-
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
 - 0.4.0, before the claim board moves to it (the maintainer, 2026-12-15,
   relayed): document `GET /retained`'s entry shape, `qos` and `retain`
@@ -255,17 +243,16 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 
 | Branch | Tip | Last run | Waits for |
 |---|---|---|---|
-| `develop` (Dannan 0.14.2, Dagda 0.8.6) | `039899e` and after | 326 of 326, 2026-12-23 | - |
+| `develop` (Dannan 0.14.2, Dagda 0.8.6) | `759e713` and after | 327 of 327, 2026-12-24 | - |
 | `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
 | `feature/dannan-0.15`, from client-ids | `c342ee6` | 368 of 369, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
 | `feature/client-bounds`, the adoption merged in | `40b50a4` | 382 of 382, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | 373 of 373, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
-| `feature/figures-retain`, from `develop` | `0b0c143` | its test red then green, 2026-12-24 | cores for the suite |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
 | `feature/admin-api`, from the adoption and admin-ui | `80b8803` | never built | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
-client-bounds, `../lir-wt-clientids` on suback-bound, `../lir-wt-figures`,
+client-bounds, `../lir-wt-clientids` on suback-bound,
 `../lir-wt-admin` and `../lir-wt-api` on theirs.
 
 **Holds in force:**

@@ -11,6 +11,16 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-24: the figures advert says retained messages are available
+
+`lir.figures` said `retain_available: false`, though CONNACK has offered
+retained messages since `039899e`, so `$lir/nodes/<id>` said it wrongly. One
+line in `edge/server.cpp`, and a test that holds each advertised limit to what
+the CONNACK states (`SystemViews.ANodesLimitsAreThoseItsConnackStates`): red
+at `e3ca39a`, green at `0b0c143`. The suite once, built cold on node-b,
+release, warnings as errors: 327 of 327, 6 disabled, 589 s. Squash merged as
+`759e713`; the branch is deleted on both remotes.
+
 ## 2026-12-24: what the status topics say on a clean peer stop
 
 Read in the code, Lir's and Dannan 0.15.0's; not measured. Dannan 0.15.0's
