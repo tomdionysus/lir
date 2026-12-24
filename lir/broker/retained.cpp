@@ -19,6 +19,7 @@
 
 #include "dannan/net/codec.h"
 #include "lir/broker/delivery.h"
+#include "lir/broker/majority.h"
 #include "lir/mqtt/topic.h"
 #include "lir/mqtt/wire.h"
 
@@ -128,8 +129,19 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
 
   void commit(const std::string& topic, std::vector<dagda::heads::RegisterOp> ops) {
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand,
-                             [self, topic](dagda::RegisterEvidence evidence) { self->finish(topic, evidence.mutation.finished, evidence.mutation.why); });
+    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, topic](dagda::RegisterEvidence evidence) {
+      switch (self->safety.ended(evidence, 1)) {
+        case NotYetSafe::Turned::unsafe:
+          self->logger.warn("retained messages are kept on this node and not yet safe: " + evidence.mutation.why);
+          break;
+        case NotYetSafe::Turned::safe:
+          self->logger.info("the retained messages kept on this node are safe: a majority holds them");
+          break;
+        case NotYetSafe::Turned::no:
+          break;
+      }
+      self->finish(topic, stands(evidence.mutation), evidence.mutation.why);
+    });
   }
 
   // The topic's front write has ended; the next one, if any, starts.
@@ -264,6 +276,7 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   std::map<std::string, std::deque<Write>> queues;
   std::atomic<uint64_t> committed{0};
   std::atomic<uint64_t> failed{0};
+  NotYetSafe safety;
 };
 
 RetainedSpace::RetainedSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger,
@@ -272,7 +285,7 @@ RetainedSpace::RetainedSpace(dagda::Context& store, dannan::Time& time, boost::a
 
 void RetainedSpace::open(std::function<void(dagda::SpaceOpened)> done) {
   auto inner = _inner;
-  inner->store.registers().open(std::string(retained_space), dagda::Context::Registers::defaults(), inner->limits.deadline, inner->strand,
+  inner->store.registers().open(std::string(retained_space), majority_registers(), inner->limits.deadline, inner->strand,
                                 [inner, done = std::move(done)](dagda::SpaceOpened opened) {
                                   if (opened.opened) {
                                     inner->space = opened.space;
@@ -308,5 +321,6 @@ void RetainedSpace::matching(std::string filter, std::weak_ptr<const void> wante
 
 uint64_t RetainedSpace::committed() const noexcept { return _inner->committed.load(); }
 uint64_t RetainedSpace::failed() const noexcept { return _inner->failed.load(); }
+uint64_t RetainedSpace::not_yet_safe() const noexcept { return _inner->safety.unsafe(); }
 
 }  // namespace lir::broker

@@ -700,6 +700,57 @@ TEST(ClientIds, ACommitNotFinishedRefusesItsOwnClaimsOnly) {
   EXPECT_EQ(after.answer(), reason::success);
 }
 
+// A claim no majority holds yet stands on this node: its CONNECT is accepted
+// (the maintainer, 2026-12-24), a later one still ends it, and the next commit
+// that finishes makes it safe.
+TEST(ClientIds, AClaimShortOfAMajorityIsAccepted) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  commits.short_of = {0};
+  Client first(cluster, 0);
+  ASSERT_EQ(first.connect_as("c").reason, reason::success);
+  EXPECT_EQ(cluster.client_ids[0]->claimed(), 1u);
+  EXPECT_EQ(cluster.client_ids[0]->not_yet_safe(), 1u);
+  EXPECT_TRUE(held(cluster, 0, "c").has_value());
+  EXPECT_TRUE(first.quiet());
+  Client second(cluster, 0);
+  ASSERT_EQ(second.connect_as("c").reason, reason::success);
+  EXPECT_EQ(cluster.client_ids[0]->not_yet_safe(), 0u);
+  EXPECT_EQ(first.expect<mqtt::Disconnect>().reason, reason::session_taken_over);
+}
+
+// Refreshes no majority holds keep the register and its connection past the
+// expiry it was claimed with.
+TEST(ClientIds, ARefreshShortOfAMajorityKeepsTheClientId) {
+  QueuedCommits commits;
+  for (size_t i = 1; i < 64; ++i) commits.short_of.insert(i);
+  Cluster cluster(1, brief(), {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  Client client(cluster, 0);
+  ASSERT_EQ(client.connect_as("c").reason, reason::success);
+  const auto from = cluster.world.now_ms();
+  ASSERT_TRUE(cluster.run([&] { return cluster.world.now_ms() - from > 5000; }));
+  EXPECT_GE(cluster.client_ids[0]->refreshed(), 3u);
+  EXPECT_GE(cluster.client_ids[0]->not_yet_safe(), 3u);
+  EXPECT_TRUE(held(cluster, 0, "c").has_value());
+  EXPECT_TRUE(client.open());
+}
+
+// The same on a node cut off from its peers.
+TEST(ClientIds, AConnectOnACutOffNodeIsAcceptedAndNotYetSafe) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  Client before(cluster, 0);
+  ASSERT_EQ(before.connect_as("before").reason, reason::success);
+  EXPECT_EQ(cluster.client_ids[0]->not_yet_safe(), 0u);
+  cluster.nodes.network().partition({{0}, {1}});
+  Client client(cluster, 0);
+  ASSERT_EQ(client.connect_as("c").reason, reason::success);
+  EXPECT_EQ(cluster.client_ids[0]->not_yet_safe(), 1u);
+  EXPECT_TRUE(client.open());
+}
+
 // Dagda may land a commit past its deadline, before the next one starts. The
 // refused connection's claim does not end the newer one.
 TEST(ClientIds, ACommitThatLandsLateDoesNotEndTheNextConnection) {

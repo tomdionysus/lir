@@ -83,19 +83,23 @@ class ClientIdSpace final : public contract::ClientIds {
   ClientIdSpace(const ClientIdSpace&) = delete;
   ClientIdSpace& operator=(const ClientIdSpace&) = delete;
 
-  // Opens or joins the space on this node, with Dagda's defaults, watches
-  // it, starts the refresh, and posts what it came to to the executor. Until
+  // Opens or joins the space on this node, with Dagda's defaults and a
+  // majority asked of each commit (majority.h), watches it, starts the refresh, and posts what it came to to the executor. Until
   // it has opened, every claim fails, saying so.
   void open(std::function<void(dagda::SpaceOpened)> done);
 
   uint64_t claim(std::string client_id, boost::asio::any_io_executor executor, std::function<void(Claim)> done, std::function<void()> taken) override;
   void release(uint64_t token) override;
 
-  // Claims committed, connections ended for a later claim, and commits of
-  // the refresh, since it was made. Waits on nothing.
+  // Claims that stand on this node, connections ended for a later claim, and
+  // commits of the refresh, since it was made; and the registers put that no
+  // majority is known to hold yet. A claim of those is accepted: both sides of
+  // a split serve, and the later claim ends the earlier connection after it.
+  // Waits on nothing.
   uint64_t claimed() const noexcept;
   uint64_t taken() const noexcept;
   uint64_t refreshed() const noexcept;
+  uint64_t not_yet_safe() const noexcept;
 
  private:
   struct Inner;

@@ -431,6 +431,53 @@ TEST(Retained, AfterAHealEveryNodeSendsTheLaterWrite) {
   EXPECT_TRUE(eventually(cluster, 1, "t", {{"t", "right"}}, &last)) << last["t"];
 }
 
+// A write on a node cut off from its peers is kept and served there, not
+// failed, and counted as not yet safe (the maintainer, 2026-12-24); after the
+// heal the next write that finishes makes it so, and the peer has both.
+TEST(Retained, AWriteOnACutOffNodeIsKeptAndNotYetSafe) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  auto& space = *cluster.retained[0];
+  space.retain(retained_of("t", "before"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
+  ASSERT_EQ(space.committed(), 1u);
+  EXPECT_EQ(space.not_yet_safe(), 0u);
+  cluster.nodes.network().partition({{0}, {1}});
+  space.retain(retained_of("t", "cut off"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 2; }));
+  EXPECT_EQ(space.failed(), 0u);
+  EXPECT_EQ(space.not_yet_safe(), 1u);
+  Reading reading(cluster, space, "t");
+  ASSERT_TRUE(reading.ends());
+  const auto found = reading.messages();
+  ASSERT_EQ(found.size(), 1u);
+  EXPECT_EQ(text(found[0].payload), "cut off");
+  cluster.nodes.network().heal();
+  Seen last;
+  EXPECT_TRUE(eventually(cluster, 1, "t", {{"t", "cut off"}}, &last)) << last["t"];
+  space.retain(retained_of("u", "after"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 3; }));
+  EXPECT_EQ(space.failed(), 0u);
+  EXPECT_EQ(space.not_yet_safe(), 0u);
+}
+
+// A write that finished is held by a majority, so it is still read when the
+// node that took it goes, at once and for good.
+TEST(Retained, AWriteThatFinishedOutlivesItsNode) {
+  Cluster cluster(3);
+  ASSERT_TRUE(cluster.joined);
+  auto& space = *cluster.retained[0];
+  space.retain(retained_of("t", "one"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
+  cluster.nodes.network().partition({{0}, {1, 2}});
+  ASSERT_EQ(space.committed(), 1u);
+  EXPECT_EQ(space.not_yet_safe(), 0u);
+  for (size_t i = 1; i < 3; ++i) {
+    Seen last;
+    EXPECT_TRUE(eventually(cluster, i, "t", {{"t", "one"}}, &last)) << i << ": " << last["t"];
+  }
+}
+
 // A payload too large for a register is a Dagda object the register names,
 // read back whole on another node.
 TEST(Retained, APayloadPastARegistersBoundIsKeptAsAnObject) {

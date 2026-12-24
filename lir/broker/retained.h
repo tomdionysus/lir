@@ -66,7 +66,8 @@ class RetainedSpace final : public contract::Retained {
   RetainedSpace& operator=(const RetainedSpace&) = delete;
 
   // Opens or joins the space on this node, with Dagda's defaults (HLC
-  // stamps, the tombstone window, every node), and posts what it came to
+  // stamps, the tombstone window, every node) and a majority asked of each
+  // commit (majority.h), and posts what it came to
   // to the executor. Until it has opened, a write fails and so does each try
   // of a read, all logged.
   void open(std::function<void(dagda::SpaceOpened)> done);
@@ -77,10 +78,13 @@ class RetainedSpace final : public contract::Retained {
   void retain(const mqtt::Publish& publish, std::string_view publisher) override;
   void matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) override;
 
-  // Writes committed, and writes that failed (logged), since it was made.
-  // Waits on nothing.
+  // Writes that stand on this node, and writes that failed (logged), since it
+  // was made; and of the first, those no majority is known to hold yet: kept
+  // and served here, and lost if this node goes for good before the others
+  // fetch them. Waits on nothing.
   uint64_t committed() const noexcept;
   uint64_t failed() const noexcept;
+  uint64_t not_yet_safe() const noexcept;
 
  private:
   struct Inner;

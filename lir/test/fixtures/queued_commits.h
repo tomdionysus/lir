@@ -51,9 +51,11 @@ class QueuedCommits {
 
   std::chrono::milliseconds takes{25};
   // By the order asked: `refused` are not made and not finished; `late` are
-  // not finished by their deadline, and made all the same, before the next.
+  // not finished by their deadline, and made all the same, before the next;
+  // `short_of` are made, and answered as held by no majority.
   std::set<size_t> refused;
   std::set<size_t> late;
+  std::set<size_t> short_of;
   // Every commit asked for, in order.
   std::vector<Asked> asked;
 
@@ -105,8 +107,15 @@ class QueuedCommits {
       return next();
     }
     const bool is_late = late.contains(front.index);
+    const bool is_short = short_of.contains(front.index);
     if (is_late) unfinished(front, "the deadline passed");
-    _store(front.space, std::move(front.ops), front.deadline, front.executor, [this, is_late, done = front.done](dagda::RegisterEvidence evidence) {
+    _store(front.space, std::move(front.ops), front.deadline, front.executor, [this, is_late, is_short, done = front.done](dagda::RegisterEvidence evidence) {
+      if (is_short && evidence.mutation.finished) {
+        evidence.mutation.finished = false;
+        evidence.mutation.short_of_majority = true;
+        evidence.mutation.settled = dagda::MutationSettled::short_of_majority;
+        evidence.mutation.why = "held by no majority, by the test";
+      }
       if (!is_late) done(std::move(evidence));
       next();
     });
