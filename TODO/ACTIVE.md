@@ -204,17 +204,24 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      alone. `/ready` is ready while the node's health is `ready` or `degraded`,
      and says why in a fixed sentence, never a check's reason (the route is
      open); `/api/v1/node` carries the reasons. `stop`: `http::Server::stop`,
-     then the listener's `close_all` after a `stop_bound` (5 s), as the server
-     itself waits for an answer in flight. Tests first: a path missing under
+     then the listener's `close_all` after a `stop_bound` (5 s), which cuts a
+     client that is not taking its answer. Its `done` comes only once no
+     handler holds a request (Dannan's connection lives as long as its
+     exchange, `http/server.cpp:205`), so a node's late answer never finds
+     `Admin` gone; a request held by a handler is waited for, within the
+     calls' own deadline. Tests first: a path missing under
      `/api/v1/` answers the kit's 404 with the page served; a page's own path
      answers the page; the manifest's entry is served, with CORS for a listed
-     origin; no page, API alone; each of Lir's routes is there; stop ends a
-     request still held. For them: `run_in_real_time` moves out of
+     origin; no page, API alone; each of Lir's routes is there; stop waits
+     for a request still held, and cuts a client that takes nothing. For them: `run_in_real_time` moves out of
      `edge_server_test.cpp` into a fixture, and `AdminServer::ask`'s request
      becomes a function both use;
+   - the headers `Admin` wires were read again on 2026-12-24 (Dannan's
+     `build/wt-develop`): `http::Status` is Beast's (`Status::found` for `/`),
+     `ServerOptions::{time, wall, entropy, error_body}`;
    - `ui/vite.config.ts`: `base` `/admin/` for the page, the manifest's entry
      `/admin/plugin-<hash>.js`; `ui/src/main.tsx`: `basename` `/admin`;
-   - `/api/v1/cluster`: `admin/cluster_source.*`, a `ListSource<ClusterMember>`
+   - **written** (`07fcb61`), not compiled: `/api/v1/cluster`, `admin/cluster_source.*`, a `ListSource<ClusterMember>`
      whose states are `DannanRoutes::members()`'s, so it never disagrees with
      `/api/v1/dannan/members`: `present` is `up`, `draining` is `leaving`,
      `silent` and `departed` are `down` (the contract's own mapping). The
