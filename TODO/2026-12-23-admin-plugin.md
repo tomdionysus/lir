@@ -132,6 +132,16 @@ Changed from the earlier design, with the reason:
   it closes, and `edge::Server::clients()` gives the node's. A connection's
   name is random, so a restarted node repeats none. Subscriptions counted and
   listed are those a SUBACK granted. An end runs on the link's own strand.
+- `admin/node_client_calls.*` is the third port's adapter, written, not yet
+  compiled. The nodes listed are Dannan's agreed members: a retired node goes, a
+  dead one stays named. One not heard from within the roster's own bound is
+  named as unanswered without being asked, so it costs no deadline. A node
+  answers for itself without a call.
+- An end that got no answer is `unknown`, as it may have happened. It is
+  `unreachable` only where it cannot have run: the node was not asked, the
+  request was too large to send, or the node refused it unrun (501, 503).
+- A message's layout never changes under its name. A changed one takes a new
+  name, which an older node answers 501, and so is named in `unanswered`.
 - A removal takes its turn among the node's writes to the topic. Subscribers
   are told only once it is committed, and not when a later write of the topic
   already waits on that node: its publish has reached them, and an empty
