@@ -72,7 +72,7 @@ In short (the maintainer, 2026-11-19 and 20):
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
-5. **The storage audit is sent** (2026-12-24, to the coordinator, who
+5. **The storage audit is accepted** (2026-12-24, by the coordinator, who
    sequences the fixes with the maintainer; no code changes until then). Read
    from `feature/admin-api` `7d2bb07` and Dagda `cbe0fbf78`, nothing run:
    - One node or many, no special node, no permanent role: met.
@@ -80,15 +80,17 @@ In short (the maintainer, 2026-11-19 and 20):
      on every node (`Registers::defaults()`, `lir/broker/retained.cpp:403`,
      `client_ids.cpp:458`), and both grow with use. Waits on Dagda:
      `Policy::replicas` is refused until it places holders
-     (`dagda/heads/space.h:70`). Large payloads are placed on 3 nodes: met.
+     (`dagda/heads/space.h:70`); its holder rule is written (Dagda
+     `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
    - **A write on one node:** majority is off on both spaces, so a write is
-     lost if its node goes for good before a peer fetches it. Decide with
-     keep-both, after Dagda 0.9.0's tag.
+     lost if its node goes for good before a peer fetches it. It goes in
+     with keep-both, after Dagda 0.9.0's tag, once the order is set.
    - **Retiring** is local to each node; whether it needs restarts on the new
      code is unchecked, and Dannan's to answer.
    - **Wills** must not add to it: stored wills grow with clients, and Dagda's
-     lease table holds 65,536 names for the cluster, so weigh one lease per
-     node against one per will.
+     lease table holds 65,536 names for the cluster, so no
+     lease per will, and no stored wills in an every-node space (agreed with
+     the coordinator).
 
 Nothing is open with the maintainer from Lir. Their yes is still needed for
 every tag and release and for the standing cluster's upgrade. Hosted CI on
