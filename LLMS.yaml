@@ -60,7 +60,9 @@ project:
         The broker serves QoS 0 only, with no wills or persistent sessions yet.
         Retained messages are kept in Dagda; a read lists the node's own view,
         which may lag the other nodes by about a second of the store's
-        exchange, and after a split the later write wins on every node.
+        exchange, and after a split the later write wins on every node. A node
+        cut off from the others keeps what it takes, and logs that it is not
+        yet safe: it is lost if that node is lost before the others have it.
       - >-
         Between nodes a message is delivered at most once, in order from any
         one node, and never replayed, so a node's death or a split loses what

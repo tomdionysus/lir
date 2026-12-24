@@ -9,6 +9,9 @@
   the connection part way, when they cannot be read. After a split the later
   write wins on every node. Built on Dagda 0.8.6 (`libdagda0.8.6`), held at
   that release.
+- Retained messages and client ids are asked to be held by a majority of the
+  active nodes. A node cut off from the others still takes both, and logs
+  that they are kept and not yet safe, and when they are.
 - The node's key custody can be loaded from a systemd credential.
 - Built on Dannan 0.15.0: the cluster's handshake, identities and TLS are
   post-quantum. `mqtts` and `wss` prefer X25519MLKEM768 and ML-DSA-65, and
