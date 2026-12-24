@@ -39,12 +39,15 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**In progress and next, 2026-12-23 (each is detailed below):**
-1. The figures advert's mend, `feature/figures-retain`: queued for 2 cores on
-   any build node (claim name `figures`).
-2. The adoption of Dannan 0.15.0 and Dagda's develop, `feature/dannan-0.15`:
-   waits for Aonbharr's prefix, and goes before 3 when it lands.
-3. The Tir Admin plugin's API: waits for 2 to compile. Its screens are done.
+**In progress and next, 2026-12-24 (each is detailed below):**
+1. The adoption of Dannan 0.15.0 and Dagda's develop, `feature/dannan-0.15`:
+   **the prefix is ready**, so its first build takes the next cores. Lir has
+   one place in the queue (2 cores on any node, claim name `figures`); retext
+   the claim for the adoption when it is held, then queue again for 2.
+2. The figures advert's mend, `feature/figures-retain`: next after 1's build.
+3. The Tir Admin plugin's API: waits for 1 to compile. Its screens are done.
+4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
+   to say the names are on its develop.
 
 Nothing is open with the maintainer from Lir. Their yes is still needed for
 every tag and release and for the standing cluster's upgrade. Hosted CI on
@@ -54,52 +57,38 @@ Merging client ids, client-bounds and
 suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
 Dannan 0.15.0 (tagged) together, one way (the coordinator, 2026-12-23).
 
-**Dagda 0.9.0 is held for keep-both** (Decisions, 2026-12-24; no date). When a
-split heals, two writes to one register key are both kept until the key's
-owner settles them, and a write with no condition to such a key is refused.
-What that means for Lir, read from the code, not run:
-- Retained messages (`retained.cpp:92-120`, on `develop`): any node writes a
-  topic with no condition, so a topic written on both sides could not be
-  updated after the heal until settled.
-- Client ids (`client_ids.cpp:122-162`, on the branches): the same, and one
-  conflicted key would refuse every claim in its commit, up to 1000.
-- Wills (not built): one node puts a key, once, so two puts cannot meet. A put
-  meets a remove only if a will is put back at a heal, which is open.
-
-Dagda's design is accepted by the coordinator (its
-`TODO/2026-12-24-keep-both-design-2.md` on `feature/upgrade-check`; the API is
-not built). Lir's rows, confirmed to Dagda on 2026-12-24:
+**Dagda 0.9.0 is held for keep-both** (Decisions, 2026-12-24; no date). In a
+new space, two writes to one key made on both sides of a split are both kept
+at the heal, and a write with no condition to that key is refused until its
+owner settles them, unless the space names `later_write_wins`. The design is
+accepted: Dagda's `TODO/2026-12-24-keep-both-design-2.md`, on its
+`feature/upgrade-check`. Lir's rows, recorded there:
 
 | Space | Rule | Majority |
 |---|---|---|
-| Retained messages, client ids | `later_write_wins`, named at every open (Decisions, 2026-12-24); no settle path | not asked |
-| Wills | `keep_both`, Lir's proposal: a dropped will would leave no sign | asked |
+| Retained messages, client ids | `later_write_wins`, named at every open; no settle path | not asked |
+| Wills (not built) | `keep_both`, Lir's proposal: a dropped will would leave no sign | asked |
 
-- A `keep_both` space is not founded until every member is on 0.9.0 or
-  retired (`form_not_read`, retryable), so the wills' space may open late in a
-  rolling upgrade. `later_write_wins` is not held up so, and naming it for a
-  space founded before 0.9.0 is accepted (Dagda, 2026-12-24).
-- For the wills redesign: how a put meeting another node's remove is settled.
-- A write one node took alone: a space that asks no majority answers
-  finished, held 1, needed 1, with the member count; one that asks it answers
-  `short_of_majority`, held 1, needed 2, and not finished, but still kept.
-  Lir's two spaces must ask none, as both sides of a split serve (Decisions,
-  2026-12-01), and do not: they open with `Registers::defaults()`, which asks
-  none and will not.
-- The wills' space asks for a majority (`heads::RegisterOptions::majority`, on
-  Dagda's develop), set alike on every node, as no head records it. Without it `held` is never more than 1. A node cut off alone then
-  answers short of majority with the write kept, so what a CONNECT with a will
-  gets there is part of the wills redesign. A member gone for good is retired
-  in Dannan before the rest are a majority again.
-- A space that exists stays on the later write until its owner asks for the
-  change, so 0.9.0 alters nothing for it. A new one keeps both unless it
-  names the rule, so Lir still has to name it.
+- Why the first two must name it: any node writes them with no condition
+  (`retained.cpp:92-120`; `client_ids.cpp:122-162` on the branches), and one
+  conflicted client id would refuse its whole commit, up to 1000 claims.
+- They ask no majority, so a node cut off alone still answers finished and
+  both sides of a split serve (Decisions, 2026-12-01).
+  `Registers::defaults()` asks none and will not.
+- Rolling upgrade: these two spaces open at once, and naming the rule for a
+  space founded before 0.9.0 is accepted. A `keep_both` space is refused
+  (`form_not_read`, retryable) until every member is on 0.9.0 or retired.
+- Wills ask through `heads::RegisterOptions::majority`, set alike on every
+  node, as no head records it; without it `held` is never more than 1. For
+  the redesign: what a CONNECT with a will gets on a node cut off alone (its
+  put is kept, but answers `short_of_majority`), and how a put meeting
+  another node's remove is settled.
 
-Waits on the names being on Dagda's develop. Then, on a feature branch against Dagda's
-develop with keep-both, tests first: both spaces are opened with it, and a
-topic and a client id written on both sides of a split are written again after
-the heal. Lir does not move to 0.9.0 without it. The heal test runs again on that
-Dagda: a result from the adoption's prefix is of the behaviour before it.
+When the names are on Dagda's develop: a feature branch against it, tests
+first. Both spaces name the rule, and a topic and a client id written on both
+sides of a split are written again after the heal. Lir does not move to 0.9.0
+without it. The heal test runs again on that Dagda: a result from the
+adoption's prefix is of the behaviour before it.
 
 **Meanwhile (the coordinator, 2026-12-23, on the maintainer's yes):** while a
 release is awaited, build and test against the upstream's develop from a
@@ -115,11 +104,13 @@ test. All three branches took `develop` in on 2026-12-23, not yet built.
 The adoption is `feature/dannan-0.15` (`391a379`, on both remotes, in
 `../lir-wt-ids`, cut from client-ids `6b4bd2c`). **Written, never compiled.**
 In order:
-1. The prefix: Aonbharr builds it for both (agreed 2026-12-23), Dagda's
-   develop (`bbad838c9` on its queued job, 2 cores) on Dannan 0.15.0 with
-   Dagda's test fixtures, and sends the machine and path once installed. Copy
-   it to Lir's own tree, never build against it in place. Lir queues for 2
-   cores when it lands, not before.
+1. The prefix, ready on all four build nodes at one path (Aonbharr,
+   2026-12-24): `~/aonbharr/build-cbe0fbf78/prefix/usr`, Dagda
+   `cbe0fbf78` on Dannan 0.15.0, with fixture headers; nothing run on it yet.
+   Read only: copy it to `/root/lir-work/view/prefix-cbe0fbf78` and build
+   against the copy, first through `CMAKE_PREFIX_PATH`. The board refuses
+   even the copy without cores held. Check with `ldd` that the test binary
+   loads the copy's libraries, not the installed 0.14.2 and 0.8.6.
 2. The first build, and what the compiler finds. Then:
    - each new test seen red once: the three relaxation tests in
      `edge_settings_test.cpp` and
