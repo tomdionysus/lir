@@ -88,26 +88,19 @@ In short (the maintainer, 2026-11-19 and 20):
    - **A write on one node (in hand):** `feature/majority`
      (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
      written with its tests and docs. On Dagda `31dd64440`, 2026-12-24 on
-     node-d: the 14 named tests green; red rounds 1, 2 and 4 turned 12 of
-     them red; the suite 380 passed, 2 failed. Open:
-     - `ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst` and
-       `ATakeoverToldOfDuringAPassEndsTheFirst`: with both nodes joined, a
-       commit made while node 0's history grows to its cut (generations 257
-       and 263) is "held by 1 of the 2 nodes". Likely Dagda's, by reading,
-       not yet by a test: the offer stores the commit on the peer and accepts
-       it in a second call, and the peer's own cut at 256 records between the
-       two (`Replica::compact_history_if_safe`) drops it, so the accept is
-       refused with nothing logged. Dagda and the coordinator have the lines
-       and a forced case. A missed 2.5 s offer on a busy node is not
-       excluded; the test now prints what the store logged. No workaround
-       in Lir.
-     - Round 3 did not compile and is corrected; round 5 is new, for the two
-       `Majority` tests no round has turned red.
-     Next: `majority-cut.sh` in `/root/lir-work/view` (the cut tests, then
-     rounds 3 and 5), on whichever build node is free; the suite once when
-     Dagda has answered.
-     At the 0.9.0 move build clean: Dagda's installed headers carry their
-     commit's date, and ninja keeps older objects.
+     node-d: the 14 named tests green, each seen red in rounds 1 to 5; the
+     suite 380 passed, 2 failed. Waits on Dagda:
+     - The two failures (`ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
+       `ATakeoverToldOfDuringAPassEndsTheFirst`) are a commit "held by 1 of
+       the 2 nodes" with both joined. Intermittent: both passed when run
+       again. Dagda confirms by reading that a peer's history cut between
+       storing a commit and accepting it drops the commit. It writes the
+       forced cases, red first, then a cut that keeps what is stored, not
+       accepted and not an ancestor of the head. No workaround in Lir.
+     Next, when Dagda sends the commit: a new prefix and a clean build (its
+     installed headers carry their commit's date, and ninja keeps older
+     objects; the same at the 0.9.0 move), `ClientIds.ATakeover*`, then the
+     suite once, and the counts to Dagda and the coordinator.
      `lir/broker/majority.h` holds the
      rule; both spaces answer `not_yet_safe()`. To run it, in
      `/root/lir-work/view` on any build node:
