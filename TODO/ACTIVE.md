@@ -83,8 +83,11 @@ In short (the maintainer, 2026-11-19 and 20):
      (`dagda/heads/space.h:70`); its holder rule is written (Dagda
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
    - **A write on one node:** majority is off on both spaces, so a write is
-     lost if its node goes for good before a peer fetches it. It goes in
-     with keep-both, after Dagda 0.9.0's tag, once the order is set.
+     lost if its node goes for good before a peer fetches it. `majority`
+     alone does not close it at `cbe0fbf78`: it counts the active nodes, so a
+     cut-off node is its own majority (Dagda's `docs/guide/leases.md:129`).
+     The ruling is that it counts the agreed members; the coordinator has
+     asked Dagda whether keep-both does. No fix is planned until it answers.
    - **Retiring** is local to each node; whether it needs restarts on the new
      code is unchecked, and Dannan's to answer.
    - **Wills** must not add to it: stored wills grow with clients, and Dagda's
