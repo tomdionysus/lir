@@ -59,26 +59,30 @@ In short (the maintainer, 2026-11-19 and 20):
    `admin/node_client_calls.*` (`6bae677`). `admin/cluster_source.*` is
    written and each node advertises its version (`07fcb61`). The listener,
    `edge/admin.*` (`c086202`), and the root, `tools/lir_node.cpp` (`397983f`),
-   are written; the tip is `80b8803`. **None of it compiled, no test seen red.**
-   The prefix is built (06:50Z, 2026-12-24: Dannan `e48f8793`, Dagda
-   `c32134309`) and copied to all four nodes, `/root/lir-work/p0160/prefix/usr`,
-   the branch's source in `lir-src` beside it (`80b8803`). The compile waits in
-   the queue for 2 cores on any node (claim `admin-api`).
-   Next: a first compile, in a private prefix of Dannan's `develop` and
-   Dagda's `feature/dannan-0160`. Dagda's own prefix (`/root/dagda-0160` on
-   every build node) will not do: its Dannan is `5ad4c7ea`, before
-   `ProgramSpec::unprepare` (`972710f2`), the admin scope rule (`57a7fb25`)
-   and the password sign-on (`c9ec9fd3`, landed 2026-12-24). The
-   coordinator holds that prefix where it is, so Lir builds its own (Dagda,
-   2026-12-24): Dannan `ae377fd7` and Dagda `c32134309`, compiled against it
-   (`f2bcce7c` changed the store codec's layout), by
-   `build/ci/prefix-0160.sh` in `/root/lir-work/p0160`. A compile error in
-   Dagda goes to Dagda, never patched here. The
-   password sign-on is written too, node and page (`368e3f7`; the plugin's
-   note on that branch, "The password sign-on"). The
-   request head's bound and the package's copy of the page are written as well.
-   After the C++ compiles: the page's tests on a build node (`npm`, `ui/`) and
-   a package build.
+   are written, and the password sign-on, node and page (`368e3f7`).
+   **It compiles** (07:31Z, 2026-12-24, warnings as errors; tip `b77d360`),
+   against a private prefix of Dannan `e48f8793` and Dagda `c32134309`, on
+   every node in `/root/lir-work/p0160/prefix/usr`; the source and the build
+   are on node-d, `lir-src` and `lir-build` beside it, built by
+   `build/ci/api-build.sh`. (`/root/dagda-0160` will not do, its Dannan is
+   older, and is not Lir's to move.) An error in Dagda goes to Dagda.
+   The page: 28 of 28, each new test seen red, and it builds.
+   `*Admin*:*Retained*`: 104 of 108. The four, each to mend on the branch:
+   - `EdgeAdmin.EveryRouteIsServedToAReader`, **a real leak**: `MergedSource`
+     (`admin/client_routes.cpp`) keeps `_done`, which holds the source and the
+     call, so every `GET /clients` leaks and the server never stops. Let
+     `_done` go as it is called.
+   - `EdgeAdmin.TheLongestTopicCanBeOpened`: a cursor holds the topic escaped
+     and its id, base64url: up to 9.8 times the topic, 641 kB for one of
+     control characters. 256 KiB is too little; 768 KiB holds it.
+   - `RetainedAdministration.ALargePayloadsSizeIsToldFromItsRegister`: the
+     test's store needs `SimStoreOptions::keeps_backend`.
+   - `RetainedAdministration.ASizeThatWasNotRecordedIsNotKnown`: the same, and
+     the space is opened once in a node's run, so the test must write its old
+     register without opening it again.
+   Also the test's `stop()` runs off the io's thread, so each `EdgeAdmin` test
+   waits out the listener's 5 s bound twice: post the stop and the reset.
+   Next: those; the new C++ tests seen red; the suite once; a package build.
 4. Naming `later_write_wins` for Lir's two register spaces: waits for Dagda
    to say the names are on its develop.
 
@@ -183,23 +187,23 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
    first, in this order:
    - done: two ports in `lir::contract`, `connected_clients.h` and
      `retained_admin.h`, with their fakes (`test/fixtures/admin_ports.h`);
-   - done, not compiled: the routes in `lir::admin`, on `dannan::admin::Api`
+   - done: the routes in `lir::admin`, on `dannan::admin::Api`
      (retained, clients, nodes), and `contract/node_clients.h`. Their tests
      drive a server on the loopback, as Dannan's `admin_api_test.cpp` does;
-   - done, not compiled: `RetainedAdmin` over `broker::RetainedSpace`, with
+   - done: `RetainedAdmin` over `broker::RetainedSpace`, with
      `broker_retained_admin_test.cpp` (Decisions, 2026-12-24, on `size`);
-   - done, not compiled: `ConnectedClients`, as `broker::ClientRegistry`, which
+   - done: `ConnectedClients`, as `broker::ClientRegistry`, which
      each `broker::Link` enters and leaves; `edge::Server::clients()`;
-   - done, not compiled: `NodeClients`, as `admin::NodeClientCalls` over
+   - done: `NodeClients`, as `admin::NodeClientCalls` over
      Dannan's calls, with `admin_node_client_calls_test.cpp`;
    - the settings are written with their tests (`edge/settings.*`; the timing
      keys in milliseconds, `_ms`, as Dannan settled on 2026-12-24);
-   - **written** (`c086202`), not compiled: `lir::edge::Admin` (`edge/admin.*`),
+   - **written** (`c086202`): `lir::edge::Admin` (`edge/admin.*`),
      its ten tests (`edge_admin_test.cpp`) and two fixtures
      (`http_ask.h`, `real_time.h`); the page's `base` and `basename`
      `/admin/`; a client's `{id}` as `<node>_<connection>`. The reasons are in
      the branch's `TODO/2026-12-23-admin-plugin.md`, "Code";
-   - **written** (`07fcb61`), not compiled: `/api/v1/cluster`, `admin/cluster_source.*`, a `ListSource<ClusterMember>`
+   - **written** (`07fcb61`): `/api/v1/cluster`, `admin/cluster_source.*`, a `ListSource<ClusterMember>`
      whose states are `DannanRoutes::members()`'s, so it never disagrees with
      `/api/v1/dannan/members`: `present` is `up`, `draining` is `leaving`,
      `silent` and `departed` are `down` (the contract's own mapping). The
@@ -209,13 +213,13 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
      `docs/contract.md`), empty where not known. Filtering and order are the
      kit's `VectorSource`. The cluster's `id` is the service's name, `lir`, as
      the contract's example has it;
-   - **written** (`397983f`), not compiled: the root, `tools/lir_node.cpp`,
+   - **written** (`397983f`): the root, `tools/lir_node.cpp`,
      with the unit's `ExecReload` and the man page. How it is wired, and why, is
      in the branch's design doc, "Code". Reading it found a removal of a
      retained message that could outlive its request and reach the delivery
      after the server had gone; `RetainedAdministration` now lets go of it, with
      a test (`ARemovalThatOutlivesItTellsNobody`);
-   - **written** (`83da2f4`), not compiled: a test that a WebSocket client is listed;
+   - **written** (`83da2f4`): a test that a WebSocket client is listed;
    - next, a first compile in the private prefix, each test seen red once.
 
 **Come in since (the coordinator, 2026-12-16), nothing built for any:**
@@ -253,7 +257,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/client-bounds`, the adoption merged in | `40b50a4` | 382 of 382, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/suback-bound`, the adoption merged in | `c5bf494` | 373 of 373, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `80b8803` | never built | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption and admin-ui | `b77d360` | builds; 104 of 108 of its tests, four in hand | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
