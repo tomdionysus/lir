@@ -210,14 +210,16 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     bring the coordinator one design for how the shell gets its base and for
     the manifest's form; nothing is built before that, and nothing changes
     during the trial.
-  - Lir's gaps, sent 2026-12-25; the plan waits on the coordinator's
-    acceptance and on that design. Fixed paths: the page router's base
+  - Lir's gaps, sent 2026-12-25; the coordinator accepted the plan the same
+    day, and it waits on the trial and on that design. API paths joined to
+    `apiBase` and sections resolved by the router on `host.basePath` are
+    allowed; the library's helper settles their spelling. Fixed paths: the page router's base
     (`ui/src/main.tsx`), Vite's base and the manifest (`ui/vite.config.ts`),
     `ui/index.html`, the prefix, sign-on path and redirects
     (`lir/edge/admin.cpp`), the API paths where the page's base is empty
     (`ui/src/api.ts`), and the sections' "/nodes" form (`ui/src/screens.tsx`).
     Hard links answer only under `/admin/`. No browser test and no runner.
-    Asked for the design: how a served page learns its base (Dannan's
+    With Tir Admin for the design, from Lir: how a served page learns its base (Dannan's
     `StaticSite` serves it unchanged), a catch-all at the root against the
     kit's 404 under `/api/`, and one browser runner for every project.
   - Theme: "Dark and light", in `tir-admin-ui`; no colour of Lir's own, checked
