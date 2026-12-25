@@ -77,7 +77,6 @@ Admin plugin.
 - Dagda's drafts 1 and 2 of placed register spaces (0.10.0) are answered; what
   each side said is in [`2026-12-10-wills.md`](2026-12-10-wills.md). Nothing is
   built on them. Awaited:
-  - Dagda: that a commit's reported version survives the hand-over;
   - the coordinator: whether the store's division of a large key set (client
     ids, retained messages) comes before Lir's first broker release, or after
     it with a conversion. Lir does not hash keys over spaces of its own: that
