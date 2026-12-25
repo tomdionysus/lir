@@ -98,7 +98,10 @@ class QueuedCommits {
   }
 
   void end() {
-    if (_held) return _time->after(takes, [this] { end(); });
+    if (_held) {
+      _time->after(takes, [this] { end(); });
+      return;
+    }
     auto& front = _waiting.front();
     if (refused.contains(front.index)) {
       unfinished(front, "refused by the test");
