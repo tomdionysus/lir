@@ -1308,16 +1308,16 @@ TEST(Link, AFilterSubscribedTwiceBeforeItIsHeldIsAnsweredTwice) {
   EXPECT_EQ(b.reasons, std::vector<uint8_t>{reason::granted_qos_0});
 }
 
-// A subscription the cluster cannot hold by its deadline is refused rather
-// than granted: a publish made after the SUBACK might not reach it (the
-// design, "What may be acknowledged").
+// A subscription a peer did not take is refused rather than granted: a
+// publish made after the SUBACK might not reach it (the design, "What may be
+// acknowledged"). Here every push from the client's node fails.
 TEST(Link, ASubscriptionTheClusterCannotHoldInTimeIsRefused) {
   Cluster cluster(2);
   ASSERT_TRUE(cluster.joined);
-  cluster.nodes.network().partition({{0}, {1}});
   Link::Limits limits;
   limits.subscribe_deadline = 1s;
   Client client(cluster, 0, Version::v5, limits);
+  cluster.nodes.network().at(0)->stop_calling();
   client.connect();
   EXPECT_EQ(client.subscribe({"t"}).reasons, std::vector<uint8_t>{reason::unspecified_error});
 }
@@ -1428,6 +1428,53 @@ TEST(Link, TooMuchSentBeforeTheConnackIsRefused) {
   client.raw(bytes);
   EXPECT_EQ(client.expect<mqtt::Connack>().reason, reason::quota_exceeded);
   EXPECT_TRUE(client.closes());
+}
+
+// Requirement 8 (TODO/2026-11-20-requirements.md): a peer that does not
+// answer holds the SUBACK to its own bound, not to the whole deadline. From
+// then a publish on any other node reaches the subscriber, and one on the
+// slow node does once a heartbeat has brought it the interest.
+TEST(Link, ASlowPeerHoldsTheSubackOnlyToItsBound) {
+  Cluster cluster(5);
+  ASSERT_TRUE(cluster.joined);
+  Link::Limits limits;
+  limits.subscribe_deadline = 5s;
+  limits.subscribe_peer_bound.per_peer = 500ms;
+  Client client(cluster, 0, Version::v5, limits);
+  client.connect();
+  cluster.nodes.network().block(0, 4);
+  const auto asked = cluster.world.now_ms();
+  EXPECT_EQ(client.subscribe({"t"}).reasons, std::vector<uint8_t>{reason::granted_qos_0});
+  const auto waited = cluster.world.now_ms() - asked;
+  EXPECT_GE(waited, 500u);
+  EXPECT_LE(waited, 600u);
+  for (size_t i = 1; i < 4; ++i) (void)cluster.deliveries[i]->publish(publish_of("t", std::to_string(i)), "p");
+  EXPECT_EQ(client.publishes().size(), 3u);
+  cluster.nodes.network().heal();
+  cluster.settle();
+  (void)cluster.deliveries[4]->publish(publish_of("t", "4"), "p");
+  EXPECT_EQ(client.publishes().size(), 1u);
+}
+
+// The same with the world held to real time, on which Dannan 0.14.1's
+// simulated nodes time a peer's bound, and at the limits a node ships with. A
+// SUBACK held to the deadline instead would refuse the subscription.
+TEST(Link, ASlowPeerHoldsTheSubackOnlyToItsBoundInRealTime) {
+  Cluster cluster(5);
+  ASSERT_TRUE(cluster.joined);
+  const test::Stepper paced{[&cluster](std::function<bool()> done) { return test::run_in_real_time(cluster.world, std::move(done), 10s); },
+                            [&cluster] { cluster.settle(); }};
+  test::LinkClient client(cluster.world.io, paced, *cluster.deliveries[0], cluster.retained, cluster.client_ids, cluster.authenticator,
+                          cluster.nodes.node(0).context(), Version::v5, Link::Limits{}, std::nullopt);
+  client.connect();
+  cluster.nodes.network().block(0, 4);
+  EXPECT_EQ(client.subscribe({"t"}).reasons, std::vector<uint8_t>{reason::granted_qos_0});
+  for (size_t i = 1; i < 4; ++i) (void)cluster.deliveries[i]->publish(publish_of("t", std::to_string(i)), "p");
+  EXPECT_EQ(client.publishes().size(), 3u);
+  cluster.nodes.network().heal();
+  cluster.settle();
+  (void)cluster.deliveries[4]->publish(publish_of("t", "4"), "p");
+  EXPECT_EQ(client.publishes().size(), 1u);
 }
 
 }  // namespace

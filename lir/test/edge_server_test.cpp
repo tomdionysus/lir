@@ -15,7 +15,6 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "dannan/config/node_settings.h"
@@ -230,7 +229,7 @@ TEST(EdgeServer, RealClientsOnDifferentNodesReachEachOther) {
     bool received = false;
     auto next_publish = steady_clock::now();
     auto next_look = steady_clock::now();
-    run_in_real_time(
+    test::run_in_real_time(
         cluster.world,
         [&] {
           // Lines are looked for every 50 ms, with 2 ms to arrive in: a read

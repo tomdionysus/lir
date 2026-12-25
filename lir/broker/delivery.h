@@ -52,12 +52,14 @@ class Delivery {
   Delivery& operator=(const Delivery&) = delete;
 
   // `handler` runs on `executor`, in order per origin when it is a strand.
-  // `held` is posted to `done_executor` once the interest is held by the
-  // peers it names, or `deadline` passed: a publish made after that reaches
-  // this subscription, so SUBACK waits on it. Throws std::invalid_argument for
-  // an invalid filter or a shared one (a group's, not a node's).
+  // `held` is posted to `done_executor` once every peer has answered, failed
+  // or passed its own `bound`, or `deadline` passed. A publish made after that
+  // on a peer it names as holding the interest reaches this subscription, so
+  // SUBACK waits on it; a peer named slow has it by its next heartbeat. Throws
+  // std::invalid_argument for an invalid filter or a shared one (a group's,
+  // not a node's).
   uint64_t subscribe(std::string filter, boost::asio::any_io_executor executor, Handler handler, std::chrono::milliseconds deadline,
-                     boost::asio::any_io_executor done_executor, std::function<void(dannan::membership::Pushed)> held);
+                     dannan::net::PeerBound bound, boost::asio::any_io_executor done_executor, std::function<void(dannan::membership::Pushed)> held);
   void unsubscribe(uint64_t id);
 
   // Sent now, never waiting: where it went is the evidence. `publisher` is
