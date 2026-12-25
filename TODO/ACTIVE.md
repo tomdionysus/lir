@@ -77,10 +77,7 @@ Admin plugin.
 - Dagda's drafts 1 and 2 of placed register spaces (0.10.0) are answered; what
   each side said is in [`2026-12-10-wills.md`](2026-12-10-wills.md). Nothing is
   built on them. Awaited:
-  - the coordinator: whether the store's division of a large key set (client
-    ids, retained messages) comes before Lir's first broker release, or after
-    it with a conversion. Lir does not hash keys over spaces of its own: that
-    is placement;
+  - Dagda and the coordinator: the agreed design of the division;
   - the maintainer, to be asked with the wills questions: what a cut-off node
     answers a subscription whose retained messages it cannot read.
 
@@ -626,6 +623,10 @@ What Lir owes others:
   serves clients, once they are placed, since one that never read a space must
   refuse writes to it; and a will is removed, then published, so a node dying
   between loses it and never sends it twice (QoS 0 is at most once).
+- (2026-12-25, the maintainer, relayed) "Dagda, in 0.10.0": the store divides
+  large key sets, built with placed spaces. So client ids and retained messages
+  go into divided spaces from Lir 0.4.0, with no conversion, and Lir places
+  nothing itself.
 - (2026-12-25, the coordinator) Dagda 0.10.0 holds the three things Lir waits
   on: register spaces held by some of the nodes, released lease records
   leaving the lease table, and the read of a node's own commits not yet known
