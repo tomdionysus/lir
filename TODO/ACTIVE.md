@@ -1,6 +1,6 @@
 # Lir - Active Work
 
-Last updated: 2026-12-24. `COMPLETED.md` is the record of what landed;
+Last updated: 2026-12-25. `COMPLETED.md` is the record of what landed;
 what this file said before is in its history.
 
 ## The goal
@@ -39,7 +39,7 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**In progress and next, 2026-12-24 (each is detailed below):**
+**In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
    builds and passes (`COMPLETED.md`). It is merged into
    `feature/client-bounds` (`a7b45a1`) and `feature/suback-bound` (`1b3f0aa`),
@@ -79,10 +79,10 @@ In short (the maintainer, 2026-11-19 and 20):
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Keep-both is on Dagda's develop at `31dd64440` (2026-12-24).
    `feature/majority` names `later_write_wins` on both spaces, so it builds
-   only on that Dagda or later. Owed: the cut-off and heal tests' counts, red
-   cases included, to Dagda and the coordinator.
+   only on that Dagda or later. The cut-off and heal tests' counts are sent.
 5. **The storage audit is accepted** (2026-12-24, by the coordinator). The
-   majority below is in hand; the capacity gap waits on Dagda. Read
+   majority below is built and waits for the 0.9.0 tag; the capacity gap
+   waits on Dagda. Read
    from `feature/admin-api` `7d2bb07` and Dagda `cbe0fbf78`, nothing run:
    - One node or many, no special node, no permanent role: met.
    - **Capacity, the real gap:** the retained and client id spaces are whole
@@ -91,56 +91,22 @@ In short (the maintainer, 2026-11-19 and 20):
      `Policy::replicas` is refused until it places holders
      (`dagda/heads/space.h:70`); its holder rule is written (Dagda
      `3b071b0a0`), not built. Large payloads are placed on 3 nodes: met.
-   - **A write on one node (in hand):** `feature/majority`
-     (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
-     written with its tests and docs. On Dagda `31dd64440`, 2026-12-24 on
-     node-d: the 14 named tests green, each seen red in rounds 1 to 5; the
-     suite 380 passed, 2 failed:
-     - The two failures (`ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
-       `ATakeoverToldOfDuringAPassEndsTheFirst`) are a commit "held by 1 of
-       the 2 nodes" with both joined. Intermittent: both passed when run
-       again. The cause was Dagda's: a peer's history cut between storing
-       a commit and accepting it dropped the commit. Mended on its develop
-       at `74d610128`, four forced cases red then green there; it goes into
-       0.9.0. No workaround in Lir.
-     Next, queued for cores: `majority-run.sh 74d610128` (its own prefix, a
-     build from empty, `ClientIds.ATakeover*`, the suite once), then the
-     counts to Dagda and the coordinator. Build from empty at the 0.9.0 move
-     too: Dagda's installed headers carry their commit's date, and ninja
-     keeps older objects.
-     `lir/broker/majority.h` holds the
-     rule; both spaces answer `not_yet_safe()`. To run it, in
-     `/root/lir-work/view` on any build node:
-     `majority-tests.sh`, against `prefix-31dd64440/usr` there (Dagda
-     `31dd64440` on Dannan 0.15.0, built by `majority-prefix.sh`; on node-a,
-     node-b, node-c and node-d). It configures and builds `majority/` and runs it
-     (green, red four times, the suite once).
-     On `develop` majority is off on both spaces, so a write is
-     lost if its node goes for good before a peer fetches it. It closes
-     with `RegisterOptions::majority` on both opens, at the 0.9.0 move: from
-     `31dd64440` it counts the agreed members, so a cut-off node stays short
-     however long it is alone, until its peers are retired. The maintainer has decided what a
-     cut-off side answers (Decisions, 2026-12-24). The plan, tests first:
-     1. A retained write short of a majority is kept, not failed: today
-        `RetainedSpace` counts it as failed and logs "was not written", which
-        would be false. It needs its own count and words.
-     2. A client id's claim short of a majority: the CONNECT is accepted, and
-        the later claim ends the earlier connection at the heal.
-        `commit_claims()` refuses the whole batch on any unfinished commit;
-        only `short_of_majority` is to be accepted, with the version from
-        `evidence.written`. The claim made again, the refresh and the release
-        read the same evidence.
-        A payload past 64 KiB goes on to its commit when at least one copy is
-        acknowledged. It is safe when the register finished and
-        `Objects::copies(id)` shows a majority of its set and none owed: a
-        ticket is forgotten in a long split (Dagda, 2026-12-24). The count is in
-        memory, so a restart forgets it and nothing says so but the
-        contract; marks that outlive a restart would be a register beside the
-        message, not written.
-        The admin API shows neither space's `not_yet_safe()` yet, and its
-        `remove` reads `finished`: both at that branch's merge.
-     3. Tests: each of the two on a cut-off node, then after the heal; and a
-        write that finished is still read once its node is gone for good.
+   - **A write on one node: built, waits for Dagda 0.9.0.**
+     `feature/majority` (`../lir-wt-majority`, cut from
+     `feature/dannan-0.15` `c8ae37b`), with its tests and docs: 382 of 382 on
+     Dagda `74d610128`, 2026-12-25 (`COMPLETED.md`). Until it merges, a write
+     on `develop` is lost if its node goes for good before a peer fetches it.
+     - Majority counts the agreed members, so a cut-off node stays short
+       however long it is alone, until its peers are retired. What a cut-off
+       side answers is decided (Decisions, 2026-12-24).
+     - Known limit: the count of what is not yet safe is in memory, so a
+       restart forgets it, and only the contract says so.
+     - At the 0.9.0 move: build from empty (Dagda's installed headers carry
+       their commit's date, and ninja keeps older objects), and the suite once.
+     - At admin-api's merge: show both spaces' `not_yet_safe()`, and its
+       `remove` reads `finished`, so mind short commits.
+     - To run it: `majority-run.sh 74d610128` in `/root/lir-work/view` on
+       node-a, which has the prefix, the tree and a warm build.
    - **Retiring** is local to each node; whether it needs restarts on the new
      code is unchecked, and Dannan's to answer (`<name> retire NODE_ID` comes
      in 0.16.0). Until a lost member is retired it keeps its place in the
@@ -282,6 +248,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
 | `feature/dannan-0.15`, from client-ids | `c8ae37b` | 368 of 369 at `c342ee6`, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
 | `feature/client-bounds`, the adoption merged in | `a7b45a1` | 382 of 382 at `40b50a4`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
+| `feature/majority`, from the adoption | `3b30ce0` | 382 of 382 on Dagda `74d610128`, 2026-12-25 | Dagda 0.9.0 |
 | `feature/suback-bound`, the adoption merged in | `1b3f0aa` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
 | `feature/admin-api`, from the adoption and admin-ui | `7d2bb07` | 458 of 458, 2026-12-24 | Dannan 0.16.0 and a Dagda on it |

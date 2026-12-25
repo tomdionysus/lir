@@ -11,6 +11,34 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-25: both spaces commit to a majority, on `feature/majority`
+
+The storage audit's gap A. Client ids and retained messages ask for a majority
+of the agreed members (`lir/broker/majority.h`). A write or a claim that falls
+short is kept and counted by `not_yet_safe()`, never refused, and is safe once
+a later commit finishes. Both spaces declare `later_write_wins` by name. Not
+merged: it waits for Dagda's 0.9.0 tag.
+
+| One run each, release, Dannan 0.15.0 | Result |
+|---|---|
+| The 14 named cut-off, heal and majority tests, Dagda `31dd64440` | 14 passed |
+| Red rounds 1 to 5, the same Dagda | each of the 14 failed at least once |
+| The suite, the same Dagda | 380 passed, 2 failed |
+| The four takeover tests, Dagda `74d610128`, built from empty | 4 passed |
+| The suite, the same build | 382 passed, 6 disabled |
+
+Round 1 stopped at its time limit part way; the later rounds covered what it
+had not reached. The red rounds were not repeated on `74d610128`.
+
+The two failures (`ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
+`ATakeoverToldOfDuringAPassEndsTheFirst`) were a commit held by 1 of 2 joined
+nodes. Found by reading: a majority offer stores on the peer, then accepts
+there, and the peer's history cut at 256 records between the two dropped the
+stored commit. Dagda confirmed it and mended it at `74d610128`, a second
+writer's sibling included, with four forced cases red then green. Those are the
+proof: the failure was intermittent, and both tests also passed once on the old
+Dagda.
+
 ## 2026-12-24: `mqtts` and `wss` ask for the post-quantum hybrid, on the adoption's branches
 
 The coordinator asked every project that serves TLS to look, from Louhi's
