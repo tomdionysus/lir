@@ -172,6 +172,10 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     `https://` and the `Host`, any name; one that returns a bearer token and
     sets no cookie, as the kit's `POST /session` does, takes its own origin or
     a configured one.
+    To ask through the coordinator (two sends timed out, 2026-12-25; send it
+    again with the trial's report): the kit's headers at `c5f15a453` name
+    `Origin` only for CORS, which does not refuse a request; does
+    `POST /session` refuse an origin neither its own nor configured?
   - Lir's to do on `feature/admin-api` after the trial build, tests first: one
     function that builds the tree `ui/src/main.tsx` and `ui/src/plugin.tsx`
     draw; times through the library's `when`.
