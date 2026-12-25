@@ -81,9 +81,10 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   then `clients` in `Edge`. It shows what the squash merges must resolve; it is
   not itself merged to `develop`.
 - Next: claim 2 cores (`--any`; node-b's `/root/lir-work/p0160` has the right
-  prefix, elsewhere `api-dagda.sh` makes it), build it, the suite once. Then
-  again on Dannan's develop with its breaking changes, when one of them touches
-  what Lir uses.
+  prefix, elsewhere `api-dagda.sh` makes it), build it, the suite once.
+- After it: the last build before the tags must be on Dannan `92b859af` or
+  later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
+  names that Dagda commit when it lands (2026-12-25).
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
