@@ -15,8 +15,9 @@ which law it serves and which discipline it follows.
 ## The principle behind the laws
 
 Lir is built for the people who use it and run it. A device publishing, an
-application subscribing and an operator watching the cluster are never kept
-waiting on Lir's own work, and one client is never kept waiting on another.
+application subscribing and an operator watching the cluster come before
+Lir's own work, which is nonetheless never left undone, and one client is
+never kept waiting on another.
 Nothing a client is told is a guess: an acknowledgement is sent only once
 the guarantee it names is true, and a capability is announced only when it is
 kept.
@@ -136,11 +137,16 @@ silently weaken a guarantee, an access check or the priority contract.
   publishing a will after its delay, sending a new subscriber its retained
   messages, and, when they are built, the rules engine's actions and
   bridging to another broker.
-- **Speculative** work is everything nobody is waiting for: rendering
-  system-topic views nobody subscribes to, expiring sessions and retained
-  messages past their intervals, diagnostics. Nobody waits for it, but it
-  may not be starved without bound: an expired retained message that is
-  never cleared is served (law 4).
+- **Speculative** work, the background work of law 2, is everything nobody
+  is waiting for. Nobody waits for it, but it must happen: none of it is
+  switched off or starved because the node is busy (law 2). Lir's is putting
+  live client ids again before they expire, reading every live client id
+  again when a change notice could not be read, asking whether a large
+  retained message's payload has its copies yet, rendering system-topic views
+  as the roster changes, diagnostics, and, when sessions are built, expiring
+  them. All of it is owed progress (law 4): a client id not put again
+  expires while its client is connected. Expiring retained messages and
+  dropping their tombstones is Dagda's background work, not Lir's.
 
 Work has exactly one class, and every part of Lir that admits, paces,
 schedules or measures work reads that one class from Dannan's work classes.
@@ -170,10 +176,16 @@ every other class on anything; work may allow itself less, never more.
    this law, and its peers will take it for dead.
 2. **Thou Shalt Not Make The Client Wait. And no client may be allowed to
    make another client wait.** Publishing and receiving, with the control
-   work required to serve them, have overwhelming priority, and equal
-   priority. No will, retained delivery or rules throughput improvement is
-   acceptable if it introduces client-visible delay, stalls or latency
-   spikes. The second clause is not a footnote: protecting clients as a class
+   work required to serve them, have equal priority with each other, and
+   priority over everything but control, to a point. Background work must
+   happen: a share of the node's CPU, bandwidth, memory and time is always
+   reserved for it, an idle node gives it all of them, and its share rises as
+   its backlog grows, up to a bound, whatever the clients are doing. The
+   loader (wills, retained delivery, the rules engine) has a reserved share of
+   its own. Within what is left the client comes first, and loader and
+   background work may cost a client no more than their shares. The shares are
+   options with documented defaults, not part of the law; none of them may be
+   zero. The second clause is not a footnote: protecting clients as a class
    against loader and speculative work is only half of the law. One client
    must not be able to consume a shared resource to the point where another
    cannot connect, publish or receive. A slow subscriber fills its own bounded
@@ -187,7 +199,7 @@ every other class on anything; work may allow itself less, never more.
    or genuine downstream throughput limits, but not by an artificial quiet
    period or the mere existence of other loader work. Its second clause makes
    it subordinate to law 2: loader work yields to a client rather than
-   negotiating with one.
+   negotiating with one, down to its reserved share and no further.
 4. **Thou Shalt Not Shoot Thyself In The Foot.** No operation, code path or
    subsystem may leave a node or the cluster in a state it cannot recover
    from on its own. It is different in kind from the three above: laws 1-3
@@ -226,8 +238,9 @@ control > client >> loader > speculative
 
 Capacity is work-conserving where safe, but a lower class may have only a
 bounded amount of non-pre-emptible work outstanding when a higher class
-arrives. The non-zero loader share must still prove continued progress under
-sustained publishing, and so must expiry that is owed progress.
+arrives. The loader's share and the background share must each prove
+continued progress under sustained publishing, for every kind of work in the
+class. A gate that waits for the node to be quiet breaks this.
 
 ## Self-healing disciplines
 
@@ -317,6 +330,9 @@ Any material change is reviewed against these questions, beside the gates in
   anyone but itself? (Law 2.)
 - Is a will, retained delivery or the rules engine held back by anything
   other than a client or a genuine hard limit? (Law 3.)
+- Can any loader or background work be switched off, given a zero share or
+  starved because the node is busy? Does an idle node give background work
+  everything, and does its share rise with its backlog? (Laws 2 and 4.)
 - If this goes wrong where nobody can reach it, does it come back on its own?
   Can an acknowledged message, retained value or session be lost? Does it
   need the cluster stopped? (Law 4.)
