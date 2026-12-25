@@ -108,7 +108,9 @@ Admin plugin.
      with `scope_prefix` `lir`: for the operator's guide when this is written;
    - done on the branch: Dannan 0.16.0's `Time::after` returns a
      `contract::Cancel`, so `check_next` in `lir/broker/client_ids.cpp` and
-     `end()` in `lir/test/fixtures/queued_commits.h` no longer return it;
+     `end()` in `lir/test/fixtures/queued_commits.h` no longer return it.
+     That is on Dannan's develop at `92b859af`, newer than the private prefix
+     below, so the branch is not yet built against it;
    - after Dannan 0.16.0 and a Dagda on it are tagged: the pins, a package
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
