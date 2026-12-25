@@ -34,7 +34,8 @@ the two libraries the stack's projects link:
 The broker's progress is tracked in [`TODO/ACTIVE.md`](TODO/ACTIVE.md);
 what "supports MQTT" means, statement by statement, is [`docs/conformance.md`](docs/conformance.md),
 and the contract other systems build against is
-[`docs/contract.md`](docs/contract.md). Changes per release are in
+[`docs/contract.md`](docs/contract.md). Turning on the admin API and its page,
+and who may use them, is [`docs/admin.md`](docs/admin.md). Changes per release are in
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Installing

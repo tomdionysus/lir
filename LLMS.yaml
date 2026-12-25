@@ -139,6 +139,15 @@ integration:
     entry_point: tools/lir_node.cpp
     documentation: [README.md, docs/man/lir-node.1, docs/packaging.md]
     examples: config/config.yaml
+  - kind: api
+    name: Admin API
+    description: Read a cluster's nodes, clients and retained messages over HTTP, end a connection or clear a message.
+    use_when: You are monitoring or administering a cluster. In development, in no release yet.
+    interfaces: [Admin API]
+    documentation: docs/admin.md
+    requirements:
+      - A node whose admin listener is turned on.
+      - A bearer token configured on that node, with the scopes the calls need.
   - kind: plugin
     name: Authentication plug-in
     description: Implement the C++ interface that decides who may connect, publish and subscribe, and build it into a node.
@@ -262,6 +271,24 @@ interfaces:
         authority: reference
       - path: config/config.yaml
         authority: informative
+  - name: Admin API
+    kind: api
+    direction: provides
+    description: >-
+      Any node answers for the whole cluster. On a loopback address it may be
+      plain HTTP. A cleared retained message is
+      answered 204, or 200 with not_yet_safe true when no majority of the
+      cluster is known to hold the clear; it is not to be repeated. Each node
+      gives two counts of such writes, null when it did not say.
+    versions: ["1"]
+    transports: [tls, http]
+    authentication: >-
+      A bearer token with the scopes lir:read, lir:clients.write,
+      lir:retained.write or lir:admin. Lugh's tokens are not accepted yet.
+    specification:
+      path: docs/admin.md
+      authority: informative
+      description: A running node serves its own OpenAPI 3.1 document at /api/v1/openapi.json.
   - name: Dannan node API
     kind: api
     direction: consumes
@@ -430,6 +457,10 @@ documentation:
     path: TODO/ACTIVE.md
     kind: roadmap
     authority: informative
+  - title: Administering a cluster
+    path: docs/admin.md
+    kind: guide
+    description: Turning the admin API on, tokens, passwords and scopes, and what "not yet safe" means.
   - title: Packaging and versions
     path: docs/packaging.md
     kind: guide

@@ -23,7 +23,7 @@ record of 2026-11-20. The packages are:
   (`lir-node(1)`, "KEY CUSTODY"), then enables the service. A purge
   removes `/etc/lir` and keeps `/var/lib/lir`, the node's identity. The
   admin page (`ui/`) is in `/usr/share/lir/ui`, served when `admin.ui`
-  names it.
+  names it ([`admin.md`](admin.md)).
 - Debug symbols for each, as `-dbgsym` packages.
 
 The packages are built with debhelper from `debian/`, driving the CMake
