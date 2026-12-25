@@ -42,28 +42,12 @@ In short (the maintainer, 2026-11-19 and 20):
 **The order in hand (the coordinator, 2026-12-25):** gap A's merge waits on
 the Dagda 0.9.0 tag; meanwhile the six liveness tests, red first, and the Tir
 Admin plugin.
-- The six tests: blocked on Dagda ("Next" 2 and 3). Left to do: run them once,
-  disabled tests included, to record them red. They are in the plugin
-  branch's build too, so they run on the same claim.
-- The plugin, needing no tag: `feature/admin-api` (`../lir-wt-api`), code at
-  `407d6fa`, has `feature/majority` merged in, and, written but NOT BUILT:
-  - a clear on a cut-off node is made, told to subscribers, counted and
-    answered 200 with `{"not_yet_safe":true}`; a safe one is still 204;
-  - each node's `retained_not_yet_safe` and `client_ids_not_yet_safe` in its
-    figures advert, `GET /nodes` (`null` from a node too old to say) and the
-    Nodes screen, with a warning naming the nodes; the clear's warning on the
-    message's screen;
-  - the two `Time::after` lines (3 below).
-  Waiting: `claim-board wait --any --cores 2 --name admin-api`. On the node
-  given, in `/root/lir-work/p0160` (prefix there on all four):
-  1. unpack `build/ci/lir-api.tgz`, made again from the branch, as `lir-src`,
-     with `api-build.sh`, `api-tests.sh`, `api-red.sh` and `api-breaks.py`
-     from `build/ci/` beside it;
-  2. `api-red.sh 2 F` on the five new tests: `RetainedAdministration.AClear*`,
-     `AdminRetained.AClearThatIsNotYetSafeSaysSo`, `AdminNodes*`,
-     `SystemViews.WhatIsNotYetSafe*`. Then the whole suite once, green;
-  3. `ScenarioLiveness.*` with `--gtest_also_run_disabled_tests`: all red;
-  4. in `ui/`: `npm ci`, its checks, then `ui-breaks.mjs` (four new, red).
+- The six tests: recorded red once, 2026-12-25 (`COMPLETED.md`). They wait on
+  wills, so on Dagda 0.10.0 ("Next" 2 and 3).
+- The plugin: `feature/admin-api` (`../lir-wt-api`), code at `407d6fa`, is
+  built and passes whole, its page too (`COMPLETED.md`). It waits for the one
+  move below.
+- Next, needing no tag: the 0.16 changes on the other three branches (below).
   The operator's guide (`docs/admin.md` on the branch) is written, linked and
   in LLMS.yaml, which passes its schema. A limit it states: a `not_yet_safe`
   count falls at the node's next write that a majority holds, not at the heal,
@@ -101,9 +85,8 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3. Owed for it: the
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
 3. The Tir Admin plugin's API: `feature/admin-api` (`../lir-wt-api`, tip
-   `407d6fa`; `7d2bb07` was the last built and tested, `COMPLETED.md`,
-   2026-12-24); not
-   merged. The design and its reasons are in the branch's
+   `167d3c1`, its code `407d6fa` built and tested, `COMPLETED.md`,
+   2026-12-25); not merged. The design and its reasons are in the branch's
    `TODO/2026-12-23-admin-plugin.md`. Left:
    - Lugh's sign-on, node and page together: waits for Lugh's verifier for
      Dannan's kit, which comes in Lugh's release on 0.16.0. Without it the
@@ -122,13 +105,14 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3. Owed for it: the
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
    To run it again: a private prefix of Dannan `e48f8793` and Dagda
-   `c32134309` is on every build node in `/root/lir-work/p0160/prefix/usr`;
-   source and build are beside it on node-d. `build/ci/api-tests.sh <jobs>
+   `c32134309` is on every build node in `/root/lir-work/p0160/prefix/usr`,
+   except node-b, whose prefix has the newer Dagda below and a warm build. `build/ci/api-tests.sh <jobs>
    <filter>` builds and runs; `api-red.sh <jobs> <round> <filter>` runs a red
    round and leaves the binary broken. That Dagda is too old for the
    branch since it took in `feature/majority` (seen 2026-12-25: it lacks
    `ConcurrentRule`): `build/ci/api-dagda.sh <jobs>` puts Dagda `74d610128`,
-   merged with its `feature/dannan-0160` in a scratch copy, in its place on the node it runs on, then runs `api-gate.sh`. (`/root/dagda-0160` will not do, its
+   merged with its `feature/dannan-0160` in a scratch copy, in
+   its place on the node it runs on, then runs `api-gate.sh`. (`/root/dagda-0160` will not do, its
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Keep-both is on Dagda's develop at `31dd64440` (2026-12-24).
    `feature/majority` names `later_write_wins` on both spaces, so it builds
@@ -306,7 +290,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/majority`, from the adoption | `3b30ce0` | 382 of 382 on Dagda `74d610128`, 2026-12-25 | Dagda 0.9.0 |
 | `feature/suback-bound`, the adoption merged in | `1b3f0aa` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption, admin-ui and majority | `407d6fa` | 458 of 458 at `7d2bb07`, 2026-12-24; not built since | Dannan 0.16.0 and Dagda 0.9.0, then majority merged |
+| `feature/admin-api`, from the adoption, admin-ui and majority | `407d6fa` | 474 of 474 at `407d6fa`, 2026-12-25 | Dannan 0.16.0 and Dagda 0.9.0, then majority merged |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,

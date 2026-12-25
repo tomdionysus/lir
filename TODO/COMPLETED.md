@@ -11,6 +11,27 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-25: a clear says when it is not yet safe, on `feature/admin-api`
+
+The admin API and its page show what a majority does not yet hold: a clear on
+a cut-off node is made and answered 200 with `not_yet_safe`, and each node's
+two counts are in its figures, `GET /nodes` and the Nodes screen. The
+operator's guide is written. Not merged: it waits for Dannan 0.16.0, Dagda
+0.9.0 and gap A's merge.
+
+| One run each, `407d6fa`, release, on a build node | Result |
+|---|---|
+| The five new tests against broken code (round F) | 5 failed, as they should |
+| The suite | 474 passed, 6 disabled |
+| The six `ScenarioLiveness` tests, enabled | 6 failed: a CONNECT with a will is refused, 0x9A |
+| The page: type check, tests, both builds | 31 passed, both built |
+| The page's four new breaks | 4 red |
+
+The dead node's liveness test was ended by the 120 s limit: after its refused
+CONNECT it waits in simulated time for a will that cannot come.
+Built on Dannan `e48f8793` and Dagda `74d610128` merged with its
+`feature/dannan-0160` (`c32134309`) in a scratch copy, for trial only.
+
 ## 2026-12-25: both spaces commit to a majority, on `feature/majority`
 
 The storage audit's gap A. Client ids and retained messages ask for a majority
