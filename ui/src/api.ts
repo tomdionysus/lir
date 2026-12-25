@@ -10,7 +10,16 @@
 import { ApiClient, listParams, type ListQuery, type Page, type Versioned } from "tir-admin-ui";
 
 export type Limit = string | number | boolean | null;
-export type LirNode = { id: string; connections: number; published_per_second: number; limits: Record<string, Limit> };
+// The `_not_yet_safe` counts: the node's writes that no majority of the cluster is known to hold;
+// null from a node too old to say.
+export type LirNode = {
+	id: string;
+	connections: number;
+	published_per_second: number;
+	retained_not_yet_safe: number | null;
+	client_ids_not_yet_safe: number | null;
+	limits: Record<string, Limit>;
+};
 export type NodesPage = Page<LirNode> & { limits_agree: boolean };
 
 export type Client = {
@@ -29,6 +38,9 @@ export type ClientsPage = Page<Client> & { unanswered: string[] };
 
 // `size` is null for a large message written before sizes were recorded.
 export type Retained = { id: string; topic: string; size: number | null; qos: number; publisher: string; written_unix_ms: number; expires_unix_ms: number | null };
+
+// What a clear is answered with when only the node asked is known to have made it.
+export type NotYetSafe = { not_yet_safe: true };
 
 export type Whoami = { subject: string; name?: string | null; scopes: string[] };
 
@@ -62,5 +74,5 @@ export class LirApi extends ApiClient {
 	retained = (cursor: string | undefined, query: ListQuery, signal?: AbortSignal) => this.read<Page<Retained>>(listed("/api/v1/retained", cursor, query), signal);
 	message = (id: string, signal?: AbortSignal): Promise<Versioned<Retained>> => this.send("GET", message(id), undefined, undefined, signal);
 	payload = async (id: string, signal?: AbortSignal) => (await this.read<{ payload_base64: string }>(`${message(id)}/payload`, signal)).payload_base64;
-	clear = (id: string, etag: string) => this.change("DELETE", message(id), undefined, etag);
+	clear = (id: string, etag: string) => this.change<NotYetSafe | undefined>("DELETE", message(id), undefined, etag);
 }

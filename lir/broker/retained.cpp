@@ -65,6 +65,7 @@ std::optional<dagda::heads::RegisterVersion> version_of(const std::string& text)
 RetainedAdmin::Removed removed_of(const dagda::RegisterEvidence& evidence) {
   if (evidence.conflict) return RetainedAdmin::Removed::changed;
   if (evidence.mutation.finished) return RetainedAdmin::Removed::removed;
+  if (stands(evidence.mutation)) return RetainedAdmin::Removed::removed_not_yet_safe;
   if (evidence.mutation.settled == dagda::MutationSettled::refused) return RetainedAdmin::Removed::failed;
   return RetainedAdmin::Removed::unknown;
 }
@@ -192,19 +193,24 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   void commit(const std::string& topic, std::vector<dagda::heads::RegisterOp> ops, std::optional<dagda::ObjectId> uncopied = std::nullopt) {
     auto self = shared_from_this();
     store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, topic, uncopied](dagda::RegisterEvidence evidence) {
-      switch (self->safety.ended(evidence, 1)) {
-        case NotYetSafe::Turned::unsafe:
-          self->logger.warn("retained messages are kept on this node and not yet safe: " + evidence.mutation.why);
-          break;
-        case NotYetSafe::Turned::safe:
-          self->logger.info("the retained messages kept on this node are safe: a majority holds them");
-          break;
-        case NotYetSafe::Turned::no:
-          break;
-      }
-      if (stands(evidence.mutation)) self->owe(topic, uncopied);
+      self->ended(topic, evidence, uncopied);
       self->finish(topic, stands(evidence.mutation), evidence.mutation.why);
     });
+  }
+
+  // A commit of the topic has ended: whether it is safe, and what it owes.
+  void ended(const std::string& topic, const dagda::RegisterEvidence& evidence, const std::optional<dagda::ObjectId>& uncopied) {
+    switch (safety.ended(evidence, 1)) {
+      case NotYetSafe::Turned::unsafe:
+        logger.warn("retained messages are kept on this node and not yet safe: " + evidence.mutation.why);
+        break;
+      case NotYetSafe::Turned::safe:
+        logger.info("the retained messages kept on this node are safe: a majority holds them");
+        break;
+      case NotYetSafe::Turned::no:
+        break;
+    }
+    if (stands(evidence.mutation)) owe(topic, uncopied);
   }
 
   // The topic's message now names `object`, short of its copies, or nothing
@@ -262,7 +268,10 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     auto self = shared_from_this();
     try {
       store.registers().commit(*space, {dagda::heads::RegisterOp::remove(topic, dagda::heads::RegisterExpect::at(version))}, limits.deadline, strand,
-                               [self, topic](dagda::RegisterEvidence evidence) { self->removed(topic, removed_of(evidence), evidence.mutation.why); });
+                               [self, topic](dagda::RegisterEvidence evidence) {
+                                 if (!evidence.conflict) self->ended(topic, evidence, std::nullopt);
+                                 self->removed(topic, removed_of(evidence), evidence.mutation.why);
+                               });
     } catch (const std::invalid_argument& error) {
       removed(topic, RetainedAdmin::Removed::failed, error.what());
     }
@@ -273,10 +282,11 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   void removed(const std::string& topic, RetainedAdmin::Removed came_to, const std::string& why) {
     auto& queue = queues.at(topic);
     auto removal = std::move(*queue.front().removal);
-    if (came_to == RetainedAdmin::Removed::removed && queue.size() == 1) removal.cleared();
+    const bool made = came_to == RetainedAdmin::Removed::removed || came_to == RetainedAdmin::Removed::removed_not_yet_safe;
+    if (made && queue.size() == 1) removal.cleared();
     answer(removal.executor, std::move(removal.done), came_to);
     if (came_to == RetainedAdmin::Removed::changed) return next(topic);
-    finish(topic, came_to == RetainedAdmin::Removed::removed, why);
+    finish(topic, made, why);
   }
 
   // The topic's front write has ended; the next one, if any, starts.

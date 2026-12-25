@@ -54,6 +54,8 @@ Server::Server(boost::asio::io_context& io, dannan::Context& context, contract::
     : _io(io),
       _context(context),
       _config(checked(std::move(config))),
+      _retained(retained),
+      _client_ids(client_ids),
       _delivery(context.channels()),
       _views(context, _config.figures_every),
       _edge(_delivery, retained, client_ids, authenticator, context.time(), context.logger("lir.link"), _config.limits, &_views, &_clients),
@@ -110,6 +112,8 @@ void Server::tick() {
   for (const auto& [transport, listener] : _listeners) connections += listener->counters().open;
   figures["connections"] = connections;
   figures["published_per_second"] = seconds > 0 ? static_cast<double>(published - _ticker->published) / seconds : 0.0;
+  figures["retained_not_yet_safe"] = _retained.not_yet_safe();
+  figures["client_ids_not_yet_safe"] = _client_ids.not_yet_safe();
   figures["limits"] = std::move(limits);
   figures["version"] = std::string(kVersion);
   _ticker->published = published;

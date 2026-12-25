@@ -57,10 +57,12 @@ class RetainedAdmin {
     std::optional<std::string> version;
     mqtt::Bytes payload;
   };
-  // What a removal came to. `changed`: another write of the topic, or its
-  // removal, came first, as this node sees it, and nothing was removed.
-  // `unknown`: whether it was removed could not be told in time.
-  enum class Removed { removed, changed, failed, unknown };
+  // What a removal came to. `removed_not_yet_safe`: it stands on this node,
+  // and no majority of the cluster is known to hold it yet; if this node goes
+  // for good first, the message is back. `changed`: another write of the
+  // topic, or its removal, came first, as this node sees it, and nothing was
+  // removed. `unknown`: whether it was removed could not be told in time.
+  enum class Removed { removed, removed_not_yet_safe, changed, failed, unknown };
 
   virtual ~RetainedAdmin() = default;
 

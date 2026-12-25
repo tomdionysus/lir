@@ -101,7 +101,7 @@ class RetainedSpace final : public contract::Retained {
   // count starts again from 0 with the node. Waits on nothing.
   uint64_t committed() const noexcept;
   uint64_t failed() const noexcept;
-  uint64_t not_yet_safe() const noexcept;
+  uint64_t not_yet_safe() const noexcept override;
 
  private:
   struct Inner;

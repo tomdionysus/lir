@@ -8,7 +8,7 @@
 // A stand-in of Lir's admin API, as the design has it: a fetch that answers from memory, with the
 // scopes, versions, pages, orders and searches the real one has.
 
-import type { LirNode, OneClient, Retained } from "../src/api.ts";
+import type { LirNode, NotYetSafe, OneClient, Retained } from "../src/api.ts";
 
 type Asked = { method: string; origin: string; path: string; authorization: string | null; ifMatch: string | null };
 type Item = Record<string, unknown> & { id: string };
@@ -46,6 +46,16 @@ export const retained = (topic: string, more: Partial<Retained> = {}): Retained 
 	...more,
 });
 
+export const node = (id: string, more: Partial<LirNode> = {}): LirNode => ({
+	id,
+	connections: 2,
+	published_per_second: 1.5,
+	retained_not_yet_safe: 0,
+	client_ids_not_yet_safe: 0,
+	limits: { maximum_qos: 0 },
+	...more,
+});
+
 export class StandIn {
 	token = "good";
 	// The password of its one user, ada. Empty: it takes none, and its manifest names no sign-on.
@@ -55,7 +65,9 @@ export class StandIn {
 	// While set, every route behind the sign-on asks for this step-up (RFC 9470).
 	stepUp = "";
 	scopes = ["lir:read"];
-	nodes: LirNode[] = [{ id: "node-1", connections: 2, published_per_second: 1.5, limits: { maximum_qos: 0 } }];
+	nodes: LirNode[] = [node("node-1")];
+	// The node asked is cut off from the others, so what it clears is not yet safe.
+	cutOff = false;
 	clients: OneClient[] = [];
 	unanswered: string[] = [];
 	retained: Retained[] = [];
@@ -120,6 +132,7 @@ export class StandIn {
 		if (method === "GET") return answer(200, one, this.etag(id));
 		if (ifMatch !== this.etag(id)) return refuse(412, "changed", "It has changed since it was read");
 		held.splice(at, 1);
+		if (this.cutOff && what === "retained") return answer(200, { not_yet_safe: true } satisfies NotYetSafe);
 		return new Response(null, { status: 204 });
 	}
 

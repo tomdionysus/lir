@@ -53,6 +53,9 @@ class NothingRetained final : public contract::Retained {
   void matching(std::string, std::weak_ptr<const void>, boost::asio::any_io_executor executor, Found found) override {
     boost::asio::post(executor, [found = std::move(found)] { found({}); });
   }
+  uint64_t not_yet_safe() const noexcept override { return unsafe; }
+
+  std::atomic<uint64_t> unsafe{0};
 };
 
 // Claims every client id and never ends a connection for a later one: the
@@ -65,6 +68,9 @@ class AnyClientId final : public contract::ClientIds {
     return ++_next;
   }
   void release(uint64_t) override {}
+  uint64_t not_yet_safe() const noexcept override { return unsafe; }
+
+  std::atomic<uint64_t> unsafe{0};
 
  private:
   std::atomic<uint64_t> _next{0};

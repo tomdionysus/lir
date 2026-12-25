@@ -59,11 +59,18 @@ All under `/api/v1/`, beside the kit's own.
 | `GET /retained` | `lir:read` | Topic, size, QoS, publisher, when written, when it expires; no payload |
 | `GET /retained/{id}` | `lir:read` | One of them, no payload; carries an ETag, the register's version |
 | `GET /retained/{id}/payload` | `lir:admin` | `{"payload_base64":"..."}`, with the same ETag |
-| `DELETE /retained/{id}` | `lir:retained.write` | Removes it, if the version still stands |
+| `DELETE /retained/{id}` | `lir:retained.write` | Removes it, if the version still stands: 204, or 200 with `{"not_yet_safe":true}` |
 
 - `lir:admin` includes the others.
-- A node: `id`, `connections`, `published_per_second`, `limits` (an object, the
+- A node: `id`, `connections`, `published_per_second`,
+  `retained_not_yet_safe`, `client_ids_not_yet_safe`, `limits` (an object, the
   advert's own names). The page also has `limits_agree`.
+- The two `not_yet_safe` counts are the node's writes that no majority of the
+  cluster is known to hold; `null` from a node too old to say, never 0.
+- A message cleared on a node cut off from the others is cleared there, and is
+  not yet safe: if that node goes for good before the others have it, the
+  message is back. The answer says so with a body, and the screen must too. It
+  is not an error: a retry would find nothing to clear.
 - A client in the list: `id`, `client_id`, `node`, `address`,
   `transport`, `protocol` (3.1, 3.1.1 or 5.0), `connected_unix_ms`,
   `subscriptions` (a count). One client adds `filters`, each `filter` and `qos`.

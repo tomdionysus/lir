@@ -115,7 +115,7 @@ class FakeRetainedAdmin final : public contract::RetainedAdmin {
   }
   void remove(std::string topic, std::string version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) override {
     auto out = removal;
-    if (out == Removed::removed) {
+    if (out == Removed::removed || out == Removed::removed_not_yet_safe) {
       const auto at = messages.find(topic);
       if (at == messages.end() || at->second.first.version != version) {
         out = Removed::changed;

@@ -73,11 +73,13 @@ export function OneRetained({ copy }: { copy: Copy }) {
 	const { act, error, message: done, busy } = useAct();
 	const { ask, dialog } = useConfirm();
 	const [cleared, setCleared] = useState(false);
+	const [unsafe, setUnsafe] = useState(false);
 	const read = valueOf(reading);
 	const message = read?.value;
 
 	const clear = async (etag: string) => {
-		await api.clear(id, etag);
+		const answer = await api.clear(id, etag);
+		setUnsafe(answer?.not_yet_safe === true);
 		setCleared(true);
 	};
 	const confirm = (etag: string) =>
@@ -106,6 +108,11 @@ export function OneRetained({ copy }: { copy: Copy }) {
 				<Link to="/retained">All retained messages</Link>
 			</p>
 			<Messages loadError={whyNot(reading, "this message")} error={error} message={done} />
+			{unsafe && (
+				<div className="notice warn" role="alert">
+					This is not yet safe: only the node you are signed on to is known to have cleared it. If that node goes for good before the others have it, the message is back.
+				</div>
+			)}
 			{read && message && (
 				<>
 					<DetailPanel

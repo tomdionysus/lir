@@ -133,6 +133,9 @@ class Server {
   boost::asio::io_context& _io;
   dannan::Context& _context;
   ServerConfig _config;
+  // For their figures.
+  contract::Retained& _retained;
+  contract::ClientIds& _client_ids;
   broker::Delivery _delivery;
   system::Views _views;
   broker::ClientRegistry _clients;

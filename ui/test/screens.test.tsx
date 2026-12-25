@@ -11,7 +11,7 @@ import { ApiContext, browserTimer } from "tir-admin-ui";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LirApi } from "../src/api.ts";
 import { screens } from "../src/screens.tsx";
-import { client, idOf, retained, StandIn } from "./standIn.ts";
+import { client, idOf, node, retained, StandIn } from "./standIn.ts";
 
 let lir: StandIn;
 beforeEach(() => {
@@ -50,8 +50,8 @@ describe("the sections", () => {
 describe("nodes", () => {
 	it("marks a limit the nodes do not share", async () => {
 		lir.nodes = [
-			{ id: "node-1", connections: 2, published_per_second: 1.5, limits: { maximum_qos: 0, retain_available: true } },
-			{ id: "node-2", connections: 0, published_per_second: 0, limits: { maximum_qos: 1, retain_available: true } },
+			node("node-1", { limits: { maximum_qos: 0, retain_available: true } }),
+			node("node-2", { limits: { maximum_qos: 1, retain_available: true } }),
 		];
 		open("/nodes");
 		expect((await screen.findByRole("alert")).textContent).toContain("do not all run with the same limits");
@@ -61,6 +61,23 @@ describe("nodes", () => {
 	it("says nothing when they agree", async () => {
 		open("/nodes");
 		await screen.findByText("node-1");
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("names a node that keeps what no majority holds", async () => {
+		lir.nodes = [node("node-1", { retained_not_yet_safe: 3 }), node("node-2")];
+		open("/nodes");
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toContain("not yet safe");
+		expect(alert.textContent).toContain("node-1");
+		expect(alert.textContent).not.toContain("node-2");
+		expect(screen.getByRole("cell", { name: "3" })).toBeTruthy();
+	});
+
+	it("does not say none of a node that does not say", async () => {
+		lir.nodes = [node("node-1", { retained_not_yet_safe: null, client_ids_not_yet_safe: null })];
+		open("/nodes");
+		expect(await screen.findAllByRole("cell", { name: "not given" })).toHaveLength(2);
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });
@@ -161,8 +178,21 @@ describe("retained messages", () => {
 		expect(screen.queryByRole("button", { name: "Show the payload" })).toBeNull();
 		await confirm("Clear");
 		await screen.findByText("Cleared");
+		expect(screen.queryByRole("alert")).toBeNull();
 		expect(lir.retained).toEqual([]);
 		expect(lir.asked.some(asked => asked.path.endsWith("/payload"))).toBe(false);
+	});
+
+	it("says when a clear is not yet safe", async () => {
+		lir.scopes = ["lir:admin"];
+		lir.cutOff = true;
+		lir.retained = [retained("home/hall")];
+		open(`/retained/${idOf("home/hall")}`);
+		await press("Clear");
+		await confirm("Clear");
+		expect((await screen.findByRole("alert")).textContent).toContain("not yet safe");
+		expect(screen.getByText("Cleared")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
 	});
 
 	it("clears nothing rewritten since it was read", async () => {

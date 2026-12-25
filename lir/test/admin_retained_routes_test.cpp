@@ -175,6 +175,17 @@ TEST_F(AdminRetained, AMessageIsClearedAtTheVersionRead) {
   EXPECT_EQ(server.ask("DELETE", a_b, "clearer", read.etag).status, 404u);
 }
 
+// Made on a node that no majority answers: it is not a plain success.
+TEST_F(AdminRetained, AClearThatIsNotYetSafeSaysSo) {
+  put("a/b", "x");
+  const auto read = server.ask("GET", a_b, "clearer");
+  retained.removal = RetainedAdmin::Removed::removed_not_yet_safe;
+  const auto answer = server.ask("DELETE", a_b, "clearer", read.etag);
+  EXPECT_EQ(answer.status, 200u);
+  EXPECT_EQ(answer.object(), (dannan::json::object{{"not_yet_safe", true}}));
+  EXPECT_TRUE(retained.messages.empty());
+}
+
 TEST_F(AdminRetained, AMessageRewrittenSinceItWasReadIsNotCleared) {
   put("a/b", "x");
   const auto read = server.ask("GET", a_b, "clearer");

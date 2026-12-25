@@ -789,6 +789,7 @@ class ToldRetained final : public contract::Retained {
   void matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) override {
     asked.push_back({std::move(filter), std::move(wanted), std::move(executor), std::move(found)});
   }
+  uint64_t not_yet_safe() const noexcept override { return 0; }
   std::vector<Asked> asked;
 };
 

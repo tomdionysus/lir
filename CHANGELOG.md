@@ -23,7 +23,8 @@
   are gone, so a program makes its own.
 - The admin API, on a listener of its own (`admin.*`, `lir-node(1)`): the
   cluster and its nodes, the connected clients and the retained messages, and
-  the page and console module that show them. It is called with a configured
+  the page and console module that show them, with how many writes of each
+  node are kept and not yet safe. It is called with a configured
   token (`admin.tokens`) or, on the node's own page, a password
   (`admin.users`).
 - The service units (`lir.service`, and the standing cluster's

@@ -10,6 +10,7 @@
 #include <boost/asio/post.hpp>
 #include <boost/asio/strand.hpp>
 #include <map>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -34,15 +35,20 @@ mqtt::Bytes bytes_of(const json::object& object) { return json::to_bytes(object)
 
 std::string id_of(const dannan::identity::NodeId& id) { return dannan::identity::to_string(id); }
 
-// A figure's number, or zero for anything that is not one it can be: an
+// A figure's number, or nothing for anything that is not one it can be: an
 // advert is another node's, and is read, never trusted.
 template <class T>
-T number(const json::object& figure, std::string_view key) {
+std::optional<T> said(const json::object& figure, std::string_view key) {
   const auto* value = figure.if_contains(key);
-  if (!value || !value->is_number()) return T{};
+  if (!value || !value->is_number()) return std::nullopt;
   boost::system::error_code error;
   const auto out = value->to_number<T>(error);
-  return error ? T{} : out;
+  return error ? std::nullopt : std::optional<T>(out);
+}
+
+template <class T>
+T number(const json::object& figure, std::string_view key) {
+  return said<T>(figure, key).value_or(T{});
 }
 
 }  // namespace
@@ -103,6 +109,8 @@ struct Views::Inner : std::enable_shared_from_this<Views::Inner> {
       NodeFigures one{node, number<uint64_t>(figure, "connections"), number<double>(figure, "published_per_second"), {}};
       if (const auto* limits = figure.if_contains("limits"); limits && limits->is_object()) one.limits = limits->as_object();
       if (const auto* version = figure.if_contains("version"); version && version->is_string()) one.version = std::string(version->as_string());
+      one.retained_not_yet_safe = said<uint64_t>(figure, "retained_not_yet_safe");
+      one.client_ids_not_yet_safe = said<uint64_t>(figure, "client_ids_not_yet_safe");
       out.nodes.push_back(std::move(one));
       if (out.nodes.back().limits != out.nodes.front().limits) out.limits_agree = false;
     }

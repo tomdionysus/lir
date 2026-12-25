@@ -99,7 +99,7 @@ class ClientIdSpace final : public contract::ClientIds {
   uint64_t claimed() const noexcept;
   uint64_t taken() const noexcept;
   uint64_t refreshed() const noexcept;
-  uint64_t not_yet_safe() const noexcept;
+  uint64_t not_yet_safe() const noexcept override;
 
  private:
   struct Inner;

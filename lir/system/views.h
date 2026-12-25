@@ -52,6 +52,10 @@ struct NodeFigures {
   dannan::json::object limits;
   // The Lir it runs.
   std::string version{};
+  // Its writes that no majority is known to hold yet; nothing when it does
+  // not say, which is not to say that it has none.
+  std::optional<uint64_t> retained_not_yet_safe{};
+  std::optional<uint64_t> client_ids_not_yet_safe{};
 };
 
 struct ClusterFigures {

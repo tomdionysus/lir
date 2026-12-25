@@ -32,13 +32,21 @@ struct AdminNodes : ::testing::Test {
 };
 
 TEST_F(AdminNodes, EachNodeIsShownWithItsFiguresAndLimits) {
-  figures.nodes = {{"node-a", 2, 1.5, {{"maximum_qos", 1}}}, {"node-b", 0, 0.5, {{"maximum_qos", 1}}}};
+  figures.nodes = {{"node-a", 2, 1.5, {{"maximum_qos", 1}}, "", 3, 0}, {"node-b", 0, 0.5, {{"maximum_qos", 1}}}};
   const auto answer = server.ask("GET", "/api/v1/nodes", "reader");
   ASSERT_EQ(answer.status, 200u) << answer.body;
   const auto page = answer.object();
   ASSERT_EQ(page.at("items").as_array().size(), 2u);
-  EXPECT_EQ(page.at("items").as_array().at(0).as_object(),
-            (json::object{{"id", "node-a"}, {"connections", 2}, {"published_per_second", 1.5}, {"limits", json::object{{"maximum_qos", 1}}}}));
+  EXPECT_EQ(page.at("items").as_array().at(0).as_object(), (json::object{{"id", "node-a"},
+                                                                         {"connections", 2},
+                                                                         {"published_per_second", 1.5},
+                                                                         {"retained_not_yet_safe", 3},
+                                                                         {"client_ids_not_yet_safe", 0},
+                                                                         {"limits", json::object{{"maximum_qos", 1}}}}));
+  // A node that does not say is not said to have none.
+  const auto& silent = page.at("items").as_array().at(1).as_object();
+  EXPECT_TRUE(silent.at("retained_not_yet_safe").is_null());
+  EXPECT_TRUE(silent.at("client_ids_not_yet_safe").is_null());
   EXPECT_TRUE(page.at("next").is_null());
   EXPECT_TRUE(page.at("limits_agree").as_bool());
 }

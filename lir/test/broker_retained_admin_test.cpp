@@ -248,6 +248,59 @@ TEST(RetainedAdministration, AClearReachesLiveSubscribersAndLaterOnesGetNothing)
   EXPECT_TRUE(later.publishes().empty());
 }
 
+// On a node cut off from its peers a clear stands there, as a client's write
+// does (the maintainer, 2026-12-24): it is made, told to the subscribers
+// there, said to be not yet safe and counted so, and reaches the peer after
+// the heal.
+TEST(RetainedAdministration, AClearOnACutOffNodeIsMadeAndNotYetSafe) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  Admin admin(cluster, 0);
+  Admin peer(cluster, 1);
+  auto& space = *cluster.retained[0];
+  admin.retain(retained_of("a/b", "one"));
+  ASSERT_EQ(space.not_yet_safe(), 0u);
+  ASSERT_TRUE(cluster.run([&] { return peer.one("a/b").entry.has_value(); }));
+  Client live(cluster, 0);
+  live.connect();
+  live.subscribe({"a/#"});
+  (void)live.publishes();
+  const auto found = admin.one("a/b");
+  ASSERT_TRUE(found.entry.has_value());
+  const auto failed = space.failed();
+  cluster.nodes.network().partition({{0}, {1}});
+  EXPECT_EQ(admin.remove("a/b", found.entry->version), Removed::removed_not_yet_safe);
+  EXPECT_EQ(space.failed(), failed);
+  EXPECT_EQ(space.not_yet_safe(), 1u);
+  EXPECT_FALSE(admin.one("a/b").entry.has_value());
+  const auto told = live.publishes();
+  ASSERT_EQ(told.size(), 1u);
+  EXPECT_TRUE(told[0].payload.empty());
+  cluster.nodes.network().heal();
+  EXPECT_TRUE(cluster.run([&] {
+    const auto there = peer.one("a/b");
+    return there.read && !there.entry;
+  }));
+  admin.retain(retained_of("u", "after"));
+  EXPECT_EQ(space.not_yet_safe(), 0u);
+}
+
+// A large message cleared is no longer kept, so the copies its payload was
+// owed are not counted: only the two registers are.
+TEST(RetainedAdministration, AClearedPayloadIsOwedNoCopies) {
+  Cluster cluster(2, keeps_objects());
+  ASSERT_TRUE(cluster.joined);
+  Admin admin(cluster, 0);
+  auto& space = *cluster.retained[0];
+  cluster.nodes.network().partition({{0}, {1}});
+  admin.retain(retained_of("big", std::string(100 * 1024, 'x')));
+  ASSERT_EQ(space.not_yet_safe(), 2u);
+  const auto found = admin.one("big");
+  ASSERT_TRUE(found.entry.has_value());
+  EXPECT_EQ(admin.remove("big", found.entry->version), Removed::removed_not_yet_safe);
+  EXPECT_EQ(space.not_yet_safe(), 2u);
+}
+
 TEST(RetainedAdministration, AMessageRewrittenSinceItWasReadIsNotCleared) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);

@@ -148,6 +148,24 @@ TEST(SystemViews, EveryNodesFiguresAreReadOnAnyNode) {
   EXPECT_TRUE(got->limits_agree);
 }
 
+// How many of a node's writes no majority is known to hold, of each space.
+TEST(SystemViews, WhatIsNotYetSafeIsAmongANodesFigures) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  cluster.retained.unsafe = 3;
+  cluster.client_ids.unsafe = 1;
+  cluster.settle();
+  std::optional<ClusterFigures> got;
+  cluster.servers.at(1)->views().figures(cluster.world.io.get_executor(), [&](ClusterFigures figures) { got = std::move(figures); });
+  cluster.world.run_until([&] { return got.has_value(); }, max_steps);
+  ASSERT_TRUE(got);
+  ASSERT_EQ(got->nodes.size(), 2u);
+  for (const auto& node : got->nodes) {
+    EXPECT_EQ(node.retained_not_yet_safe, std::optional<uint64_t>(3)) << node.node;
+    EXPECT_EQ(node.client_ids_not_yet_safe, std::optional<uint64_t>(1)) << node.node;
+  }
+}
+
 // A roster event reaches a subscriber once per change, as its own node saw
 // it, never once for every node in the cluster.
 TEST(SystemViews, ARosterEventArrivesOncePerChange) {

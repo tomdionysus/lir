@@ -94,6 +94,9 @@ void answer_remove(RetainedAdmin& retained, const std::shared_ptr<kit::Call>& ca
         case RetainedAdmin::Removed::removed:
           call->respond_empty(http::Status::no_content);
           return;
+        case RetainedAdmin::Removed::removed_not_yet_safe:
+          call->respond(http::Status::ok, json::object{{"not_yet_safe", true}});
+          return;
         case RetainedAdmin::Removed::changed:
           call->refuse(kit::Code::changed(), "the retained message has changed since it was read");
           return;

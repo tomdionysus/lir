@@ -45,6 +45,9 @@ class ClientIds {
   // is posted for the token, though one already posted may still run.
   // Waits on nothing. Thread-safe.
   virtual void release(uint64_t token) = 0;
+
+  // As Retained::not_yet_safe(), of this node's claims.
+  virtual uint64_t not_yet_safe() const noexcept = 0;
 };
 
 }  // namespace lir::contract

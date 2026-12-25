@@ -14,6 +14,10 @@ import { Again, Page, valueOf, whyNot } from "./page.tsx";
 
 const shown = (limit: Limit | undefined) => (limit === undefined ? "not given" : limit === true ? "yes" : limit === false ? "no" : String(limit));
 
+const count = (unsafe: number | null) => unsafe ?? "not given";
+
+const keepsUnsafe = (node: LirNode) => (node.retained_not_yet_safe ?? 0) + (node.client_ids_not_yet_safe ?? 0) > 0;
+
 // The limits that are not the same on every node given, by name.
 function differing(nodes: LirNode[]): Set<string> {
 	const names = new Set(nodes.flatMap(node => Object.keys(node.limits)));
@@ -42,10 +46,13 @@ export function Nodes() {
 	const { reading, busy, again, paging, ordering, searching } = useReading((cursor, query, signal) => api.nodes(cursor, query, signal), [api]);
 	const page = valueOf(reading);
 	const differ = differing(page?.items ?? []);
+	const unsafe = (page?.items ?? []).filter(keepsUnsafe);
 	const columns: Column<LirNode>[] = [
 		{ key: "id", label: "Id", render: node => <span className="mono">{node.id}</span>, sortable: true },
 		{ key: "connections", label: "Connections", sortable: true },
 		{ key: "published_per_second", label: "Messages a second", render: node => node.published_per_second.toFixed(1), sortable: true },
+		{ key: "retained_not_yet_safe", label: "Retained, not yet safe", render: node => count(node.retained_not_yet_safe), sortable: true },
+		{ key: "client_ids_not_yet_safe", label: "Client ids, not yet safe", render: node => count(node.client_ids_not_yet_safe), sortable: true },
 		{ key: "limits", label: "Limits", render: node => <Limits limits={node.limits} differ={differ} /> },
 	];
 	return (
@@ -54,6 +61,11 @@ export function Nodes() {
 			{page && !page.limits_agree && (
 				<div className="notice warn" role="alert">
 					The nodes do not all run with the same limits. A client is held to those of the node it connects to.
+				</div>
+			)}
+			{unsafe.length > 0 && (
+				<div className="notice warn" role="alert">
+					Some writes are not yet safe: no majority of the cluster is known to hold them. They are lost if the node that keeps them goes for good first: {unsafe.map(node => node.id).join(", ")}.
 				</div>
 			)}
 			<DataTable label="Nodes" columns={columns} rows={page?.items} rowKey={node => node.id} paging={paging(page?.next ?? null)} ordering={ordering} searching={searching} busy={busy} empty="No nodes" />

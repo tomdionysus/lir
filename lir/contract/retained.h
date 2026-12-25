@@ -8,6 +8,7 @@
 #pragma once
 
 #include <boost/asio/any_io_executor.hpp>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -53,6 +54,11 @@ class Retained {
   // failed. Once `wanted` has expired the read ends where it is, and `found`
   // may not be called again. Thread-safe.
   virtual void matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) = 0;
+
+  // This node's writes that no majority of the cluster is known to hold yet:
+  // kept and served, and lost if the node goes for good first. Waits on
+  // nothing. Thread-safe.
+  virtual uint64_t not_yet_safe() const noexcept = 0;
 };
 
 }  // namespace lir::contract

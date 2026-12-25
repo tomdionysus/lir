@@ -54,10 +54,20 @@ kit::ListSpec<NodeFigures> node_spec() {
   return kit::ListSpec<NodeFigures>(
       {{{"id", Kind::string, {}, true}, [](const NodeFigures& n) -> Value { return n.node; }},
        {{"connections", Kind::number}, [](const NodeFigures& n) -> Value { return n.connections; }},
-       {{"published_per_second", Kind::number}, [](const NodeFigures& n) -> Value { return n.published_per_second; }}},
+       {{"published_per_second", Kind::number}, [](const NodeFigures& n) -> Value { return n.published_per_second; }},
+       {{"retained_not_yet_safe", Kind::number},
+        [](const NodeFigures& n) -> Value { return n.retained_not_yet_safe ? Value(*n.retained_not_yet_safe) : Value(); }},
+       {{"client_ids_not_yet_safe", Kind::number},
+        [](const NodeFigures& n) -> Value { return n.client_ids_not_yet_safe ? Value(*n.client_ids_not_yet_safe) : Value(); }}},
       [](const NodeFigures& n) { return n.node; },
       [](const NodeFigures& n) -> json::value {
-        return json::object{{"id", n.node}, {"connections", n.connections}, {"published_per_second", n.published_per_second}, {"limits", n.limits}};
+        const auto or_null = [](const std::optional<uint64_t>& count) { return count ? json::value(*count) : json::value(nullptr); };
+        return json::object{{"id", n.node},
+                            {"connections", n.connections},
+                            {"published_per_second", n.published_per_second},
+                            {"retained_not_yet_safe", or_null(n.retained_not_yet_safe)},
+                            {"client_ids_not_yet_safe", or_null(n.client_ids_not_yet_safe)},
+                            {"limits", n.limits}};
       },
       "id");
 }
