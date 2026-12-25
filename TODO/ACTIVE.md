@@ -79,6 +79,10 @@ Admin plugin.
   built on them. Awaited:
   - Dagda and the coordinator: the agreed design of the division (draft 1 is
     answered), and what it costs many CONNECTs at once;
+  - the coordinator: Dagda's plan says its 0.9.0 now goes onto Dannan 0.16.0
+    (the maintainer's choice, 2026-12-25). Asked whether Lir's one move is then
+    to those two, with the admin plugin in it after gap A. Until answered, the
+    lines below that pair 0.9.0 with Dannan 0.15.0 stand;
   - the maintainer, to be asked with the wills questions: what a cut-off node
     answers a subscription whose retained messages it cannot read.
 
@@ -118,7 +122,10 @@ Admin plugin.
    `c32134309` is on every build node in `/root/lir-work/p0160/prefix/usr`;
    source and build are beside it on node-d. `build/ci/api-tests.sh <jobs>
    <filter>` builds and runs; `api-red.sh <jobs> <round> <filter>` runs a red
-   round and leaves the binary broken. (`/root/dagda-0160` will not do, its
+   round and leaves the binary broken. That Dagda is too old for the
+   branch since it took in `feature/majority` (seen 2026-12-25: it lacks
+   `ConcurrentRule`): `build/ci/api-dagda.sh <jobs>` puts Dagda `74d610128`,
+   merged with its `feature/dannan-0160` in a scratch copy, in its place on the node it runs on, then runs `api-gate.sh`. (`/root/dagda-0160` will not do, its
    Dannan is older, and is not Lir's to move.) An error in Dagda goes to Dagda.
 4. Keep-both is on Dagda's develop at `31dd64440` (2026-12-24).
    `feature/majority` names `later_write_wins` on both spaces, so it builds
