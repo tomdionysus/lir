@@ -311,9 +311,10 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
                                         if (!read.finished) {
                                           self->logger.warn("a client id was not read, and all are again: " + read.why);
                                           std::weak_ptr<Inner> weak = self;
-                                          return self->time.after(self->limits.retry, [weak] {
+                                          self->time.after(self->limits.retry, [weak] {
                                             if (auto later = weak.lock()) boost::asio::post(later->strand, [later] { later->check_all(); });
                                           });
+                                          return;
                                         }
                                         const auto token = tokens.back();
                                         tokens.pop_back();
