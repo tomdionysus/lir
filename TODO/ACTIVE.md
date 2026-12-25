@@ -68,7 +68,7 @@ Admin plugin.
   in LLMS.yaml, which passes its schema. A limit it states: a `not_yet_safe`
   count falls at the node's next write that a majority holds, not at the heal,
   since Dagda's contract tells a host nothing sooner. Dagda has it in its plan
-  (2026-12-25), not in 0.9.0 and with no version agreed: per register space,
+  (2026-12-25), placed in 0.10.0 by the coordinator: per register space,
   this node's commits not known to be held by a majority, "not known" after a
   restart until the members are asked. Then Lir's counts read it, and `null`
   covers "not known". Until then no dummy commit, and no count cleared from
@@ -338,7 +338,9 @@ limits are in `docs/conformance.md`.
 2. Wills: [`2026-12-10-wills.md`](2026-12-10-wills.md), not built. Dagda's
    0.9.0 settles splits and the evidence of another holder. Two pieces are
    missing, both Dagda's: a register space held by some of the nodes, and a
-   released lease's record going away. Then its three questions go to the
+   released lease's record going away. The coordinator placed both in Dagda
+   0.10.0 (2026-12-25), so wills and Lir 0.4.0 follow that release. Once
+   Dagda has their design, its three questions go to the
    maintainer. Nothing is built on leases before.
 3. AthenaSIP's liveness scenario passes
    (`lir/test/scenario_liveness_test.cpp`). Its six tests are disabled. Every
@@ -528,10 +530,10 @@ reserved share, never zero, set by a documented option, and the background
 share rises with its backlog (`docs/principles-and-laws.md`). Lir's code has
 no such options yet. Only the client ids' refresh has a share by construction:
 it takes turns with claims (`client_ids.cpp`, `next_commit`). To do, after the
-0.9.0 move: retained delivery, the recheck of live client ids, asking after
+0.16.0 repin: retained delivery, the recheck of live client ids, asking after
 large payloads' copies and the system-topic views, each with a test under
-sustained publishing. How the shares are expressed is Dannan's, in its work
-classes, and is to be asked of it.
+sustained publishing. The shares come from Dannan 0.16.0, its item g5 (the
+coordinator, 2026-12-25), so Lir's part follows that repin.
 
 ## What waits, and on whom
 
@@ -584,11 +586,11 @@ What Lir needs from others:
   fix ("Next" 1).
 - **Dagda 0.8.6:** a head being read is held, with a typed "head not held";
   a notice only after the view has moved; the guard for a restored node.
-- **Dagda, no release named:** a register space held by some of the nodes
+- **Dagda 0.10.0:** a register space held by some of the nodes
   (wills, and gap C for client ids and retained messages), and a released
   lease's record going away (wills). Dagda, 2026-12-25: the first is an
-  outline, the second unfinished on its `feature/lease-records`; it asked the
-  coordinator to place both.
+  outline, the second unfinished on its `feature/lease-records`; the
+  coordinator placed both in 0.10.0 (2026-12-25).
 - **Dannan 0.16.0:** one advert for a burst of unsubscribes (until then a node
   with very many subscriptions may end by the 30 s bound when it stops), and
   CORS in its HTTP core. It waits on the maintainer's word.
@@ -610,6 +612,10 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-25, the coordinator) Dagda 0.10.0 holds the three things Lir waits
+  on: register spaces held by some of the nodes, released lease records
+  leaving the lease table, and the read of a node's own commits not yet known
+  held by a majority. Wills and Lir 0.4.0 follow it.
 - 2026-12-25, Lir's own: a retained message cleared on a node cut off from the
   others is answered 200 with `not_yet_safe`, not as an error. The clear
   stands there, as a client's write does (the maintainer, 2026-12-24), and a
