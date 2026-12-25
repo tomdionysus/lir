@@ -47,7 +47,8 @@ Admin plugin.
 - The plugin: `feature/admin-api` (`../lir-wt-api`), code at `407d6fa`, is
   built and passes whole, its page too (`COMPLETED.md`). It waits for the one
   move below.
-- Next, needing no tag: build and run `feature/one-move` (below).
+- The trial merge of every branch, `feature/one-move`, builds and passes
+  (below). Nothing more of the move can be done before the upstream commits.
   The operator's guide (`docs/admin.md` on the branch) is written, linked and
   in LLMS.yaml, which passes its schema. A limit it states: a `not_yet_safe`
   count falls at the node's next write that a majority holds, not at the heal,
@@ -75,14 +76,16 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   `feature/majority` (`0be6a87`), `feature/client-bounds` (`d95545b`),
   `feature/suback-bound` (`6a6d437`) and `feature/admin-api` (`c5284ef`, whose
   content did not change). It compiles on 0.15 too, but none is built since.
-- In hand: `feature/one-move` (`../lir-wt-move`), a trial merge of all four and
-  `develop`, NOT BUILT. Where client-bounds and admin-api met, both parameters
-  were kept: `Seats` and `ClientRegistry*` in `Link::create`, `connections`
-  then `clients` in `Edge`. It shows what the squash merges must resolve; it is
-  not itself merged to `develop`.
-- Next: claim 2 cores (`--any`; node-b's `/root/lir-work/p0160` has the right
-  prefix, elsewhere `api-dagda.sh` makes it), build it, the suite once.
-- After it: the last build before the tags must be on Dannan `92b859af` or
+- Done: `feature/one-move` (`62100f8`, `../lir-wt-move`), a trial merge of all
+  four and `develop`, builds and passes (`COMPLETED.md`). It is not itself
+  merged to `develop`; the squash merges take these resolutions from it:
+  - client-bounds with admin-api: both parameters kept, `Seats` and
+    `ClientRegistry*` in `Link::create`, `connections` then `clients` in `Edge`;
+  - suback-bound with admin-api, which git does not flag: `run_in_real_time`
+    was in two headers; it stays in `fixtures/real_time.h` (`5bdd1bb`);
+  - client-bounds with admin-api, which git does not flag: the client list
+    test waited past the deadline for a CONNECT (`62100f8`).
+- Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
 
@@ -299,7 +302,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/suback-bound`, the adoption merged in | `6a6d437` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
 | `feature/admin-api`, from the adoption, admin-ui and majority | `c5284ef` | 474 of 474 at `407d6fa`, 2026-12-25 | Dannan 0.16.0 and Dagda 0.9.0, then majority merged |
-| `feature/one-move`, a trial merge of all of these | see "Resume here" | not built | the build; never merged itself |
+| `feature/one-move`, a trial merge of all of these | `62100f8` | 491 of 492, the one mended and passing | never merged itself |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,

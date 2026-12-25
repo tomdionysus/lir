@@ -11,6 +11,25 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-25: every waiting branch merged together, on `feature/one-move`
+
+A trial of the one move: `feature/majority`, `feature/client-bounds`,
+`feature/suback-bound`, `feature/admin-api` and `develop` in one tree, on the
+private prefix (Dannan `e48f8793`, Dagda `74d610128` with its
+`feature/dannan-0160`). Never to be merged itself.
+
+| One run each, release, on a build node | Result |
+|---|---|
+| The first build | failed: `run_in_real_time` defined in two test headers |
+| The build at `5bdd1bb` | built whole, warnings as errors |
+| The suite at `5bdd1bb`, in two shards | 491 of 492 passed, 6 disabled |
+| `ClientRegistry.*` at `62100f8` | 7 passed |
+
+The one failure was the test's: it let more simulated time pass than the
+10 s deadline for a CONNECT that client-bounds adds, and the link was rightly
+closed. It waits one second now. Only that test file changed after the suite,
+so the suite was not run again.
+
 ## 2026-12-25: a clear says when it is not yet safe, on `feature/admin-api`
 
 The admin API and its page show what a majority does not yet hold: a clear on
