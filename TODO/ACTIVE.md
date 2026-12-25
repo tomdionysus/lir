@@ -140,6 +140,15 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     green, 503, the named tests, the page built, then the suite once. Cores
     are queued for. Last, the trial node against the real Lugh, whose keys it
     must read through the front: no service's own client has done that yet.
+  - Outgoing TLS, asked by the coordinator (Dannan refuses an empty
+    `ClientTls::trust` from 0.15.0): read on 2026-12-25, both of Lir's clients
+    set it, `lir::client` (`lir/client/client.cpp:119-125`, `:181`) and Lugh's
+    `HttpsClient`. The suite had no connection through the system's store: the
+    test `ClientOverTls.ConnectsTrustingTheSystemsStore` is written,
+    uncompiled and uncommitted, in `../lir-wt-ids` (`feature/dannan-0.15`,
+    where it belongs) and in `../lir-wt-api`, where the run above gives it its
+    red and green. Commit it on `feature/dannan-0.15` first, then merge that
+    into `feature/admin-api`.
   - Then committed on `feature/admin-api`, merged into `feature/one-move`, and
     reported to the Tir Admin session and the coordinator, to be mounted.
 - Next: the last build before the tags must be on Dannan `92b859af` or
