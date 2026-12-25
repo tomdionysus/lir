@@ -89,18 +89,19 @@ In short (the maintainer, 2026-11-19 and 20):
      (`../lir-wt-majority`, cut from `feature/dannan-0.15` `c8ae37b`):
      written with its tests and docs. On Dagda `31dd64440`, 2026-12-24 on
      node-d: the 14 named tests green, each seen red in rounds 1 to 5; the
-     suite 380 passed, 2 failed. Waits on Dagda:
+     suite 380 passed, 2 failed:
      - The two failures (`ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
        `ATakeoverToldOfDuringAPassEndsTheFirst`) are a commit "held by 1 of
        the 2 nodes" with both joined. Intermittent: both passed when run
-       again. Dagda confirms by reading that a peer's history cut between
-       storing a commit and accepting it drops the commit. It writes the
-       forced cases, red first, then a cut that keeps what is stored, not
-       accepted and not an ancestor of the head. No workaround in Lir.
-     Next, when Dagda sends the commit: a new prefix and a clean build (its
-     installed headers carry their commit's date, and ninja keeps older
-     objects; the same at the 0.9.0 move), `ClientIds.ATakeover*`, then the
-     suite once, and the counts to Dagda and the coordinator.
+       again. The cause was Dagda's: a peer's history cut between storing
+       a commit and accepting it dropped the commit. Mended on its develop
+       at `74d610128`, four forced cases red then green there; it goes into
+       0.9.0. No workaround in Lir.
+     Next, queued for cores: `majority-run.sh 74d610128` (its own prefix, a
+     build from empty, `ClientIds.ATakeover*`, the suite once), then the
+     counts to Dagda and the coordinator. Build from empty at the 0.9.0 move
+     too: Dagda's installed headers carry their commit's date, and ninja
+     keeps older objects.
      `lir/broker/majority.h` holds the
      rule; both spaces answer `not_yet_safe()`. To run it, in
      `/root/lir-work/view` on any build node:
