@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -74,10 +75,13 @@ TEST(ClientRegistry, AClientIsListedFromItsConnackToItsEnd) {
   Cluster cluster;
   ASSERT_TRUE(cluster.joined);
   Client client(cluster);
-  cluster.settle();
-  // A transport alone is no client yet.
-  EXPECT_TRUE(cluster.clients.all().empty());
   auto& time = cluster.nodes.node(0).context().time();
+  // A transport alone is no client yet. The wait is short of the deadline for
+  // a CONNECT, past which the link closes.
+  const auto waited = time.now() + std::chrono::seconds(1);
+  ASSERT_TRUE(cluster.world.run_until([&] { return time.now() >= waited; }, max_steps));
+  ASSERT_FALSE(client.connection->closed);
+  EXPECT_TRUE(cluster.clients.all().empty());
   const auto before = static_cast<int64_t>(time.unix_ms());
   ASSERT_EQ(client.connect_as("one").reason, reason::success);
   const auto listed = cluster.clients.all();
