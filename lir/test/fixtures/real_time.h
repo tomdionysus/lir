@@ -15,9 +15,10 @@
 
 namespace lir::test {
 
-// Runs the world no faster than real time, for a real client in a process of
-// its own to keep pace with, until `done` holds or `patience` of real time has
-// passed: real sockets are served whenever the world's io is polled.
+// Runs the world no faster than real time, for what keeps real time itself (a
+// client in a process of its own, a timer on the world's io), until `done`
+// holds or `patience` of real time has passed: real sockets and timers are
+// served whenever the world's io is polled.
 template <class Done>
 bool run_in_real_time(dannan::test::sim::World& world, Done&& done, std::chrono::milliseconds patience) {
   const auto start = std::chrono::steady_clock::now();

@@ -15,13 +15,13 @@
 #include <functional>
 #include <memory>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "dannan/test/fixtures/sim/nodes.h"
 #include "lir/broker/delivery.h"
 #include "lir/contract/client_ids.h"
 #include "lir/contract/retained.h"
+#include "lir/test/fixtures/real_time.h"
 
 // A cluster of Dannan's simulated nodes in one world, each with its Delivery,
 // joined: what every test of Lir past the codec runs on. One node is a cluster
@@ -44,25 +44,6 @@ inline mqtt::Publish publish_of(std::string topic, std::string payload) {
   publish.topic = std::move(topic);
   publish.payload = mqtt::Bytes(payload.begin(), payload.end());
   return publish;
-}
-
-// Runs the world no faster than real time, for what keeps real time itself (a
-// client in a process of its own, a timer on the world's io), until `done`
-// holds or `patience` of real time has passed: real sockets and timers are
-// served whenever the world's io is polled.
-template <class Done>
-bool run_in_real_time(dannan::test::sim::World& world, Done&& done, std::chrono::milliseconds patience) {
-  using std::chrono::steady_clock;
-  const auto start = steady_clock::now();
-  const auto simulated = world.now_ms();
-  while (steady_clock::now() - start < patience) {
-    if (done()) return true;
-    const auto real = std::chrono::duration_cast<std::chrono::milliseconds>(steady_clock::now() - start).count();
-    if (world.now_ms() - simulated <= static_cast<uint64_t>(real) && world.step()) continue;
-    world.io.restart();
-    if (world.io.poll() == 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
-  }
-  return done();
 }
 
 // Keeps nothing and finds nothing: the retained messages of a cluster run
