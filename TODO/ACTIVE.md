@@ -102,7 +102,9 @@ In short (the maintainer, 2026-11-19 and 20):
      - Known limit: the count of what is not yet safe is in memory, so a
        restart forgets it, and only the contract says so.
      - At the 0.9.0 move: build from empty (Dagda's installed headers carry
-       their commit's date, and ninja keeps older objects), and the suite once.
+       their commit's date, and ninja keeps older objects), and the suite once
+       on Dagda's tagged package, not its develop; the coordinator gives its
+       word for the move after that run (2026-12-25).
      - At admin-api's merge: show both spaces' `not_yet_safe()`, and its
        `remove` reads `finished`, so mind short commits.
      - To run it: `majority-run.sh 74d610128` in `/root/lir-work/view` on

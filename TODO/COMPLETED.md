@@ -29,6 +29,7 @@ merged: it waits for Dagda's 0.9.0 tag.
 
 Round 1 stopped at its time limit part way; the later rounds covered what it
 had not reached. The red rounds were not repeated on `74d610128`.
+The 6 disabled are `lir/test/scenario_liveness_test.cpp`, which waits on wills.
 
 The two failures (`ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
 `ATakeoverToldOfDuringAPassEndsTheFirst`) were a commit held by 1 of 2 joined
