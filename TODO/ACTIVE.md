@@ -47,7 +47,7 @@ Admin plugin.
 - The plugin: `feature/admin-api` (`../lir-wt-api`), code at `407d6fa`, is
   built and passes whole, its page too (`COMPLETED.md`). It waits for the one
   move below.
-- Next, needing no tag: the 0.16 changes on the other three branches (below).
+- Next, needing no tag: build and run `feature/one-move` (below).
   The operator's guide (`docs/admin.md` on the branch) is written, linked and
   in LLMS.yaml, which passes its schema. A limit it states: a `not_yet_safe`
   count falls at the node's next write that a majority holds, not at the heal,
@@ -69,9 +69,21 @@ Admin plugin.
 **The one move is to Dannan 0.16.0 and Dagda 0.9.0** (Decisions, 2026-12-25);
 neither is tagged. `feature/dannan-0.15` is not released on its own. The
 admin plugin merges in that move, after gap A. Before Dannan's tag come its
-lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3. Owed for it: the
-0.16 changes are only on `feature/admin-api`, so `feature/client-bounds`,
-`feature/majority` and `feature/suback-bound` need them, and a run each, first.
+lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
+- Done: the only change Lir needed for 0.16, the `return` dropped from two
+  `Time::after` waits, is on `feature/dannan-0.15` (`6ac23c0`) and merged into
+  `feature/majority` (`0be6a87`), `feature/client-bounds` (`d95545b`),
+  `feature/suback-bound` (`6a6d437`) and `feature/admin-api` (`c5284ef`, whose
+  content did not change). It compiles on 0.15 too, but none is built since.
+- In hand: `feature/one-move` (`../lir-wt-move`), a trial merge of all four and
+  `develop`, NOT BUILT. Where client-bounds and admin-api met, both parameters
+  were kept: `Seats` and `ClientRegistry*` in `Link::create`, `connections`
+  then `clients` in `Edge`. It shows what the squash merges must resolve; it is
+  not itself merged to `develop`.
+- Next: claim 2 cores (`--any`; node-b's `/root/lir-work/p0160` has the right
+  prefix, elsewhere `api-dagda.sh` makes it), build it, the suite once. Then
+  again on Dannan's develop with its breaking changes, when one of them touches
+  what Lir uses.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
@@ -96,11 +108,6 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3. Owed for it: the
      the API's scopes, `lir:read`, `lir:admin` and `lir:<area>.write`, which
      are the names Lir uses. They need an `api` application registered at Lugh
      with `scope_prefix` `lir`: for the operator's guide when this is written;
-   - done on the branch: Dannan 0.16.0's `Time::after` returns a
-     `contract::Cancel`, so `check_next` in `lir/broker/client_ids.cpp` and
-     `end()` in `lir/test/fixtures/queued_commits.h` no longer return it.
-     That is on Dannan's develop at `92b859af`, newer than the private prefix
-     below, so the branch is not yet built against it;
    - after Dannan 0.16.0 and Dagda 0.9.0 are tagged, and gap A merged: the pins, a package
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
@@ -285,12 +292,13 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 |---|---|---|---|
 | `develop` (Dannan 0.14.2, Dagda 0.8.6) | `759e713` and after | 327 of 327, 2026-12-24 | - |
 | `feature/client-ids` | `6b4bd2c` | see the adoption | Dagda 0.9.0 |
-| `feature/dannan-0.15`, from client-ids | `c8ae37b` | 368 of 369 at `c342ee6`, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
-| `feature/client-bounds`, the adoption merged in | `a7b45a1` | 382 of 382 at `40b50a4`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
-| `feature/majority`, from the adoption | `3b30ce0` | 382 of 382 on Dagda `74d610128`, 2026-12-25 | Dagda 0.9.0 |
-| `feature/suback-bound`, the adoption merged in | `1b3f0aa` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
+| `feature/dannan-0.15`, from client-ids | `6ac23c0` | 368 of 369 at `c342ee6`, 2026-12-24, the one mended and green since | Dagda 0.9.0 |
+| `feature/client-bounds`, the adoption merged in | `d95545b` | 382 of 382 at `40b50a4`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
+| `feature/majority`, from the adoption | `0be6a87` | 382 of 382 at `3b30ce0` on Dagda `74d610128`, 2026-12-25 | Dagda 0.9.0 |
+| `feature/suback-bound`, the adoption merged in | `6a6d437` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption, admin-ui and majority | `407d6fa` | 474 of 474 at `407d6fa`, 2026-12-25 | Dannan 0.16.0 and Dagda 0.9.0, then majority merged |
+| `feature/admin-api`, from the adoption, admin-ui and majority | `c5284ef` | 474 of 474 at `407d6fa`, 2026-12-25 | Dannan 0.16.0 and Dagda 0.9.0, then majority merged |
+| `feature/one-move`, a trial merge of all of these | see "Resume here" | not built | the build; never merged itself |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
@@ -394,8 +402,8 @@ limits are in `docs/conformance.md`.
      (Dagda 0.10.0, contract 9, `dagda-migrate --to-v20`) the root derives
      `v2.derive("dagda/storage/2", 32)` and loads no v1 key (Dagda,
      2026-12-07; Manannan's Decision 46 is the same). Dagda 0.9.0 still needs
-     Dannan's `derive_local_v1` and `kdf_v1`, which 0.16.0 was to drop: open
-     between those two, so check both here at the repin.
+     Dannan's `derive_local_v1` and `kdf_v1`, which stay through 0.16.x
+     (Dannan's changelog, 2026-12-25).
    - Also drop Lir's direct OpenSSL link (`lir/CMakeLists.txt`); no Lir
      source includes OpenSSL.
 6. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
