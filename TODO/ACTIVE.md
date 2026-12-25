@@ -77,7 +77,8 @@ Admin plugin.
 - Dagda's drafts 1 and 2 of placed register spaces (0.10.0) are answered; what
   each side said is in [`2026-12-10-wills.md`](2026-12-10-wills.md). Nothing is
   built on them. Awaited:
-  - Dagda and the coordinator: the agreed design of the division;
+  - Dagda and the coordinator: the agreed design of the division (draft 1 is
+    answered), and what it costs many CONNECTs at once;
   - the maintainer, to be asked with the wills questions: what a cut-off node
     answers a subscription whose retained messages it cannot read.
 
