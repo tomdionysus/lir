@@ -46,11 +46,13 @@ Admin plugin.
   disabled tests included, to record them red. The warm build on node-a
   (`majority-build-74d610128`) has the binary, so it needs one core and no
   build.
-- The plugin, next, needing no tag: merge `feature/majority` into
-  `feature/admin-api` (`../lir-wt-api`). It conflicts in
-  `lir/broker/retained.{h,cpp}` and `lir/test/CMakeLists.txt`. Then, tests
-  first: both spaces' `not_yet_safe()` shown, and `remove` minding a commit
-  short of its majority; the two `Time::after` lines; the operator's guide.
+- The plugin, in progress, needing no tag: `feature/majority` is merged into
+  `feature/admin-api` (`../lir-wt-api`, `ea62e6f`, not built). Next, tests
+  first: a removal short of its majority stands here, so it is counted, told
+  to subscribers and answered 200 with `not_yet_safe` true (today it is
+  answered as timed out and tells nobody); each node's two `not_yet_safe`
+  counts in its figures advert and in `GET /nodes`. Then the two
+  `Time::after` lines and the operator's guide.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
@@ -566,7 +568,9 @@ What Lir needs from others:
   a notice only after the view has moved; the guard for a restored node.
 - **Dagda, no release named:** a register space held by some of the nodes
   (wills, and gap C for client ids and retained messages), and a released
-  lease's record going away (wills). Asked 2026-12-25.
+  lease's record going away (wills). Dagda, 2026-12-25: the first is an
+  outline, the second unfinished on its `feature/lease-records`; it asked the
+  coordinator to place both.
 - **Dannan 0.16.0:** one advert for a burst of unsubscribes (until then a node
   with very many subscriptions may end by the 30 s bound when it stops), and
   CORS in its HTTP core. It waits on the maintainer's word.
