@@ -151,6 +151,23 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     into `feature/admin-api`.
   - Then committed on `feature/admin-api`, merged into `feature/one-move`, and
     reported to the Tir Admin session and the coordinator, to be mounted.
+- **The shape of admin interfaces** (the maintainer's ruling, relayed
+  2026-12-25: "admin interfaces shouldn't care what they're served under",
+  each only a container for its plugin, on the common component library, with
+  no "visual or stylistic jarring"). Lir's gaps were sent to the coordinator
+  that evening; nothing is changed before the answer, and none of it is in the
+  trial build.
+  - Lir's alone: one function that builds the tree both `ui/src/main.tsx` and
+    `ui/src/plugin.tsx` draw; times through the library's `when`.
+  - After a new `tir-admin-ui` tag: delete Lir's own sign-on form (its
+    `SignIn` needs a token field and why the last session ended), page heading,
+    "Read again" and refused text (its `Heading` and `Shown` are not
+    exported), and the hand-drawn limits list.
+  - Dannan's: a password session is known only to the node that gave it, so a
+    name that any node answers breaks password sign-on.
+  - Asked of the coordinator: whether a path prefix counts (`/admin/` is fixed;
+    recommended: host names only), whether the page offers Lugh (recommended:
+    not now), and who sends the asks to Dannan and Tir Admin.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
