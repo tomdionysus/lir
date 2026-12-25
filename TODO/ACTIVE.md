@@ -43,16 +43,31 @@ In short (the maintainer, 2026-11-19 and 20):
 the Dagda 0.9.0 tag; meanwhile the six liveness tests, red first, and the Tir
 Admin plugin.
 - The six tests: blocked on Dagda ("Next" 2 and 3). Left to do: run them once,
-  disabled tests included, to record them red. The warm build on node-a
-  (`majority-build-74d610128`) has the binary, so it needs one core and no
-  build.
-- The plugin, in progress, needing no tag: `feature/majority` is merged into
-  `feature/admin-api` (`../lir-wt-api`, `ea62e6f`, not built). Next, tests
-  first: a removal short of its majority stands here, so it is counted, told
-  to subscribers and answered 200 with `not_yet_safe` true (today it is
-  answered as timed out and tells nobody); each node's two `not_yet_safe`
-  counts in its figures advert and in `GET /nodes`. Then the two
-  `Time::after` lines and the operator's guide.
+  disabled tests included, to record them red. They are in the plugin
+  branch's build too, so they run on the same claim.
+- The plugin, needing no tag: `feature/admin-api` (`../lir-wt-api`) at
+  `407d6fa` has `feature/majority` merged in, and, written but NOT BUILT:
+  - a clear on a cut-off node is made, told to subscribers, counted and
+    answered 200 with `{"not_yet_safe":true}`; a safe one is still 204;
+  - each node's `retained_not_yet_safe` and `client_ids_not_yet_safe` in its
+    figures advert, `GET /nodes` (`null` from a node too old to say) and the
+    Nodes screen, with a warning naming the nodes; the clear's warning on the
+    message's screen;
+  - the two `Time::after` lines (3 below).
+  Waiting: `claim-board wait --any --cores 2 --name admin-api`. On the node
+  given, in `/root/lir-work/p0160` (prefix there on all four):
+  1. unpack `build/ci/lir-api.tgz`, made again from the branch, as `lir-src`,
+     with `api-build.sh`, `api-tests.sh`, `api-red.sh` and `api-breaks.py`
+     from `build/ci/` beside it;
+  2. `api-red.sh 2 F` on the five new tests: `RetainedAdministration.AClear*`,
+     `AdminRetained.AClearThatIsNotYetSafeSaysSo`, `AdminNodes*`,
+     `SystemViews.WhatIsNotYetSafe*`. Then the whole suite once, green;
+  3. `ScenarioLiveness.*` with `--gtest_also_run_disabled_tests`: all red;
+  4. in `ui/`: `npm ci`, its checks, then `ui-breaks.mjs` (four new, red).
+  Then the operator's guide, `docs/admin.md`: turning the listener on, tokens
+  and passwords, scopes, the console's registry entry (Tir Admin's
+  `docs/architecture.md`) and CORS origin, what "not yet safe" means, and
+  Lugh (3 below; not accepted by the node yet, and the guide says so).
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
@@ -66,7 +81,8 @@ Admin plugin.
    A claim that looks idle can pass to another session before its `until`:
    read the board again before each run on a claim, not only the first.
 3. The Tir Admin plugin's API: `feature/admin-api` (`../lir-wt-api`, tip
-   `7d2bb07`), written, compiled and tested (`COMPLETED.md`, 2026-12-24); not
+   `407d6fa`; `7d2bb07` was the last built and tested, `COMPLETED.md`,
+   2026-12-24); not
    merged. The design and its reasons are in the branch's
    `TODO/2026-12-23-admin-plugin.md`. Left:
    - Lugh's sign-on, node and page together: waits for Lugh's verifier for
@@ -77,12 +93,9 @@ Admin plugin.
      the API's scopes, `lir:read`, `lir:admin` and `lir:<area>.write`, which
      are the names Lir uses. They need an `api` application registered at Lugh
      with `scope_prefix` `lir`: for the operator's guide when this is written;
-   - at the Dannan 0.16.0 repin, `dannan::Time::after` returns a
-     `contract::Cancel` (confirmed by Dannan, 2026-12-25). Two lines stop
-     compiling and drop their `return` for a statement of its own:
-     `ClientIds`'s `check_next` retry (`lir/broker/client_ids.cpp`) and
-     `end()` in `lir/test/fixtures/queued_commits.h`. Lir's other timers
-     discard the result and compile unchanged. Lir provides no schedule;
+   - done on the branch: Dannan 0.16.0's `Time::after` returns a
+     `contract::Cancel`, so `check_next` in `lir/broker/client_ids.cpp` and
+     `end()` in `lir/test/fixtures/queued_commits.h` no longer return it;
    - after Dannan 0.16.0 and a Dagda on it are tagged: the pins, a package
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
@@ -268,7 +281,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/majority`, from the adoption | `3b30ce0` | 382 of 382 on Dagda `74d610128`, 2026-12-25 | Dagda 0.9.0 |
 | `feature/suback-bound`, the adoption merged in | `1b3f0aa` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption and admin-ui | `7d2bb07` | 458 of 458, 2026-12-24 | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption, admin-ui and majority | `407d6fa` | 458 of 458 at `7d2bb07`, 2026-12-24; not built since | Dannan 0.16.0 and a Dagda on it |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
@@ -592,6 +605,10 @@ What Lir owes others:
 
 ## Decisions
 
+- 2026-12-25, Lir's own: a retained message cleared on a node cut off from the
+  others is answered 200 with `not_yet_safe`, not as an error. The clear
+  stands there, as a client's write does (the maintainer, 2026-12-24), and a
+  retry would find nothing to clear; 204 stays for one a majority holds.
 - (2026-12-25, the maintainer, relayed by the coordinator) "Carry it as
   written": law 2 as Dagda reworded it (`eed9af232`) goes into every
   project's laws. Background work always gets a reserved share, all of an idle
