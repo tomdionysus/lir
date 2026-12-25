@@ -253,7 +253,14 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   any branch, so a trial node of Lir's is not founded and the roster's driver
   retries each second. Dannan and Dagda are answering the coordinator; Lir
   changes nothing until then. The standing cluster (Lir 0.1.0, Dannan 0.9.2)
-  has no `found()`.
+  has no `found()`. The coordinator holds Lir on the list for the rule, with
+  "no special node" as its condition.
+- The trial has moved off node-a, which is down (2026-12-25, 21:27Z): the
+  console's names point at the other three and Lugh's trial issuer is on
+  node-c. Lir's trial ports still name node-a. If it is down when the build is
+  green, Tir Admin proposes another node and the coordinator answers; then
+  confirm there the issuer's address, its CA file's path and the three ports.
+  The build itself takes any node.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
