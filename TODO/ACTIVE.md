@@ -45,8 +45,8 @@ Admin plugin.
 - The six tests: blocked on Dagda ("Next" 2 and 3). Left to do: run them once,
   disabled tests included, to record them red. They are in the plugin
   branch's build too, so they run on the same claim.
-- The plugin, needing no tag: `feature/admin-api` (`../lir-wt-api`) at
-  `407d6fa` has `feature/majority` merged in, and, written but NOT BUILT:
+- The plugin, needing no tag: `feature/admin-api` (`../lir-wt-api`), code at
+  `407d6fa`, has `feature/majority` merged in, and, written but NOT BUILT:
   - a clear on a cut-off node is made, told to subscribers, counted and
     answered 200 with `{"not_yet_safe":true}`; a safe one is still 204;
   - each node's `retained_not_yet_safe` and `client_ids_not_yet_safe` in its
@@ -64,10 +64,10 @@ Admin plugin.
      `SystemViews.WhatIsNotYetSafe*`. Then the whole suite once, green;
   3. `ScenarioLiveness.*` with `--gtest_also_run_disabled_tests`: all red;
   4. in `ui/`: `npm ci`, its checks, then `ui-breaks.mjs` (four new, red).
-  Then the operator's guide, `docs/admin.md`: turning the listener on, tokens
-  and passwords, scopes, the console's registry entry (Tir Admin's
-  `docs/architecture.md`) and CORS origin, what "not yet safe" means, and
-  Lugh (3 below; not accepted by the node yet, and the guide says so).
+  The operator's guide (`docs/admin.md` on the branch) is written, linked and
+  in LLMS.yaml, which passes its schema. A limit it states: a `not_yet_safe`
+  count falls at the node's next write that a majority holds, not at the heal,
+  since Dagda's contract tells a host nothing sooner; asked of Dagda.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
