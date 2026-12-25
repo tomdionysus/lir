@@ -179,8 +179,9 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     sets no cookie, as the kit's `POST /session` does, takes its own origin or
     a configured one.
     The kit has no such check today, only CORS; Dannan adds a 403 to its
-    0.17.0 candidate, so Lir writes none. Lir asked that it accept `https://`
-    and the `Host` behind a front that ends TLS and passes plain HTTP.
+    0.17.0 candidate, so Lir writes none. It is asked to accept `https://` and
+    the `Host` whatever the listener's scheme, `http://` and the `Host` only
+    where a plain sign-on is allowed, a listed origin, or no `Origin`.
   - Lir's to do on `feature/admin-api` after the trial build, tests first: one
     function that builds the tree `ui/src/main.tsx` and `ui/src/plugin.tsx`
     draw; times through the library's `when`.
@@ -192,8 +193,16 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     the node that gave it, so a name any node answers breaks that sign-on.
     Dannan proposes sealed sessions any member can verify, for 0.17.0, if the
     maintainer agrees.
-  - With the maintainer: a path prefix or host names only (recommended: host
-    names only); a light theme or dark only; the web standard's amendment.
+  - The maintainer's answers, relayed 2026-12-25. Path prefix: "run-time base
+    path handling and that should be in the common lib": the admin works under
+    any prefix as well as at a host name's root. Theme: "Dark and light", in
+    `tir-admin-ui`. The web standard's amendment is the coordinator's to draft.
+  - Lir's share of the prefix, once a `tir-admin-ui` tag finds the base path at
+    run time, tests first: `/admin/` goes from Vite's base, the router's
+    basename, the manifest's `entry` and the redirects (`lir/edge/admin.cpp`),
+    and the page's calls to `/api/v1/`, `/session` and `/.well-known/` are
+    built from the base. For the theme: no colour of Lir's own, checked again
+    in both.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
