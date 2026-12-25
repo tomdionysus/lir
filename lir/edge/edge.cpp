@@ -14,8 +14,6 @@
 #include <span>
 #include <utility>
 
-#include "lir/edge/websocket.h"
-
 namespace lir::edge {
 
 namespace {
@@ -79,7 +77,8 @@ std::optional<contract::ClientCertificate> StreamConnection::certificate() const
 std::string StreamConnection::transport() const { return _stream->transport(); }
 
 Edge::Edge(broker::Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, contract::Authenticator& authenticator,
-           dannan::Time& time, dannan::status::ScopedLogger logger, broker::Link::Limits limits, system::Views* views, broker::ClientRegistry* clients)
+           dannan::Time& time, dannan::status::ScopedLogger logger, broker::Link::Limits limits, system::Views* views, size_t connections,
+           broker::ClientRegistry* clients)
     : _delivery(delivery),
       _retained(retained),
       _client_ids(client_ids),
@@ -87,6 +86,7 @@ Edge::Edge(broker::Delivery& delivery, contract::Retained& retained, contract::C
       _time(time),
       _logger(std::move(logger)),
       _limits(limits),
+      _seats(connections),
       _views(views),
       _clients(clients) {}
 
@@ -94,19 +94,20 @@ dannan::listen::StreamListener::Accepted Edge::accepted() {
   return [this](std::shared_ptr<dannan::listen::Stream> stream) { serve(std::move(stream)); };
 }
 
-dannan::listen::StreamListener::Accepted Edge::accepted_websocket() {
-  return [this](std::shared_ptr<dannan::listen::Stream> stream) {
+dannan::listen::StreamListener::Accepted Edge::accepted_websocket(WebSocketLimits limits) {
+  return [this, limits](std::shared_ptr<dannan::listen::Stream> stream) {
     auto strand = stream->get_executor();
-    serve_websocket(serving(), std::move(stream), [this, strand](std::shared_ptr<contract::Connection> connection) {
-      return broker::Link::create(strand, _delivery, _retained, _client_ids, _authenticator, _time, std::move(connection), _logger, _limits, _views, _clients);
+    serve_websocket(serving(), std::move(stream), _time, limits, [this, strand](std::shared_ptr<contract::Connection> connection) {
+      return broker::Link::create(strand, _delivery, _retained, _client_ids, _seats, _authenticator, _time, std::move(connection), _logger, _limits, _views,
+                                  _clients);
     });
   };
 }
 
 void Edge::serve(std::shared_ptr<dannan::listen::Stream> stream) {
   auto connection = std::make_shared<StreamConnection>(stream);
-  auto link =
-      broker::Link::create(stream->get_executor(), _delivery, _retained, _client_ids, _authenticator, _time, connection, _logger, _limits, _views, _clients);
+  auto link = broker::Link::create(stream->get_executor(), _delivery, _retained, _client_ids, _seats, _authenticator, _time, connection, _logger, _limits,
+                                   _views, _clients);
   std::make_shared<Reader>(serving(), std::move(stream), std::move(connection), std::move(link))->read();
 }
 

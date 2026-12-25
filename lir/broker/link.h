@@ -22,6 +22,7 @@
 #include "dannan/status/log.h"
 #include "lir/broker/client_registry.h"
 #include "lir/broker/delivery.h"
+#include "lir/broker/seats.h"
 #include "lir/contract/authenticator.h"
 #include "lir/contract/client_ids.h"
 #include "lir/contract/connection.h"
@@ -53,18 +54,25 @@ class Link : public std::enable_shared_from_this<Link> {
     // The most topic aliases a 5.0 client may set on its connection, told
     // to it in CONNACK; 0: none.
     uint16_t topic_alias_maximum = 64;
+    // How long a link waits for its CONNECT and any authentication exchange
+    // before it closes the connection. A WebSocket handshake, which comes
+    // before the link, has as long again.
+    std::chrono::milliseconds connect_deadline{10000};
+    // The most filters one client may hold; one past them is refused.
+    size_t subscriptions = 1000;
   };
 
   // Everything runs on `strand`: every call here is made on it, and every
   // completion Link waits for is posted to it. `delivery`, `retained`,
-  // `client_ids`, `authenticator`, `time` and `views` outlive the link. With
-  // `views`, a subscription to `$lir/` or `$dannan/` is answered from them,
+  // `client_ids`, `seats`, `authenticator`, `time` and `views` outlive the
+  // link. With `views`, a subscription to `$lir/` or `$dannan/` is answered from them,
   // and the link publishes its client's connection and disconnection
   // (TODO/2026-11-22-system-topics.md); without, neither. With `clients`,
   // which outlives it too, the link is entered there while it is connected.
   static std::shared_ptr<Link> create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
-                                      contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
-                                      dannan::status::ScopedLogger logger, Limits limits, system::Views* views = nullptr, ClientRegistry* clients = nullptr);
+                                      Seats& seats, contract::Authenticator& authenticator, dannan::Time& time,
+                                      std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger, Limits limits,
+                                      system::Views* views = nullptr, ClientRegistry* clients = nullptr);
   Link(const Link&) = delete;
   Link& operator=(const Link&) = delete;
 
@@ -121,7 +129,7 @@ class Link : public std::enable_shared_from_this<Link> {
     size_t outstanding = 0;
   };
 
-  Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
+  Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, Seats& seats,
        contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger,
        Limits limits, system::Views* views, ClientRegistry* clients);
 
@@ -173,6 +181,7 @@ class Link : public std::enable_shared_from_this<Link> {
   Delivery& _delivery;
   contract::Retained& _retained;
   contract::ClientIds& _client_ids;
+  Seats& _seats;
   contract::Authenticator& _authenticator;
   dannan::Time& _time;
   std::shared_ptr<contract::Connection> _connection;
@@ -191,6 +200,8 @@ class Link : public std::enable_shared_from_this<Link> {
   // The connection's name in `_clients`, and how many filters are granted.
   std::string _registered;
   size_t _granted = 0;
+  // Whether it holds one of the node's seats, given back as it closes.
+  bool _seated = false;
   contract::Peer _peer;
   std::optional<mqtt::Connect> _connect;
   std::shared_ptr<const contract::Grant> _grant;

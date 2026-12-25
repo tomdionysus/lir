@@ -7,6 +7,7 @@
 
 #include "lir/edge/server.h"
 
+#include <algorithm>
 #include <boost/asio/ip/address.hpp>
 #include <stdexcept>
 #include <utility>
@@ -19,14 +20,19 @@ namespace lir::edge {
 
 namespace {
 
+// A slow reader is closed past the design's 4 MiB a client.
+constexpr size_t outbound_bound = 4u << 20;
+
 dannan::listen::ListenerConfig listener_config(const ServerConfig& config, std::string name, const Endpoint& endpoint) {
   dannan::listen::ListenerConfig out;
   out.name = std::move(name);
   out.host = endpoint.address;
   out.port = endpoint.port;
   out.close_bound = config.close_bound;
-  // A slow reader is closed past the design's 4 MiB a client.
-  out.outbound_bound = 4u << 20;
+  out.outbound_bound = outbound_bound;
+  // Above the clients served, so one too many is still told why; past it a
+  // connection is closed unread, as those that never send a CONNECT must be.
+  out.max_connections = config.connections + std::max<size_t>(config.connections / 10, 64);
   return out;
 }
 
@@ -58,7 +64,8 @@ Server::Server(boost::asio::io_context& io, dannan::Context& context, contract::
       _client_ids(client_ids),
       _delivery(context.channels()),
       _views(context, _config.figures_every),
-      _edge(_delivery, retained, client_ids, authenticator, context.time(), context.logger("lir.link"), _config.limits, &_views, &_clients),
+      _edge(_delivery, retained, client_ids, authenticator, context.time(), context.logger("lir.link"), _config.limits, &_views, _config.connections,
+            &_clients),
       _ticker(std::make_shared<Ticker>()) {
   _ticker->server = this;
   const auto add = [&](std::string transport, std::string name, const Endpoint& endpoint) {
@@ -89,7 +96,8 @@ void Server::start() {
   const auto host = advertised_host();
   for (auto& [transport, listener] : _listeners) {
     const bool websocket = transport == "ws" || transport == "wss";
-    listener->start(_io.get_executor(), websocket ? _edge.accepted_websocket() : _edge.accepted());
+    listener->start(_io.get_executor(),
+                    websocket ? _edge.accepted_websocket({_config.limits.connect_deadline, _config.close_bound, outbound_bound}) : _edge.accepted());
     endpoints[transport] = contract::host_port(host, listener->port());
   }
   _started = true;
@@ -102,8 +110,10 @@ void Server::start() {
 void Server::tick() {
   dannan::json::object limits;
   limits["maximum_packet_size"] = static_cast<uint64_t>(_config.limits.maximum_packet_size);
+  limits["connections"] = static_cast<uint64_t>(_config.connections);
+  limits["subscriptions"] = static_cast<uint64_t>(_config.limits.subscriptions);
   limits["maximum_qos"] = static_cast<uint64_t>(0);
-  limits["retain_available"] = false;
+  limits["retain_available"] = true;
   limits["session_expiry"] = static_cast<uint64_t>(0);
   const auto published = _views.published_count();
   const auto seconds = std::chrono::duration<double>(_config.figures_every).count();

@@ -29,6 +29,10 @@ namespace reason = mqtt::reason;
 // The fixed header's most and the variable byte integer's largest value.
 constexpr uint32_t protocol_maximum_packet_size = 5 + mqtt::varint_max;
 
+// Kept of what a client sends before its CONNACK, where a packet's maximum is
+// less: [MQTT-3.1.4-6] lets it send without waiting.
+constexpr size_t claiming_input_least = 64 * 1024;
+
 struct AssignedClientIdTag {};
 
 bool is5(Version version) noexcept { return version == Version::v5; }
@@ -57,19 +61,24 @@ uint8_t connack_code_3x(uint8_t code) noexcept {
 }
 
 std::shared_ptr<Link> Link::create(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
-                                   contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
+                                   Seats& seats, contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection,
                                    dannan::status::ScopedLogger logger, Limits limits, system::Views* views, ClientRegistry* clients) {
-  return std::shared_ptr<Link>(
-      new Link(std::move(strand), delivery, retained, client_ids, authenticator, time, std::move(connection), std::move(logger), limits, views, clients));
+  auto link = std::shared_ptr<Link>(new Link(std::move(strand), delivery, retained, client_ids, seats, authenticator, time, std::move(connection),
+                                             std::move(logger), limits, views, clients));
+  link->after(limits.connect_deadline, [](Link& late) {
+    if (late._state == State::awaiting_connect || late._state == State::authenticating) late.fail(reason::not_authorized, "not connected within the deadline");
+  });
+  return link;
 }
 
-Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids,
+Link::Link(boost::asio::any_io_executor strand, Delivery& delivery, contract::Retained& retained, contract::ClientIds& client_ids, Seats& seats,
            contract::Authenticator& authenticator, dannan::Time& time, std::shared_ptr<contract::Connection> connection, dannan::status::ScopedLogger logger,
            Limits limits, system::Views* views, ClientRegistry* clients)
     : _strand(std::move(strand)),
       _delivery(delivery),
       _retained(retained),
       _client_ids(client_ids),
+      _seats(seats),
       _authenticator(authenticator),
       _time(time),
       _connection(std::move(connection)),
@@ -128,6 +137,11 @@ void Link::receive(std::span<const uint8_t> bytes) {
     _input.clear();
   } else {
     _input.erase(_input.begin(), _input.begin() + static_cast<std::ptrdiff_t>(used));
+    // Read only once the claim is answered: kept to a bound, whatever comes.
+    if (_state == State::claiming && _input.size() > std::max<size_t>(_limits.maximum_packet_size, claiming_input_least)) {
+      fail(reason::quota_exceeded, "too much sent before the CONNACK");
+      _input.clear();
+    }
   }
 }
 
@@ -253,6 +267,8 @@ void Link::accept(std::shared_ptr<const contract::Grant> grant, std::optional<mq
     if (connect.will->retain) return refuse_connect(reason::retain_not_supported);
     return refuse_connect(reason::implementation_specific_error);
   }
+  if (!_seats.take()) return refuse_connect(reason::quota_exceeded);
+  _seated = true;
   // The client id is this connection's, cluster-wide, before the CONNACK
   // says so; a later connection with it ends this one [MQTT-3.1.4-3].
   _state = State::claiming;
@@ -368,6 +384,8 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
       }
       it->second.waiting.emplace_back(suback, i);
       grant(it->second);
+    } else if (_filters.size() >= _limits.subscriptions) {
+      answer(suback, i, reason::quota_exceeded);
     } else {
       const uint64_t token = _next_token++;
       Held held;
@@ -693,6 +711,7 @@ void Link::close() {
   _subacks.clear();
   // Nothing is written: the client id's register expires.
   if (_claim != 0) _client_ids.release(_claim);
+  if (std::exchange(_seated, false)) _seats.give_back();
   _connection->close();
   if (_announced) announce("disconnected", _end_reason, _end_why.empty() ? "the server closed it" : _end_why);
 }

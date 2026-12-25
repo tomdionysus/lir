@@ -38,6 +38,9 @@
 //     (8443) when given their pair; ws (8080) when given a port.
 //   mqtt.advertise, mqtt.client_certificates (never, optional, required),
 //     mqtt.maximum_packet_size, mqtt.topic_alias_maximum
+//   mqtt.connections, mqtt.subscriptions, mqtt.connect_deadline: the most
+//     clients served at once, the most filters one may hold, and the seconds
+//     a connection has to be accepted.
 //   tls.relaxations.<name>.refuse, for mqtt.certificate, mqtt.groups and
 //     mqtt.client_certificate: refuses classical TLS on mqtts and wss, in the
 //     server's certificate, the key exchange and a client's certificate. Each
