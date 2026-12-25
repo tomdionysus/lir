@@ -85,6 +85,27 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     was in two headers; it stays in `fixtures/real_time.h` (`5bdd1bb`);
   - client-bounds with admin-api, which git does not flag: the client list
     test waited past the deadline for a CONNECT (`62100f8`).
+- In hand (the coordinator, 2026-12-25: carry on with what does not wait):
+  the merged documents, read against the merged code on `feature/one-move`
+  and corrected there. After the last squash merge, `develop` and that branch
+  must differ in nothing but the pins and the plan. Found, not yet corrected:
+  - `LLMS.yaml` says connections and subscriptions are not limited, and that
+    the 4 MiB bound is not held over WebSocket (client-bounds does both);
+    Dagda is missing from `dependencies`, the admin API from `components`;
+  - `docs/contract.md`, section 6: the 4 MiB bound is stated both ways for
+    WebSocket; the SUBACK's wait and "every node has taken the interest" are
+    from before suback-bound; "do not restore a node's state from a backup"
+    is Dagda's fault up to 0.8.x, mended in 0.9.0 (its
+    `docs/guide/restore.md` says where a step by hand is still needed);
+  - `CHANGELOG.md`: check that each branch's change is under Unreleased; it
+    names Dannan 0.15.0 and Dagda 0.8.6 until the repin;
+  - `docs/conformance.md` is made from the tests' names: make it again from
+    the merged tree.
+- Ports: the live nodes drop inbound traffic by default (relayed 2026-12-25).
+  Any new port goes to the coordinator before it is used. The admin
+  listener, 9443, will be one, only where an operator turns it on.
+- Each of the four branches runs alone once on the final pins before its
+  squash merge (the coordinator, 2026-12-25).
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
