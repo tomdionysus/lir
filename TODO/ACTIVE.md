@@ -118,6 +118,12 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     a step-up on (`ui/src/plugin.tsx`). The node's own page offers no Lugh
     sign-on (`ui/src/standalone.tsx`); `admin-api.md`, Tir Admin's contract,
     names nothing in the manifest for one. Not needed for the trial.
+  - The run is scripted, untracked, in `build/ci/trial/`: unpack `lir.tgz` as
+    `lir-src` and `lugh.tgz` as `lugh-src` in a directory of Lir's own on the
+    build node, then `run.sh <jobs>`. It copies the trial set's prefix (its
+    path is the coordinator's, on three nodes), adds Lugh's topics library,
+    which that prefix lacks, then does red, green and the suite. `live.py`
+    runs a node against an issuer of its own on loopback.
   - To run, with `-DLIR_LUGH=ON` (the 0.16.0 builds so far were without it, so
     the MQTT plugin is first compiled there too): red, `lir-node` before the
     change with an issuer it cannot reach answers that issuer's token 401;
