@@ -206,9 +206,13 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     `entry` and `password` have no leading slash. Today `/admin/` is fixed in
     Vite's base, the router's basename, the manifest and the redirects, and
     the page calls `/api/v1/`, `/session` and `/.well-known/` from the root.
-    Asked of the coordinator: what the manifest's addresses resolve against,
-    the manifest's own address or the service's. For the theme: no colour of
-    Lir's own, checked again in both.
+    The rule (Tir Admin's `docs/plugins.md` and `admin-api.md`): the manifest's
+    addresses resolve against its own address less `.well-known/tir-admin.json`,
+    so Lir writes `admin/plugin-<hash>.js` and `session`. The console takes
+    both forms already; Lir drops the slash after the trial, its check and the
+    build in one change, red first. The one exception: `index.html` names its
+    entry from its mount, by Vite's base, so a deep reload finds it. For the
+    theme: no colour of Lir's own, checked again in both.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
