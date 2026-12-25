@@ -79,12 +79,15 @@ Admin plugin.
   built on them. Awaited:
   - Dagda and the coordinator: the agreed design of the division (draft 1 is
     answered), and what it costs many CONNECTs at once;
-  - the coordinator: Dagda's plan says its 0.9.0 now goes onto Dannan 0.16.0
-    (the maintainer's choice, 2026-12-25). Asked whether Lir's one move is then
-    to those two, with the admin plugin in it after gap A. Until answered, the
-    lines below that pair 0.9.0 with Dannan 0.15.0 stand;
   - the maintainer, to be asked with the wills questions: what a cut-off node
     answers a subscription whose retained messages it cannot read.
+
+**The one move is to Dannan 0.16.0 and Dagda 0.9.0** (Decisions, 2026-12-25);
+neither is tagged. `feature/dannan-0.15` is not released on its own. The
+admin plugin merges in that move, after gap A. Before Dannan's tag come its
+lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3. Owed for it: the
+0.16 changes are only on `feature/admin-api`, so `feature/client-bounds`,
+`feature/majority` and `feature/suback-bound` need them, and a run each, first.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
@@ -115,7 +118,7 @@ Admin plugin.
      `end()` in `lir/test/fixtures/queued_commits.h` no longer return it.
      That is on Dannan's develop at `92b859af`, newer than the private prefix
      below, so the branch is not yet built against it;
-   - after Dannan 0.16.0 and a Dagda on it are tagged: the pins, a package
+   - after Dannan 0.16.0 and Dagda 0.9.0 are tagged, and gap A merged: the pins, a package
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
    To run it again: a private prefix of Dannan `e48f8793` and Dagda
@@ -173,8 +176,8 @@ every tag and release and for the standing cluster's upgrade. Hosted CI on
 `develop` was green on both architectures at its last code change (`759e713`).
 
 Merging client ids, client-bounds and
-suback-bound waits on one move: the stack takes Dagda 0.9.0 (not tagged) and
-Dannan 0.15.0 (tagged) together, one way (the coordinator, 2026-12-23).
+suback-bound waits on one move: the stack takes Dagda 0.9.0 and Dannan
+0.16.0 (neither tagged) together, one way (the coordinator, 2026-12-25).
 
 **Dagda 0.9.0 is held until keep-both is gated** (Decisions, 2026-12-24; on
 Dagda's develop at `31dd64440`, no date for the tag). In a
@@ -250,7 +253,7 @@ pinning 0.8.2 is configured with `-DLIR_DAGDA_VERSION=0.8.6`
 2. Dagda 0.9.0: client ids and client-bounds, each with the suite once,
    the 1/100/1000 rows, a red run of each new guarantee test, and the
    squash merges ("Next, in this order" 1 below).
-3. In the same move, Dannan 0.15.0: the slow-peer tests, then suback-bound.
+3. In the same move, Dannan 0.16.0: the slow-peer tests, then suback-bound.
 
 **The Tir Admin plugin comes next** (the maintainer, relayed by the
 coordinator, 2026-12-23: "Your Tir Admin plugin should be higher priority."):
@@ -275,8 +278,8 @@ ahead of Lir's other work off the critical path; the adoption is on it. The desi
   wills, which 0.4.0 is held for; splitting them is the maintainer's to rule.
   Detail: the coordinator's `ACTIVE.md`, Decisions of 2026-12-15, and the
   Tir ML session.
-- 0.3.0, the library release on Dannan 0.15.0 (`liblir-mqtt0.3`,
-  `liblir-client0.3`, `liblir-dev`), not waiting for 0.16 or for wills. The
+- 0.3.0, the library release (`liblir-mqtt0.3`, `liblir-client0.3`,
+  `liblir-dev`), on the one move's Dannan 0.16.0, not waiting for wills. The
   number is settled; the release needs the maintainer's yes, and Dagda 0.9.0's
   move first. Lugh waits for it, and has been sent the number and `391a379` to
   build in its own prefix; a compile error comes back here.
@@ -303,7 +306,7 @@ Dannan 0.15.0 and Dagda's develop `cbe0fbf78`:
 | `feature/majority`, from the adoption | `3b30ce0` | 382 of 382 on Dagda `74d610128`, 2026-12-25 | Dagda 0.9.0 |
 | `feature/suback-bound`, the adoption merged in | `1b3f0aa` | 373 of 373 at `c5bf494`, 2026-12-24 | Dagda 0.9.0, then client-ids merged |
 | `feature/admin-ui` | `d89f6f1` | its screens' checks (`COMPLETED.md`) | goes in with admin-api |
-| `feature/admin-api`, from the adoption, admin-ui and majority | `407d6fa` | 458 of 458 at `7d2bb07`, 2026-12-24; not built since | Dannan 0.16.0 and a Dagda on it |
+| `feature/admin-api`, from the adoption, admin-ui and majority | `407d6fa` | 458 of 458 at `7d2bb07`, 2026-12-24; not built since | Dannan 0.16.0 and Dagda 0.9.0, then majority merged |
 
 Worktrees: `../lir-wt-ids` on `feature/dannan-0.15`, `../lir-wt-bounds` on
 client-bounds, `../lir-wt-clientids` on suback-bound,
@@ -380,9 +383,9 @@ limits are in `docs/conformance.md`.
      then, its version named. Try the installed package.
    - Tell the coordinator, Louhi, AthenaSIP and Lugh.
 5. Adopt the stack's post-quantum move (P0):
-   - On Dannan 0.15.0: merge `feature/suback-bound` once all four of its
+   - On Dannan 0.16.0: merge `feature/suback-bound` once all four of its
      slow-peer tests pass.
-   - On Dannan 0.15.0: build `crypto::openssl::StandardSuite` once in the
+   - On Dannan 0.16.0: build `crypto::openssl::StandardSuite` once in the
      root and pass it to `run_node_program` (`tools/lir_node.cpp`); run
      `dannan-custody upgrade` on each node with the node stopped (it refuses
      a custody already at v2, and DNNREV01 revocations are moved aside
@@ -399,15 +402,16 @@ limits are in `docs/conformance.md`.
      minority (Dannan `a4ef1b9`): check what Lir's status topics say then.
    - The store key: up to Dagda 0.8.2 it is `StorageKey::derive_v1(node.key)`
      (`lir/edge/settings.cpp`, on the branches). Dagda 0.9.0 (the v19
-     prepare, on Dannan 0.15.0) removes `derive_v1`: the root builds the
+     prepare, on Dannan 0.16.0) removes `derive_v1`: the root builds the
      same key from the cluster key loaded with the v1 labels,
      `std::make_shared<const dagda::domain::StorageKey>(v1.derive(dagda::domain::storage_key_label_v1, 32))`,
      and hands it to the node by `shared_ptr` (null is refused);
      `derive_node_local` takes the Suite's `kdf_v1`. After the v20 cut
-     (Dagda 0.10.0, contract 9, `dagda-migrate --to-v20`; Dannan 0.16.0,
-     which drops `derive_local_v1`, is taken only after it) the root derives
+     (Dagda 0.10.0, contract 9, `dagda-migrate --to-v20`) the root derives
      `v2.derive("dagda/storage/2", 32)` and loads no v1 key (Dagda,
-     2026-12-07; Manannan's Decision 46 is the same).
+     2026-12-07; Manannan's Decision 46 is the same). Dagda 0.9.0 still needs
+     Dannan's `derive_local_v1` and `kdf_v1`, which 0.16.0 was to drop: open
+     between those two, so check both here at the repin.
    - Also drop Lir's direct OpenSSL link (`lir/CMakeLists.txt`); no Lir
      source includes OpenSSL.
 6. The IoC findings (Decisions, 2026-12-07), after the mission; any piece
@@ -559,7 +563,7 @@ What Lir needs from others:
 - **Dannan 0.15.0:** the tag. Its simulated clocks now fire a
   `contract::TimeWait` in world time (`efe1126` on `feature/crypto-ports`,
   pushed 2026-12-10, its suite 1599 of 1599). Lir's four slow-peer tests pass
-  with it and the locked simulated clock; they are rerun on the 0.15.0 tag. `sim::Time` and `NodeClock` now take a `World&`
+  with it and the locked simulated clock; they are rerun on the 0.16.0 tag. `sim::Time` and `NodeClock` now take a `World&`
   that is not const.
 - **Dannan 0.15.0 (P0):** the crypto Suite, handshake v3 and custody v2.
   Lir adopts it as in "Next" 5.
@@ -611,7 +615,7 @@ What Lir needs from others:
 - **Dannan 0.16.0:** one advert for a burst of unsubscribes (until then a node
   with very many subscriptions may end by the 30 s bound when it stops), and
   CORS in its HTTP core. It waits on the maintainer's word.
-- **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.15.0), then the
+- **Dagda, later:** 0.9.0 (the v19 prepare, on Dannan 0.16.0), then the
   v20 cut in 0.10.0 (contract 9, SHA-384 ids); the log (D9: QoS 1 and 2) and D1/D2
   placement (sessions), unscheduled.
 - **Lugh:** nothing. 0.8.0 is on apt for both architectures with `lugh-dev`
@@ -629,6 +633,13 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-25, the maintainer, relayed by the coordinator) Dagda 0.9.0 goes
+  onto Dannan 0.16.0, for its fair shares. So Lir's one move is to those two,
+  the 0.15 adoption is not released on its own, and the admin plugin merges in
+  that move after gap A, not after Dagda 0.10.0. The coordinator's word on gap
+  A still follows the 0.9.0 tag and one suite run on the tagged packages.
+  Wills and Lir 0.4.0 still follow Dagda 0.10.0. This replaces 0.15.0 in the
+  library release's decision of 2026-12-23; its number, 0.3.0, stands.
 - 2026-12-25, Lir's own: a node reads each of its register spaces before it
   serves clients, once they are placed, since one that never read a space must
   refuse writes to it; and a will is removed, then published, so a node dying
