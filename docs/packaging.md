@@ -46,7 +46,7 @@ and in CMake `find_package(lir 0.2.0 CONFIG REQUIRED)`, then link
 ## Building
 
 On Debian trixie, natively for the machine's architecture, from a git
-checkout, with Dannan's `libdannan-dev` installed:
+checkout, with Dannan's `libdannan-dev` and Dagda's `libdagda-dev` installed:
 
 ```sh
 sudo apt install dpkg-dev

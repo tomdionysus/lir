@@ -68,8 +68,7 @@ project:
         one node, and never replayed, so a node's death or a split loses what
         was on its way. docs/contract.md, section 6, says exactly what holds.
       - >-
-        Connections and subscriptions are not limited yet. The tests run
-        clusters of one to five simulated nodes.
+        The tests run clusters of one to five simulated nodes.
 
 stack:
   name: The Tir stack
@@ -178,7 +177,13 @@ interfaces:
       - name: Waiting unread
         value: 4
         unit: MiB
-        description: A client with more than this waiting for it is disconnected. Not held to over WebSocket yet.
+        description: A client with more than this waiting for it is disconnected, over every transport.
+      - name: Connections
+        value: 10000
+        description: The default for one node, over all its listeners. The node's settings can change it.
+      - name: Subscriptions
+        value: 1000
+        description: The default number of topic filters one client may hold. The node's settings can change it.
     specification:
       path: docs/contract.md
       authority: normative
@@ -390,6 +395,12 @@ dependencies:
     description: >-
       Cluster membership, delivery between nodes, listeners, TLS and logging.
       It brings Boost, OpenSSL and the YAML parser with it.
+  - name: Dagda
+    kind: project
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/dagda
+    description: Keeps the broker's retained messages and the client ids in use. The two libraries do not need it.
   - name: Lugh
     kind: project
     relationship: optional
@@ -422,6 +433,14 @@ components:
     description: Renders the cluster's views from Dannan's roster.
     path: lir/system/
     interfaces: [System topics]
+  - name: Admin
+    description: The admin API's routes over the cluster's nodes, clients and retained messages.
+    path: lir/admin/
+    interfaces: [Admin API]
+  - name: Admin page
+    description: The screens that use the admin API, as a page of the node's own or inside the Tir Admin console.
+    path: ui/
+    interfaces: [Admin API]
   - name: Contract
     description: The interfaces other systems build against.
     path: lir/contract/

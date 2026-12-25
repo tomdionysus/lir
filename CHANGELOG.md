@@ -12,6 +12,14 @@
 - Retained messages and client ids are asked to be held by a majority of the
   cluster's members, those down or cut off included until they are retired. A node cut off from the others still takes both, and logs
   that they are kept and not yet safe, and when they are.
+- One connection is served per client id across the cluster: a second CONNECT
+  with it, on any node, ends the first. The ids in use are kept in Dagda's
+  register space `lir/clients` (`client_ids.*`, `lir-node(1)`).
+- Limits on what clients can take from a node: `mqtt.connections` (10000),
+  `mqtt.subscriptions` (1000 a client) and `mqtt.connect_deadline` (10 s). A
+  slow reader is closed at 4 MiB waiting over WebSocket too.
+- A SUBACK waits at most 1 s for any one node that does not answer, and goes
+  without it, where it waited 5 s and refused the filter.
 - The node's key custody can be loaded from a systemd credential.
 - Built on Dannan 0.15.0: the cluster's handshake, identities and TLS are
   post-quantum. `mqtts` and `wss` prefer X25519MLKEM768 and ML-DSA-65, and

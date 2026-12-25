@@ -140,7 +140,9 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   way when a node dies is lost, and during a split each side serves its own
   clients. Once a SUBACK grants a filter, every node known as a member has
   taken the interest, so a publish made after it on any of them is sent to
-  that subscriber's node.
+  that subscriber's node. The exception is a node too slow to answer within
+  1 s: a publish made there is sent once the interest reaches it, by its next
+  heartbeat at the latest.
 - **A write no majority holds yet.** A retained message and a client id's
   claim are each asked to be held by a majority of the cluster's members,
   those down or cut off included until an operator retires them; so in a
@@ -165,9 +167,11 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
     CONNACK 0x89, Server busy (3.1.1: return code 3), at once. Trying again
     later is right. One that waits 5 s for its turn, or whose commit does not
     finish in another 5 s, is told 0x88, Server unavailable (return code 3);
-  - bytes waiting for a slow reader over TCP or TLS, 4 MiB; past it the
-    connection is closed. Over WebSocket there is no such bound yet;
-  - a SUBACK waits up to 5 s for the other nodes, then refuses the filter;
+  - bytes waiting for a slow reader, 4 MiB over every transport; past it the
+    connection is closed;
+  - a SUBACK waits up to 5 s for the other nodes, and at most 1 s for any one
+    that was sent the interest and has not answered, which it then goes
+    without. A filter that could not be sent to a node in time is refused;
   - it then waits for the first of the filter's retained messages to be read,
     a page of them tried 3 times, 500 ms apart, each call into the store
     within 5 s. If they cannot be read it refuses the filter, and the
@@ -175,19 +179,17 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
     closed, with a reason in 5.0. MQTT 3.1 has no refusal, so there the
     connection is closed either way.
 
-  **Do not restore a node's state from a backup.** Two faults of Dagda's, in
-  every version up to 0.8.5, allow the following, and nothing refuses it or
-  warns. A fix is planned for 0.8.6.
-  - Retained messages the restored node then accepts and acknowledges can be
-    lost, as can a client id's claim, so a takeover can be missed: the node
-    numbers its writes as it did before, and the others have seen those
-    numbers. What the other nodes acknowledged can go too, at every node,
-    when the restored node lost fewer writes than it has made since. If a
-    node must be restored, put an empty file named `author-chain-broken` in
-    each space's directory under the store's `heads/` before its first start.
+  **Restoring a node's state from a backup** is Dagda's guide's subject
+  (`docs/guide/restore.md` there). Two things can still go wrong:
+  - A node whose files show that they were copied back loses no commits. A
+    file system snapshot, a whole machine put back, and a backup from before
+    Dagda 0.9.0 do not show it. Retained messages and client id claims can
+    then be lost, on every node, unless an empty file named
+    `author-chain-broken` is put in each space's directory under the store's
+    `heads/` before the node's first start.
   - A retained message cleared more than 30 days ago can come back, if the
-    node holds writes the others never saw. A node that was off that long can
-    do this too.
+    node holds writes the others never saw. A node that was off, or cut off,
+    that long can do this too.
 
   A plain restart does neither. A node that has lost its state starts empty.
 

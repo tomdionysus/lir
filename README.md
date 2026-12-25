@@ -40,7 +40,7 @@ and who may use them, is [`docs/admin.md`](docs/admin.md). Changes per release a
 
 ## Installing
 
-Lir is packaged for Debian 13 (trixie), on arm64, in the
+Lir is packaged for Debian 13 (trixie), on arm64 and amd64, in the
 tomcully.com apt repository:
 
 - `liblir-mqtt0.2`: the shared library `lir::mqtt`;
@@ -111,8 +111,8 @@ broker kept no session. The contract is `lir/client/client.h`.
 ## Building from source
 
 On Linux (Debian trixie), with g++ or clang++, CMake, Ninja, Dannan's
-`libdannan-dev` (which brings the stack's Boost, OpenSSL and yaml-cpp) and
-GoogleTest:
+`libdannan-dev` (which brings the stack's Boost, OpenSSL and yaml-cpp),
+Dagda's `libdagda-dev` and GoogleTest:
 
 ```sh
 cmake -S . -B build -G Ninja -DLIR_BUILD_TESTING=ON
@@ -120,8 +120,9 @@ cmake --build build
 ./build/lir_tests
 ```
 
-Dannan is linked, never copied in: `find_package(dannan <pin> CONFIG)`
-finds the installed `libdannan-dev`, or a prefix on `CMAKE_PREFIX_PATH`.
+Dannan and Dagda are linked, never copied in: `find_package` finds the
+installed packages, or a prefix on `CMAKE_PREFIX_PATH`. The two libraries
+alone (`-DLIR_BUILD_SERVER=OFF`) need no Dagda.
 The tests need the mosquitto command-line clients and the `openssl`
 command. `tools/ci.sh <step>` runs each CI step, sanitizers and fuzzing
 included.
