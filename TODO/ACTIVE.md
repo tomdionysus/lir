@@ -222,7 +222,7 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     With Tir Admin for the design, from Lir: how a served page learns its base (Dannan's
     `StaticSite` serves it unchanged), a catch-all at the root against the
     kit's 404 under `/api/`, and one browser runner for every project.
-  - The design is accepted (2026-12-25): `../tir-admin/build/designs/admin-base.md`
+  - The design is accepted (2026-12-25): `../tir-admin/docs/admin-base.md`
     is the one reference; read it before any admin work. Order: after the
     trial, the library, then Dannan's part in 0.17.0, then Lir's admin. So
     the branch is split (Decisions): the API alone in the move to Dannan
