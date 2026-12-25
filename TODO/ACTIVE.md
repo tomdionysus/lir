@@ -158,11 +158,20 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   coordinator's answers the same evening, which the maintainer may overrule:
   - The standalone page is the plugin's host: it signs on, then calls the
     plugin's own `mount(root, host)`. Tir Admin writes that one host in
-    `tir-admin-ui` (sign-on by password, configured token and Lugh; account;
-    sign-out; the frame), and every project uses it. Lugh on the page comes
-    with it and may follow the first release.
+    `tir-admin-ui` (sign-on by password, or by Lugh where issuers are
+    configured; account; sign-out; the frame), and every project uses it.
+    Lugh on the page comes with it and may follow the first release.
+  - **No token field on any page** (the maintainer's rule of 2026-12-13:
+    "Nobody signs in by pasting a token"). Configured tokens are for programs
+    calling the API. Lir's form in `ui/src/standalone.tsx` has such a field:
+    it must be gone before `feature/admin-api` merges, with the docs that
+    describe it. A node with tokens and no passwords is administered through
+    the console, or is given a password.
   - Console origins and issuer URLs may be configured; an app is never chosen
-    by `Host`; a sign-in's `Origin` must be `https://` and the `Host`, any name.
+    by `Host`. A route that sets or reads a cookie takes only the `Origin`
+    `https://` and the `Host`, any name; one that returns a bearer token and
+    sets no cookie, as the kit's `POST /session` does, takes its own origin or
+    a configured one.
   - Lir's to do on `feature/admin-api` after the trial build, tests first: one
     function that builds the tree `ui/src/main.tsx` and `ui/src/plugin.tsx`
     draw; times through the library's `when`.
@@ -172,6 +181,8 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     has sent Tir Admin the list; Lir sends none.
   - Dannan's, asked by the coordinator: a password session is known only to
     the node that gave it, so a name any node answers breaks that sign-on.
+    Dannan proposes sealed sessions any member can verify, for 0.17.0, if the
+    maintainer agrees.
   - With the maintainer: a path prefix or host names only (recommended: host
     names only); a light theme or dark only; the web standard's amendment.
 - Next: the last build before the tags must be on Dannan `92b859af` or
