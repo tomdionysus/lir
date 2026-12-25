@@ -193,26 +193,35 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     the node that gave it, so a name any node answers breaks that sign-on.
     Dannan proposes sealed sessions any member can verify, for 0.17.0, if the
     maintainer agrees.
-  - The maintainer's answers, relayed 2026-12-25. Path prefix, the later answer
-    replacing the first: "No, drop path. Just domain. But - write in such a way
-    as the resulting SPA does not assume it's under the root (relative links
-    etc)". An admin is served at the root of its own host name, and a plain
-    root-relative "/x" anywhere in the page is a fault. Theme: "Dark and
-    light", in `tir-admin-ui`. The web standard's amendment is the
-    coordinator's to draft.
-  - Lir's share, with the shared host and the library's address helpers, tests
-    first: assets resolve against the script's own address; calls are built
-    from `host.apiBase`; links go through the router's base; the manifest's
-    `entry` and `password` have no leading slash. Today `/admin/` is fixed in
-    Vite's base, the router's basename, the manifest and the redirects, and
-    the page calls `/api/v1/`, `/session` and `/.well-known/` from the root.
-    The rule (Tir Admin's `docs/plugins.md` and `admin-api.md`): the manifest's
-    addresses resolve against its own address less `.well-known/tir-admin.json`,
-    so Lir writes `admin/plugin-<hash>.js` and `session`. The console takes
-    both forms already; Lir drops the slash after the trial, its check and the
-    build in one change, red first. The one exception: `index.html` names its
-    entry from its mount, by Vite's base, so a deep reload finds it. For the
-    theme: no colour of Lir's own, checked again in both.
+  - The maintainer's ruling on routing, relayed 2026-12-25, which replaces the
+    earlier answers on paths: "Routing for admin interfaces: Proper grown up
+    RESTful paths, no amateur-hour hash or query routing, real paths, path base
+    injection (that's what the admin shell is for), refreshes work properly,
+    hard linking works properly. No exceptions." The coordinator withdrew the
+    rule on the manifest's base and the exception for `index.html`. The rule:
+    real paths only; the shell is given its base and hands it to the plugin
+    (`host.basePath`), and every link, asset and API address is built on what
+    is handed over, the shell's own page included; any path under the base
+    answers the shell page, and an unknown screen is a not-found screen.
+  - Its gate: `tir-admin-ui`'s source check, and three browser tests of the
+    built admin under a base that is not "/": a hard link to a deep screen, a
+    refresh on one, and a link inside the admin, each red first. Admin work
+    does not merge, ship or get a tag without both. Tir Admin and the library
+    bring the coordinator one design for how the shell gets its base and for
+    the manifest's form; nothing is built before that, and nothing changes
+    during the trial.
+  - Lir's gaps, sent 2026-12-25; the plan waits on the coordinator's
+    acceptance and on that design. Fixed paths: the page router's base
+    (`ui/src/main.tsx`), Vite's base and the manifest (`ui/vite.config.ts`),
+    `ui/index.html`, the prefix, sign-on path and redirects
+    (`lir/edge/admin.cpp`), the API paths where the page's base is empty
+    (`ui/src/api.ts`), and the sections' "/nodes" form (`ui/src/screens.tsx`).
+    Hard links answer only under `/admin/`. No browser test and no runner.
+    Asked for the design: how a served page learns its base (Dannan's
+    `StaticSite` serves it unchanged), a catch-all at the root against the
+    kit's 404 under `/api/`, and one browser runner for every project.
+  - Theme: "Dark and light", in `tir-admin-ui`; no colour of Lir's own, checked
+    in both. The web standard's amendment is the coordinator's to draft.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
