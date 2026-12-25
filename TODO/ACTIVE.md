@@ -67,7 +67,12 @@ Admin plugin.
   The operator's guide (`docs/admin.md` on the branch) is written, linked and
   in LLMS.yaml, which passes its schema. A limit it states: a `not_yet_safe`
   count falls at the node's next write that a majority holds, not at the heal,
-  since Dagda's contract tells a host nothing sooner; asked of Dagda.
+  since Dagda's contract tells a host nothing sooner. Dagda has it in its plan
+  (2026-12-25), not in 0.9.0 and with no version agreed: per register space,
+  this node's commits not known to be held by a majority, "not known" after a
+  restart until the members are asked. Then Lir's counts read it, and `null`
+  covers "not known". Until then no dummy commit, and no count cleared from
+  Dagda's `head_holders` status, which is only a hint.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
