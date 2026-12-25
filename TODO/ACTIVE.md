@@ -62,12 +62,12 @@ In short (the maintainer, 2026-11-19 and 20):
      the API's scopes, `lir:read`, `lir:admin` and `lir:<area>.write`, which
      are the names Lir uses. They need an `api` application registered at Lugh
      with `scope_prefix` `lir`: for the operator's guide when this is written;
-   - at the Dannan 0.16.0 repin, `contract::Schedule` returns a
-     `contract::Cancel` and so does `Context::after`. Lir provides no
-     schedule and calls no `Context::after`: `Link::after` is its own, over
-     `Time::after` (read 2026-12-25). If `Time::after` ever returns a value,
-     the `return ...after(` in `queued_commits.h` and `client_ids.cpp` need
-     changing;
+   - at the Dannan 0.16.0 repin, `dannan::Time::after` returns a
+     `contract::Cancel` (confirmed by Dannan, 2026-12-25). Two lines stop
+     compiling and drop their `return` for a statement of its own:
+     `ClientIds`'s `check_next` retry (`lir/broker/client_ids.cpp`) and
+     `end()` in `lir/test/fixtures/queued_commits.h`. Lir's other timers
+     discard the result and compile unchanged. Lir provides no schedule;
    - after Dannan 0.16.0 and a Dagda on it are tagged: the pins, a package
      build (none is made on an untagged pin), the merge, and its first hosted
      CI run.
