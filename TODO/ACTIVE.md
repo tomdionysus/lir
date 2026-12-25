@@ -193,16 +193,22 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     the node that gave it, so a name any node answers breaks that sign-on.
     Dannan proposes sealed sessions any member can verify, for 0.17.0, if the
     maintainer agrees.
-  - The maintainer's answers, relayed 2026-12-25. Path prefix: "run-time base
-    path handling and that should be in the common lib": the admin works under
-    any prefix as well as at a host name's root. Theme: "Dark and light", in
-    `tir-admin-ui`. The web standard's amendment is the coordinator's to draft.
-  - Lir's share of the prefix, once a `tir-admin-ui` tag finds the base path at
-    run time, tests first: `/admin/` goes from Vite's base, the router's
-    basename, the manifest's `entry` and the redirects (`lir/edge/admin.cpp`),
-    and the page's calls to `/api/v1/`, `/session` and `/.well-known/` are
-    built from the base. For the theme: no colour of Lir's own, checked again
-    in both.
+  - The maintainer's answers, relayed 2026-12-25. Path prefix, the later answer
+    replacing the first: "No, drop path. Just domain. But - write in such a way
+    as the resulting SPA does not assume it's under the root (relative links
+    etc)". An admin is served at the root of its own host name, and a plain
+    root-relative "/x" anywhere in the page is a fault. Theme: "Dark and
+    light", in `tir-admin-ui`. The web standard's amendment is the
+    coordinator's to draft.
+  - Lir's share, with the shared host and the library's address helpers, tests
+    first: assets resolve against the script's own address; calls are built
+    from `host.apiBase`; links go through the router's base; the manifest's
+    `entry` and `password` have no leading slash. Today `/admin/` is fixed in
+    Vite's base, the router's basename, the manifest and the redirects, and
+    the page calls `/api/v1/`, `/session` and `/.well-known/` from the root.
+    Asked of the coordinator: what the manifest's addresses resolve against,
+    the manifest's own address or the service's. For the theme: no colour of
+    Lir's own, checked again in both.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
