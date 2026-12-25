@@ -104,8 +104,8 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   (`../lir-wt-api`), then merged into `feature/one-move`. The trial set:
   Dannan `c5f15a453` (13 commits before `92b859af`, so this is not the
   last build below), Dagda "trial-160" (`017b76403`, a local trial merge of
-  another session's), Lugh's client `d71d9ad`, whose code is that of
-  `2c3dfcc` (`feature/admin-verifier`; only the documents differ; its guide is
+  another session's). Lugh's client and topics are built from `902ce5f`, not
+  the set's `d71d9ad`, over Lir's own copy (`feature/admin-verifier`; its guide is
   `docs/admin-verifier.md` there).
   - Written in `../lir-wt-api`, not yet compiled or committed: the verifier as
     the last entry of the root's `FirstOf`, on whenever `lugh.issuers` is set,
@@ -114,6 +114,12 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     `lugh.certificate` and `lugh.groups`; two tests of the listener with
     tokens signed as Lugh's (`EdgeAdminLugh`), one of the settings; and the
     documents.
+  - Also written there, 2026-12-25: `lir-node` destroyed its `RelyingParty`
+    after `run_node_program` had returned and its io context was gone, against
+    that class's contract (read, never seen to crash; `develop` has it too).
+    It is now stopped and destroyed in an `on_stop` step, safe only with the
+    mend in `902ce5f`: no release of Lir takes an older client. The party has
+    the node's log. `live.py` stops a node with a fetch under way.
   - The console's module needs no change: it sends the host's token and passes
     a step-up on (`ui/src/plugin.tsx`). The node's own page offers no Lugh
     sign-on (`ui/src/standalone.tsx`); `admin-api.md`, Tir Admin's contract,
@@ -126,8 +132,8 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     runs a node against an issuer of its own on loopback.
   - The trial node's place, registered with the coordinator for the trial only,
     loopback all three: the admin API 18477, MQTT 18478, the cluster 18479.
-    Check they are free before a start. Lugh's topics library is built from
-    the commit of the set's client, `d71d9ad`; say so in the report.
+    Check they are free before a start. Say in the
+    report that client and topics are both of `902ce5f`.
   - The trial's front is approved and running: an ML-DSA-65 certificate of a
     private ML-DSA-65 authority, over X25519MLKEM768. The trial node sets both
     refusals (`tls.relaxations.lugh.certificate`, `.groups`); its settings are
