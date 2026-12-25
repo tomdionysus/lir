@@ -74,13 +74,16 @@ Admin plugin.
   covers "not known". Until then no dummy commit, and no count cleared from
   Dagda's `head_holders` status, which is only a hint.
 
-- Dagda's draft of placed register spaces (0.10.0) is answered; what each side
-  said is in [`2026-12-10-wills.md`](2026-12-10-wills.md). Two answers are
-  awaited, and nothing is built on the draft:
-  - Dagda: whether a cut-off node with an empty cache can still take a write;
-  - the coordinator: whether the store divides a large key set (client ids,
-    retained messages), whose work that is, and in 0.10.0 or after. Lir does
-    not hash keys over spaces of its own: that is placement.
+- Dagda's drafts 1 and 2 of placed register spaces (0.10.0) are answered; what
+  each side said is in [`2026-12-10-wills.md`](2026-12-10-wills.md). Nothing is
+  built on them. Awaited:
+  - Dagda: that a commit's reported version survives the hand-over;
+  - the coordinator: whether the store's division of a large key set (client
+    ids, retained messages) comes before Lir's first broker release, or after
+    it with a conversion. Lir does not hash keys over spaces of its own: that
+    is placement;
+  - the maintainer, to be asked with the wills questions: what a cut-off node
+    answers a subscription whose retained messages it cannot read.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
