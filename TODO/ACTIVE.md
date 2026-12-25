@@ -124,6 +124,13 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     path is the coordinator's, on three nodes), adds Lugh's topics library,
     which that prefix lacks, then does red, green and the suite. `live.py`
     runs a node against an issuer of its own on loopback.
+  - The trial node's place, registered with the coordinator for the trial only,
+    loopback all three: the admin API 18477, MQTT 18478, the cluster 18479.
+    Check they are free before a start. Lugh's topics library is built from
+    the commit of the set's client, `d71d9ad`; say so in the report.
+  - Tir Admin proposes a private ML-DSA-65 authority for every service of the
+    trial, not yet approved; `live.py` runs that case, with everything
+    classical refused. Tir Admin has the settings and scopes, from the code.
   - To run, with `-DLIR_LUGH=ON` (the 0.16.0 builds so far were without it, so
     the MQTT plugin is first compiled there too): red, `lir-node` before the
     change with an issuer it cannot reach answers that issuer's token 401;
