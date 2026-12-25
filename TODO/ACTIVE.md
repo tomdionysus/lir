@@ -97,6 +97,34 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   listener, 9443, will be one, only where an operator turns it on.
 - Each of the four branches runs alone once on the final pins before its
   squash merge (the coordinator, 2026-12-25).
+- **In hand: Lugh's sign-on for the Tir Admin trial** (2026-12-25, relayed by
+  the coordinator: the maintainer chose a trial on three build nodes, that
+  evening or the next day; Aonbharr serves the console, Lugh signs people on,
+  the plugins are mounted; untagged, nothing live). On `feature/admin-api`
+  (`../lir-wt-api`), then merged into `feature/one-move`. The trial set:
+  Dannan `c5f15a453` (13 commits before `92b859af`, so this is not the
+  last build below), Dagda "trial-160" (no such branch or tag in its
+  repository: the coordinator is asked where it is), Lugh's client `d71d9ad`
+  with the verifier `2c3dfcc` (`feature/admin-verifier`; its guide is
+  `docs/admin-verifier.md` there).
+  - Read so far, nothing written. The verifier is
+    `lugh::client::AdminVerifier(party.verifier(), "lir")`. It goes into the
+    `FirstOf` in `tools/lir_node.cpp` after the configured tokens, with no
+    prefix, whenever `lugh.issuers` is set: no setting is added, as the
+    service's name is the audience, whatever `lugh.audience` is.
+  - `RelyingParty` in that Lugh takes `Settings::tls` and an `Environment` as
+    well, so the plugin does not compile against it until that call is
+    changed.
+  - The console's module needs no change: it sends the host's token and passes
+    a step-up on (`ui/src/plugin.tsx`). The node's own page offers no Lugh
+    sign-on (`ui/src/standalone.tsx`); `admin-api.md`, Tir Admin's contract,
+    names nothing in the manifest for one. Not needed for the trial.
+  - Red first: `lir-node` with an issuer it cannot reach answers a token of
+    that issuer 401 before the change and 503 after; then a real Lugh on the
+    trial set, a token with `lir:read` answered 200, and one without 403.
+  - Then `docs/admin.md` ("People: Lugh", "In the Tir Admin console"),
+    `docs/man/lir-node.1`, `CHANGELOG.md` and `LLMS.yaml`; the report goes to
+    the Tir Admin session, to be mounted.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
