@@ -11,6 +11,19 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-25: the merged documents, corrected
+
+On `feature/one-move` (`f7afd6f`), documents only; no code changed, so no suite
+was run. `LLMS.yaml`: the connection and subscription limits, the 4 MiB bound
+over every transport, Dagda as a dependency, the admin API and its page as
+components; valid against the format's v1 schema (0 errors) and every one of
+its 53 paths exists. `docs/contract.md`: one statement of the 4 MiB bound,
+the SUBACK's 1 s for any one node and what a slow node means for a publish,
+and restoring from a backup as Dagda 0.9.0 has it. `CHANGELOG.md`: client id
+claims, the new limits and the SUBACK's bound. `README.md` and
+`docs/packaging.md`: Dagda to build, amd64. `docs/conformance.md`, made again
+from the merged tests, came out the same.
+
 ## 2026-12-25: every waiting branch merged together, on `feature/one-move`
 
 A trial of the one move: `feature/majority`, `feature/client-bounds`,
