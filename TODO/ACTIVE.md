@@ -236,9 +236,18 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     runs the library's `checkRouting` on Playwright Test 1.66.1.
   - Theme: "Dark and light", in `tir-admin-ui`; no colour of Lir's own, checked
     in both. The web standard's amendment is the coordinator's to draft.
-- Next: the last build before the tags must be on Dannan `92b859af` or
-  later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
-  names that Dagda commit when it lands (2026-12-25).
+- Next, after the trial build: `feature/one-move` built, and the suite once, on
+  Dagda `6c77b6dac` (`feature/dannan-0160`, named by the coordinator 2026-12-25)
+  and Dannan `2cede831`, which contains `92b859af` (`contract::Cancel`). A
+  branch commit: a private prefix, or the read-only shared install Dagda will
+  post on the board; nothing merges on it. These are not the final pins: it
+  lacks `88cefefc3` (an unfounded register space can read as finished and
+  empty; `at.generation` 1 or 0 is the sign) and `5f0d17deb` (a converged read
+  does not name the members it did not hear), which come with 0.9.0 and touch
+  gap A's reads. So the four branches run alone at the tags, not now; the
+  coordinator is told. Read against Lir's code: it passes no `Schedule` of its
+  own, and `tools/ci.sh` builds with `-Werror`, so a callback with a missing
+  return does not build.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
