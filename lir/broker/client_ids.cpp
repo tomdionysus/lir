@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "dannan/identity/random_id.h"
+#include "lir/broker/majority.h"
 
 namespace lir::broker {
 
@@ -140,12 +141,13 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     committing = true;
     auto self = shared_from_this();
     commit(*space, std::move(ops), limits.commit, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) {
-      if (!evidence.mutation.finished) self->logger.warn(std::to_string(batch.size()) + " client ids were not claimed: " + evidence.mutation.why);
+      const bool stood = self->stood(evidence, batch.size());
+      if (!stood) self->logger.warn(std::to_string(batch.size()) + " client ids were not claimed: " + evidence.mutation.why);
       for (const auto& [client_id, claim] : batch) {
         const auto& [token, done] = claim;
         const auto it = self->connections.find(token);
         if (it == self->connections.end()) continue;  // released meanwhile
-        if (!evidence.mutation.finished) {
+        if (!stood) {
           self->refuse(token, done, evidence.mutation.why);
           continue;
         }
@@ -156,9 +158,25 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
         // have reached it yet.
         if (it->second.questioned) self->apply(token, std::exchange(it->second.seen, std::nullopt));
       }
-      if (evidence.mutation.finished) self->claimed += batch.size();
+      if (stood) self->claimed += batch.size();
       self->commit_ended(true);
     });
+  }
+
+  // Whether a commit of `puts` stands on this node; says when what it keeps
+  // stops being safe, and when it is again.
+  bool stood(const dagda::RegisterEvidence& evidence, size_t puts) {
+    switch (safety.ended(evidence, puts)) {
+      case NotYetSafe::Turned::unsafe:
+        logger.warn("client ids are claimed on this node and not yet safe: " + evidence.mutation.why);
+        break;
+      case NotYetSafe::Turned::safe:
+        logger.info("the client ids claimed on this node are safe: a majority holds them");
+        break;
+      case NotYetSafe::Turned::no:
+        break;
+    }
+    return stands(evidence.mutation);
   }
 
   void refuse(uint64_t token, std::function<void(Claim)> done, std::string why) {
@@ -233,7 +251,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     auto self = shared_from_this();
     commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id](dagda::RegisterEvidence evidence) {
       if (evidence.conflict) return self->apply(token, evidence.found);
-      if (!evidence.mutation.finished) return self->logger.warn("client id " + client_id + " was not claimed again: " + evidence.mutation.why);
+      if (!self->stood(evidence, 1)) return self->logger.warn("client id " + client_id + " was not claimed again: " + evidence.mutation.why);
       auto it = self->connections.find(token);
       if (it == self->connections.end()) return;
       if (const auto written = evidence.written.find(client_id); written != evidence.written.end()) it->second.version = written->second;
@@ -382,7 +400,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
         } else {
           self->logger.warn("the client ids' refresh conflicted on a key it did not write: " + *evidence.conflict);
         }
-      } else if (!evidence.mutation.finished) {
+      } else if (!self->stood(evidence, batch.size())) {
         self->logger.warn(std::to_string(batch.size()) + " client ids were not refreshed: " + evidence.mutation.why);
       } else {
         ++self->refreshed;
@@ -425,6 +443,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   std::atomic<uint64_t> claimed{0};
   std::atomic<uint64_t> taken{0};
   std::atomic<uint64_t> refreshed{0};
+  NotYetSafe safety;
 
   // The watch, which the destructor withdraws.
   std::mutex mutex;
@@ -455,7 +474,7 @@ ClientIdSpace::~ClientIdSpace() {
 
 void ClientIdSpace::open(std::function<void(dagda::SpaceOpened)> done) {
   auto inner = _inner;
-  inner->store.registers().open(std::string(client_id_space), dagda::Context::Registers::defaults(), inner->limits.deadline, inner->strand,
+  inner->store.registers().open(std::string(client_id_space), majority_registers(), inner->limits.deadline, inner->strand,
                                 [inner, done = std::move(done)](dagda::SpaceOpened opened) {
                                   if (!opened.opened) {
                                     inner->logger.error("the client ids' space did not open: " + opened.why);
@@ -498,5 +517,6 @@ void ClientIdSpace::release(uint64_t token) {
 uint64_t ClientIdSpace::claimed() const noexcept { return _inner->claimed.load(); }
 uint64_t ClientIdSpace::taken() const noexcept { return _inner->taken.load(); }
 uint64_t ClientIdSpace::refreshed() const noexcept { return _inner->refreshed.load(); }
+uint64_t ClientIdSpace::not_yet_safe() const noexcept { return _inner->safety.unsafe(); }
 
 }  // namespace lir::broker

@@ -125,6 +125,19 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
   clients. Once a SUBACK grants a filter, every node known as a member has
   taken the interest, so a publish made after it on any of them is sent to
   that subscriber's node.
+- **A write no majority holds yet.** A retained message and a client id's
+  claim are each asked to be held by a majority of the cluster's members,
+  those down or cut off included until an operator retires them; so in a
+  cluster of two, neither is safe while one node is away. On a node cut off from the others they are taken
+  all the same: the message is kept and served there, and the CONNECT is
+  accepted. Neither is safe until the others have it: if that node is lost
+  for good first, so is the write. The node's log says when it starts to
+  keep such writes and when they are safe; no client is told, and a node
+  restarted in between does not say it again. After the
+  split the others fetch them, the later retained message stands, and the
+  later claim of a client id ends the earlier connection. A retained
+  payload past 64 KiB is safe when its message is and a majority of the
+  nodes that are to keep the payload have it.
 - **Limits.** Each is told to the client where MQTT has a way to tell it:
   - a packet from a client, 1 MiB (`mqtt.maximum_packet_size`);
   - topic aliases on a connection, 64 (`mqtt.topic_alias_maximum`);

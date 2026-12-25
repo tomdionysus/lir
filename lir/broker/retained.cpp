@@ -21,6 +21,7 @@
 #include "dannan/identity/node_id.h"
 #include "dannan/net/codec.h"
 #include "lir/broker/delivery.h"
+#include "lir/broker/majority.h"
 #include "lir/mqtt/topic.h"
 #include "lir/mqtt/wire.h"
 
@@ -168,11 +169,14 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     auto self = shared_from_this();
     try {
       store.objects().write(write.publish.payload, dagda::WriteOptions{}, limits.deadline, strand, [self, topic](dagda::WriteEvidence evidence) {
-        if (!evidence.met) return self->finish(topic, false, "its payload's object was not written");
+        // With fewer copies than asked it stands here, as the register does,
+        // and Dagda owes the rest.
+        if (evidence.acknowledged() == 0) return self->finish(topic, false, "its payload's object was not written");
+        const auto uncopied = evidence.met ? std::nullopt : std::optional(evidence.id);
         auto& pending = self->queues.at(topic).front();
         try {
           auto value = encode_retained(without_payload(pending.publish), pending.publisher);
-          self->commit(topic, {dagda::heads::RegisterOp::put(topic, std::move(value), {evidence.id}, pending.expires_ns)});
+          self->commit(topic, {dagda::heads::RegisterOp::put(topic, std::move(value), {evidence.id}, pending.expires_ns)}, uncopied);
         } catch (const std::invalid_argument& error) {
           self->finish(topic, false, error.what());
         }
@@ -184,10 +188,73 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     }
   }
 
-  void commit(const std::string& topic, std::vector<dagda::heads::RegisterOp> ops) {
+  // `uncopied` is the payload's object, when it has fewer copies than asked.
+  void commit(const std::string& topic, std::vector<dagda::heads::RegisterOp> ops, std::optional<dagda::ObjectId> uncopied = std::nullopt) {
     auto self = shared_from_this();
-    store.registers().commit(*space, std::move(ops), limits.deadline, strand,
-                             [self, topic](dagda::RegisterEvidence evidence) { self->finish(topic, evidence.mutation.finished, evidence.mutation.why); });
+    store.registers().commit(*space, std::move(ops), limits.deadline, strand, [self, topic, uncopied](dagda::RegisterEvidence evidence) {
+      switch (self->safety.ended(evidence, 1)) {
+        case NotYetSafe::Turned::unsafe:
+          self->logger.warn("retained messages are kept on this node and not yet safe: " + evidence.mutation.why);
+          break;
+        case NotYetSafe::Turned::safe:
+          self->logger.info("the retained messages kept on this node are safe: a majority holds them");
+          break;
+        case NotYetSafe::Turned::no:
+          break;
+      }
+      if (stands(evidence.mutation)) self->owe(topic, uncopied);
+      self->finish(topic, stands(evidence.mutation), evidence.mutation.why);
+    });
+  }
+
+  // The topic's message now names `object`, short of its copies, or nothing
+  // that is; what it named before is no longer kept.
+  void owe(const std::string& topic, const std::optional<dagda::ObjectId>& object) {
+    if (!object) return settle(topic);
+    if (owed.empty()) logger.warn("large retained messages are kept on this node and not yet safe: their payloads are short of their copies");
+    owed.insert_or_assign(topic, *object);
+    owed_count = owed.size();
+    if (!counting) count_later();
+  }
+
+  void settle(const std::string& topic) {
+    if (owed.erase(topic) == 0) return;
+    owed_count = owed.size();
+    if (owed.empty()) logger.info("no large retained message kept on this node is short of its copies any more");
+  }
+
+  // While any object is owed copies, Dagda is asked of each in turn, and again
+  // after the delay: its count holds for a split of any length, where a
+  // write's ticket is forgotten.
+  void count_later() {
+    counting = true;
+    std::weak_ptr<Inner> weak = weak_from_this();
+    time.after(limits.copies_delay, [weak] {
+      auto self = weak.lock();
+      if (!self) return;
+      boost::asio::post(self->strand, [self] { self->count_after(""); });
+    });
+  }
+
+  void count_after(const std::string& last) {
+    const auto it = owed.upper_bound(last);
+    if (it == owed.end()) {
+      counting = false;
+      if (!owed.empty()) count_later();
+      return;
+    }
+    auto self = shared_from_this();
+    store.objects().copies(it->second, limits.read_deadline, strand, [self, topic = it->first](dagda::store::DistributedStore::CopyCount count) {
+      const auto found = self->owed.find(topic);
+      // Another write may have replaced it since it was asked of.
+      if (found != self->owed.end() && found->second == count.id) {
+        const bool safe = !count.owed && count.held * 2 > count.wanted;
+        // Freed: a later write on another node replaced the message.
+        const bool gone = count.wanted > 0 && count.held == 0 && count.unanswered.empty() && count.absent.empty();
+        if (safe || gone) self->settle(topic);
+      }
+      self->count_after(topic);
+    });
   }
 
   void remove(const std::string& topic, const dagda::heads::RegisterVersion& version) {
@@ -392,6 +459,12 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   std::map<std::string, std::deque<Write>> queues;
   std::atomic<uint64_t> committed{0};
   std::atomic<uint64_t> failed{0};
+  NotYetSafe safety;
+  // The payloads' objects written here with fewer copies than asked, by the
+  // topic whose message names them, and whether their count is under way.
+  std::map<std::string, dagda::ObjectId> owed;
+  bool counting = false;
+  std::atomic<uint64_t> owed_count{0};
 };
 
 RetainedSpace::RetainedSpace(dagda::Context& store, dannan::Time& time, boost::asio::any_io_executor executor, dannan::status::ScopedLogger logger,
@@ -400,7 +473,7 @@ RetainedSpace::RetainedSpace(dagda::Context& store, dannan::Time& time, boost::a
 
 void RetainedSpace::open(std::function<void(dagda::SpaceOpened)> done) {
   auto inner = _inner;
-  inner->store.registers().open(std::string(retained_space), dagda::Context::Registers::defaults(), inner->limits.deadline, inner->strand,
+  inner->store.registers().open(std::string(retained_space), majority_registers(), inner->limits.deadline, inner->strand,
                                 [inner, done = std::move(done)](dagda::SpaceOpened opened) {
                                   if (opened.opened) {
                                     inner->space = opened.space;
@@ -503,5 +576,6 @@ void RetainedSpace::remove(std::string topic, std::string version, std::function
 
 uint64_t RetainedSpace::committed() const noexcept { return _inner->committed.load(); }
 uint64_t RetainedSpace::failed() const noexcept { return _inner->failed.load(); }
+uint64_t RetainedSpace::not_yet_safe() const noexcept { return _inner->safety.unsafe() + _inner->owed_count.load(); }
 
 }  // namespace lir::broker
