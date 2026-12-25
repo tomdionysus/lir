@@ -11,8 +11,197 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-25: a clear says when it is not yet safe, on `feature/admin-api`
 
+The admin API and its page show what a majority does not yet hold: a clear on
+a cut-off node is made and answered 200 with `not_yet_safe`, and each node's
+two counts are in its figures, `GET /nodes` and the Nodes screen. The
+operator's guide is written. Not merged: it waits for Dannan 0.16.0, Dagda
+0.9.0 and gap A's merge.
 
+| One run each, `407d6fa`, release, on a build node | Result |
+|---|---|
+| The five new tests against broken code (round F) | 5 failed, as they should |
+| The suite | 474 passed, 6 disabled |
+| The six `ScenarioLiveness` tests, enabled | 6 failed: a CONNECT with a will is refused, 0x9A |
+| The page: type check, tests, both builds | 31 passed, both built |
+| The page's four new breaks | 4 red |
+
+The dead node's liveness test was ended by the 120 s limit: after its refused
+CONNECT it waits in simulated time for a will that cannot come.
+Built on Dannan `e48f8793` and Dagda `74d610128` merged with its
+`feature/dannan-0160` (`c32134309`) in a scratch copy, for trial only.
+
+## 2026-12-25: both spaces commit to a majority, on `feature/majority`
+
+The storage audit's gap A. Client ids and retained messages ask for a majority
+of the agreed members (`lir/broker/majority.h`). A write or a claim that falls
+short is kept and counted by `not_yet_safe()`, never refused, and is safe once
+a later commit finishes. Both spaces declare `later_write_wins` by name. Not
+merged: it waits for Dagda's 0.9.0 tag.
+
+| One run each, release, Dannan 0.15.0 | Result |
+|---|---|
+| The 14 named cut-off, heal and majority tests, Dagda `31dd64440` | 14 passed |
+| Red rounds 1 to 5, the same Dagda | each of the 14 failed at least once |
+| The suite, the same Dagda | 380 passed, 2 failed |
+| The four takeover tests, Dagda `74d610128`, built from empty | 4 passed |
+| The suite, the same build | 382 passed, 6 disabled |
+
+Round 1 stopped at its time limit part way; the later rounds covered what it
+had not reached. The red rounds were not repeated on `74d610128`.
+The 6 disabled are `lir/test/scenario_liveness_test.cpp`, which waits on wills.
+
+The two failures (`ClientIds.ATakeoverTheViewHasNotReachedEndsTheFirst`,
+`ATakeoverToldOfDuringAPassEndsTheFirst`) were a commit held by 1 of 2 joined
+nodes. Found by reading: a majority offer stores on the peer, then accepts
+there, and the peer's history cut at 256 records between the two dropped the
+stored commit. Dagda confirmed it and mended it at `74d610128`, a second
+writer's sibling included, with four forced cases red then green. Those are the
+proof: the failure was intermittent, and both tests also passed once on the old
+Dagda.
+
+## 2026-12-24: `mqtts` and `wss` ask for the post-quantum hybrid, on the adoption's branches
+
+The coordinator asked every project that serves TLS to look, from Louhi's
+finding. Lir had the fault, in `lir/edge/settings.cpp` on the four unmerged
+branches with the adoption: `X25519MLKEM768:X25519:P-256` is one tuple to
+OpenSSL 3.5, so a client that could do the hybrid but sent an X25519 share
+first settled on plain X25519. Now `X25519MLKEM768/X25519:P-256` (`c8ae37b` on
+`feature/dannan-0.15`, merged into client-bounds, suback-bound and admin-api).
+
+| On node-c, 1 core, release, Dannan 0.15.0 | Result |
+|---|---|
+| `EdgeServer.*` and `EdgeSettings.*`, the old list | 29 run, 27 passed; the 2 written for this failed |
+| The same, mended | 29 passed |
+
+`EdgeServer.AClientThatCanDoTheHybridEndsOnIt` is a real handshake with
+OpenSSL's own client: the hybrid first, X25519 first with the hybrid offered
+(the one case that failed), X25519 alone and P-256 alone, the last two still
+served. The suite was not run on that branch.
+
+On `feature/admin-api` at `7d2bb07`, with the mend merged, against the private
+prefix (Dannan `e48f8793`, Dagda `c32134309`), node-d, 1 core: the whole suite
+once, 458 of 458 passed, 6 disabled. It is also the first whole run since that
+branch's one failing test was mended.
+
+Not affected: the admin listener (the Suite's group alone), `develop`, `main`
+and the releases (no group list), and the standing cluster (the node looked
+at serves no TLS).
+
+## 2026-12-24: the admin API is written and passes, on `feature/admin-api`, not merged
+
+At `c8c139a`, against a private prefix of Dannan `e48f8793` (0.16.0, untagged)
+and Dagda `c32134309`, on node-d, 2 cores, release, warnings as errors.
+
+| | Result |
+|---|---|
+| Suite, once, at `e0b70dd` | 457 run, 456 passed, 1 failed, 6 disabled |
+| The one failed, mended in `c8c139a` | red with the filter broken, then green |
+| The admin tests, 97, after the mend | 97 passed |
+| The page | 28 of 28, each new test seen red; it builds |
+
+The suite was not run again after `c8c139a`, which changes one line of one
+test. That test, `NodeClientCalls.TheNodeAskedFiltersSortsAndCuts`, asked for
+`client_id=c`; the admin kit names a filter `filter[client_id]` and passes over
+a name it does not know. Its red run had not shown this, as the break failed
+the same line: a test is seen green on whole code before its red run counts.
+
+The 85 new C++ tests were each seen red for their own reason (rounds A to E of
+`build/ci/api-breaks.py`).
+
+Faults in Lir found on the way, all mended:
+- every `GET /clients` leaked, which also held a node's stop (`4adfd1f`);
+- the request head was too small for the longest cursor, 768 KiB now
+  (`4adfd1f`);
+- a removal of a retained message could outlive its request and reach the
+  delivery after the server had gone (`397983f`).
+
+Faults in the tests: two in `4adfd1f`; `SystemViews.ANodeLeavingEmptiesItsTopicsAndRejoiningFillsThem`
+(`089d94f`), which restarted a node at one simulated instant, told by Dannan's
+develop as `changed` (why it passed on 0.15.0 was not looked into); and a
+fixture that ended its client calls after its nodes (`e0b70dd`).
+
+## 2026-12-24: the figures advert says retained messages are available
+
+`lir.figures` said `retain_available: false`, though CONNACK has offered
+retained messages since `039899e`, so `$lir/nodes/<id>` said it wrongly. One
+line in `edge/server.cpp`, and a test that holds each advertised limit to what
+the CONNACK states (`SystemViews.ANodesLimitsAreThoseItsConnackStates`): red
+at `e3ca39a`, green at `0b0c143`. The suite once, built cold on node-b,
+release, warnings as errors: 327 of 327, 6 disabled, 589 s. Squash merged as
+`759e713`; the branch is deleted on both remotes.
+
+## 2026-12-24: what the status topics say on a clean peer stop
+
+Read in the code, Lir's and Dannan 0.15.0's; not measured. Dannan 0.15.0's
+leave notice gives up the stopping node's vote and does not take it off the
+active roster, so the adoption changes nothing on Lir's topics:
+`$lir/nodes/<id>` empties when the figures' withdrawal arrives,
+`$dannan/nodes/<id>` after the active window, as after a crash. Written in
+`docs/contract.md`. Lir publishes no topic for the vote or the partition
+reading, and none was asked for.
+
+## 2026-12-24: client-bounds and suback-bound pass on the adoption, not merged
+
+`feature/client-bounds` at `40b50a4`, on the same private prefix (Dannan
+0.15.0, Dagda `cbe0fbf78`), release, warnings as errors, on a build node: the
+suite once from the start, 382 of 382, 6 disabled, 725 s. An earlier run was
+stopped at 257 passes, when the cores went to a priority session.
+
+`feature/suback-bound` at `c5bf494`, the same way: 373 of 373, 6 disabled,
+682 s. The slow-peer tests pass on the released Dannan 0.15.0:
+`Delivery.ASlowPeerIsNamed`, `Link.ASlowPeerHoldsTheSubackOnlyToItsBound`, and
+each in real time.
+
+Both ran on Dagda before keep-both.
+
+## 2026-12-24: Dannan 0.15.0 and Dagda's develop adopted, on `feature/dannan-0.15`, not merged
+
+At `c342ee6`, against a private prefix of Dannan 0.15.0 (tagged) and Dagda
+`cbe0fbf78` (untagged, reporting 0.8.6); `ldd` shows the test binary loading
+the prefix's libraries. Lir's own code compiled as written; three test files
+needed mending.
+
+| On a build node, 2 cores, release, warnings as errors | Result |
+|---|---|
+| Suite, once | 369 run, 368 passed, 1 failed, 6 disabled |
+| The five new TLS tests, their guarantees broken | 5 red |
+| The same, restored | 5 green |
+
+- The one failure, `EdgeServer.ARefusedClassicalCertificateStopsTheStart`,
+  was the test's fault: a channel stays open for its node's life, so a node
+  hosts one Lir server, and the test started several. It now restarts the
+  node for each, and passes. The suite was not run again: only test files
+  changed after it.
+- `EdgeSettings.ClassicalTlsIsAllowedUnlessRefused` first stayed green when
+  broken: it began from `TlsAlgorithms{}`, whose lists are empty, so "the
+  Suite's come first" was always true. The settings tests now use real lists.
+- Both heal tests pass, once each: `Retained.AfterAHealEveryNodeSendsTheLaterWrite`
+  and `ClientIds.AfterAHealTheOlderConnectionEnds`. This is Dagda before
+  keep-both; they run again after it. Dagda was told.
+
+## 2026-12-23: the admin screens, on `feature/admin-ui`, not merged
+
+The Tir Admin plugin's screens and both entries (the console's plugin, the
+standalone page with a token), in `ui/`, at `44601c4`. Tested against a
+stand-in of the API only: the API is not written, so they have never read a
+real node. Tir Admin checked the routes; a retained message's `{id}` and the
+payload's own route came after, and it agreed to them.
+
+| On a build node, 1 core | Result |
+|---|---|
+| Type-check, and the page and plugin builds | clean |
+| Tests | 20 of 20 |
+| Guarantees broken one at a time | each test red |
+
+The first red pass found three tests that stayed green. Two were weak and
+were strengthened: the payload of bytes also held a control character, and
+the stand-in ignored the host. The third broke Lir's own filter of the
+sections, which repeated the library's; it was removed, and a section's scope
+is what the test now guards. The first type-check found times
+given to the library's `when`, which takes text; Lir formats the API's
+milliseconds itself. The hosted CI job has not run.
 
 ## 2026-12-23: hosted CI green again, on Dannan 0.14.2
 

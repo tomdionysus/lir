@@ -82,6 +82,25 @@ TEST(SystemViews, ASubscriberOnAnyNodeGetsEveryNodesFigures) {
   EXPECT_EQ(nodes, (std::set<std::string>{cluster.id(0), cluster.id(1), cluster.id(2)}));
 }
 
+// The limits a node advertises are those its CONNACK holds a client to; one
+// the CONNACK leaves out has the specification's default.
+TEST(SystemViews, ANodesLimitsAreThoseItsConnackStates) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  cluster.settle();
+  auto client = cluster.client(0);
+  const auto stated = client.connect().properties;
+  client.subscribe("$lir/nodes/+");
+  const auto received = on(client.publishes(), "$lir/nodes/" + cluster.id(0));
+  ASSERT_FALSE(received.empty());
+  const auto figures = payload(received.back());
+  const auto& limits = figures.at("limits").as_object();
+  EXPECT_EQ(limits.at("maximum_qos").to_number<uint64_t>(), stated.maximum_qos.value_or(2));
+  EXPECT_EQ(limits.at("retain_available").as_bool(), stated.retain_available.value_or(1) != 0);
+  ASSERT_TRUE(stated.maximum_packet_size);
+  EXPECT_EQ(limits.at("maximum_packet_size").to_number<uint64_t>(), *stated.maximum_packet_size);
+}
+
 // A node that goes empties its topics on every other node; back, it fills
 // them again.
 TEST(SystemViews, ANodeLeavingEmptiesItsTopicsAndRejoiningFillsThem) {
