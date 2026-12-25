@@ -103,9 +103,9 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   the plugins are mounted; untagged, nothing live). On `feature/admin-api`
   (`../lir-wt-api`), then merged into `feature/one-move`. The trial set:
   Dannan `c5f15a453` (13 commits before `92b859af`, so this is not the
-  last build below), Dagda "trial-160" (no such branch or tag in its
-  repository: the coordinator is asked where it is), Lugh's client `d71d9ad`
-  with the verifier `2c3dfcc` (`feature/admin-verifier`; its guide is
+  last build below), Dagda "trial-160" (`017b76403`, a local trial merge of
+  another session's), Lugh's client `d71d9ad`, whose code is that of
+  `2c3dfcc` (`feature/admin-verifier`; only the documents differ; its guide is
   `docs/admin-verifier.md` there).
   - Written in `../lir-wt-api`, not yet compiled or committed: the verifier as
     the last entry of the root's `FirstOf`, on whenever `lugh.issuers` is set,
@@ -128,16 +128,20 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     loopback all three: the admin API 18477, MQTT 18478, the cluster 18479.
     Check they are free before a start. Lugh's topics library is built from
     the commit of the set's client, `d71d9ad`; say so in the report.
-  - Tir Admin proposes a private ML-DSA-65 authority for every service of the
-    trial, not yet approved; `live.py` runs that case, with everything
-    classical refused. Tir Admin has the settings and scopes, from the code.
+  - The trial's front is approved and running: an ML-DSA-65 certificate of a
+    private ML-DSA-65 authority, over X25519MLKEM768. The trial node sets both
+    refusals (`tls.relaxations.lugh.certificate`, `.groups`); its settings are
+    written, untracked, in `build/ci/trial/config.yaml`. The issuer's name
+    resolves by a hosts line that a reboot loses, seen as 503 to every token.
+    `live.py` runs the same case on loopback.
   - To run, with `-DLIR_LUGH=ON` (the 0.16.0 builds so far were without it, so
     the MQTT plugin is first compiled there too): red, `lir-node` before the
     change with an issuer it cannot reach answers that issuer's token 401;
-    green, 503, the named tests, then the suite once. Last, a real Lugh:
-    `lir:read` answered 200, no scope 403.
-  - Then merged into `feature/one-move`, and reported to the Tir Admin
-    session, to be mounted.
+    green, 503, the named tests, the page built, then the suite once. Cores
+    are queued for. Last, the trial node against the real Lugh, whose keys it
+    must read through the front: no service's own client has done that yet.
+  - Then committed on `feature/admin-api`, merged into `feature/one-move`, and
+    reported to the Tir Admin session and the coordinator, to be mounted.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
@@ -682,6 +686,12 @@ What Lir owes others:
 
 ## Decisions
 
+- 2026-12-25, Lir's own: a classical certificate or key exchange of a Lugh
+  issuer has relaxations of its own, `lugh.certificate` and `lugh.groups`,
+  allowed by default with a warning as the others are, since what stands before
+  an issuer is its operator's choice and not the listeners'. The admin API asks
+  for the audience `lir` whatever `lugh.audience` is, which is the MQTT
+  clients': a token for one is not good for the other unless both are `lir`.
 - (2026-12-25, the maintainer, relayed by the coordinator) Dagda 0.9.0 goes
   onto Dannan 0.16.0, for its fair shares. So Lir's one move is to those two,
   the 0.15 adoption is not released on its own, and the admin plugin merges in
