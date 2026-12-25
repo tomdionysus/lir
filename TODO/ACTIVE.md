@@ -39,6 +39,19 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
+**The order in hand (the coordinator, 2026-12-25):** gap A's merge waits on
+the Dagda 0.9.0 tag; meanwhile the six liveness tests, red first, and the Tir
+Admin plugin.
+- The six tests: blocked on Dagda ("Next" 2 and 3). Left to do: run them once,
+  disabled tests included, to record them red. The warm build on node-a
+  (`majority-build-74d610128`) has the binary, so it needs one core and no
+  build.
+- The plugin, next, needing no tag: merge `feature/majority` into
+  `feature/admin-api` (`../lir-wt-api`). It conflicts in
+  `lir/broker/retained.{h,cpp}` and `lir/test/CMakeLists.txt`. Then, tests
+  first: both spaces' `not_yet_safe()` shown, and `remove` minding a commit
+  short of its majority; the two `Time::after` lines; the operator's guide.
+
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
    builds and passes (`COMPLETED.md`). It is merged into
@@ -302,17 +315,14 @@ limits are in `docs/conformance.md`.
      `MQTT listener`.
    One hazard stays open: a retained payload's object whose commit fails stays
    unclaimed, and only Dagda can free it.
-2. Wills: `2026-12-10-wills.md`, not built, and its section on splits is
-   wrong. Owed by Dagda: the design of its fix to the lease limit (a released
-   lease's record goes away), evidence that names the holders that confirmed
-   a commit, a register put that answers that another node holds the key
-   without a majority, and what a node sees at a heal. Known: both sides of a
-   split can take a lease once `dead_after` has passed, on purpose; and
-   0.8.6's guard can refuse a restored node's lease calls until its peers are
-   heard (the coordinator passes on the error). Then redo the design and put
-   its questions to the maintainer. Build nothing on any of it before.
+2. Wills: [`2026-12-10-wills.md`](2026-12-10-wills.md), not built. Dagda's
+   0.9.0 settles splits and the evidence of another holder. Two pieces are
+   missing, both Dagda's: a register space held by some of the nodes, and a
+   released lease's record going away. Then its three questions go to the
+   maintainer. Nothing is built on leases before.
 3. AthenaSIP's liveness scenario passes
-   (`lir/test/scenario_liveness_test.cpp`).
+   (`lir/test/scenario_liveness_test.cpp`). Its six tests are disabled. Every
+   one connects with a will, which Lir refuses, so none can pass before 2.
 4. Release 0.4.0, a minor: tagged when the full matrix passes once.
    - The Lugh plugin is its own package on `lugh-dev`.
    - Known limits, Dagda's two included, unless 0.8.6 has fixed them: a node
@@ -493,6 +503,16 @@ limits are in `docs/conformance.md`.
 - Token economy: code is read through basemind (outline, expand, symbols,
   grep with `include_context` false), not whole files.
 
+**Law 2 as reworded (2026-12-25):** loader and background work each have a
+reserved share, never zero, set by a documented option, and the background
+share rises with its backlog (`docs/principles-and-laws.md`). Lir's code has
+no such options yet. Only the client ids' refresh has a share by construction:
+it takes turns with claims (`client_ids.cpp`, `next_commit`). To do, after the
+0.9.0 move: retained delivery, the recheck of live client ids, asking after
+large payloads' copies and the system-topic views, each with a test under
+sustained publishing. How the shares are expressed is Dannan's, in its work
+classes, and is to be asked of it.
+
 ## What waits, and on whom
 
 What Lir needs from others:
@@ -543,8 +563,10 @@ What Lir needs from others:
 - **Dagda 0.8.5:** prompt convergence after a heal, and the collector's
   fix ("Next" 1).
 - **Dagda 0.8.6:** a head being read is held, with a typed "head not held";
-  a notice only after the view has moved; the guard for a restored node. And
-  for wills, "Next" 2.
+  a notice only after the view has moved; the guard for a restored node.
+- **Dagda, no release named:** a register space held by some of the nodes
+  (wills, and gap C for client ids and retained messages), and a released
+  lease's record going away (wills). Asked 2026-12-25.
 - **Dannan 0.16.0:** one advert for a burst of unsubscribes (until then a node
   with very many subscriptions may end by the 30 s bound when it stops), and
   CORS in its HTTP core. It waits on the maintainer's word.
@@ -566,6 +588,11 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-25, the maintainer, relayed by the coordinator) "Carry it as
+  written": law 2 as Dagda reworded it (`eed9af232`) goes into every
+  project's laws. Background work always gets a reserved share, all of an idle
+  node, rising with its backlog to a bound; the loader has its own; no share
+  is zero. Carried in `docs/principles-and-laws.md`.
 - (2026-12-24, the maintainer, relayed by the coordinator) On a cut-off side:
   a client id: "Accept the connection.", and the later claim ends the earlier
   connection at the heal; a retained message is kept and marked "not yet
