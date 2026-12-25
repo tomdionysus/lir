@@ -154,20 +154,26 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
 - **The shape of admin interfaces** (the maintainer's ruling, relayed
   2026-12-25: "admin interfaces shouldn't care what they're served under",
   each only a container for its plugin, on the common component library, with
-  no "visual or stylistic jarring"). Lir's gaps were sent to the coordinator
-  that evening; nothing is changed before the answer, and none of it is in the
-  trial build.
-  - Lir's alone: one function that builds the tree both `ui/src/main.tsx` and
-    `ui/src/plugin.tsx` draw; times through the library's `when`.
-  - After a new `tir-admin-ui` tag: delete Lir's own sign-on form (its
-    `SignIn` needs a token field and why the last session ended), page heading,
-    "Read again" and refused text (its `Heading` and `Shown` are not
-    exported), and the hand-drawn limits list.
-  - Dannan's: a password session is known only to the node that gave it, so a
-    name that any node answers breaks password sign-on.
-  - Asked of the coordinator: whether a path prefix counts (`/admin/` is fixed;
-    recommended: host names only), whether the page offers Lugh (recommended:
-    not now), and who sends the asks to Dannan and Tir Admin.
+  no "visual or stylistic jarring"). None of it is in the trial build. The
+  coordinator's answers the same evening, which the maintainer may overrule:
+  - The standalone page is the plugin's host: it signs on, then calls the
+    plugin's own `mount(root, host)`. Tir Admin writes that one host in
+    `tir-admin-ui` (sign-on by password, configured token and Lugh; account;
+    sign-out; the frame), and every project uses it. Lugh on the page comes
+    with it and may follow the first release.
+  - Console origins and issuer URLs may be configured; an app is never chosen
+    by `Host`; a sign-in's `Origin` must be `https://` and the `Host`, any name.
+  - Lir's to do on `feature/admin-api` after the trial build, tests first: one
+    function that builds the tree `ui/src/main.tsx` and `ui/src/plugin.tsx`
+    draw; times through the library's `when`.
+  - After a new `tir-admin-ui` tag: the shared host in place of
+    `ui/src/standalone.tsx`; the library's heading, "Read again" and refused
+    text, and its field list in a cell, in place of Lir's own. The coordinator
+    has sent Tir Admin the list; Lir sends none.
+  - Dannan's, asked by the coordinator: a password session is known only to
+    the node that gave it, so a name any node answers breaks that sign-on.
+  - With the maintainer: a path prefix or host names only (recommended: host
+    names only); a light theme or dark only; the web standard's amendment.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
