@@ -107,24 +107,24 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   repository: the coordinator is asked where it is), Lugh's client `d71d9ad`
   with the verifier `2c3dfcc` (`feature/admin-verifier`; its guide is
   `docs/admin-verifier.md` there).
-  - Read so far, nothing written. The verifier is
-    `lugh::client::AdminVerifier(party.verifier(), "lir")`. It goes into the
-    `FirstOf` in `tools/lir_node.cpp` after the configured tokens, with no
-    prefix, whenever `lugh.issuers` is set: no setting is added, as the
-    service's name is the audience, whatever `lugh.audience` is.
-  - `RelyingParty` in that Lugh takes `Settings::tls` and an `Environment` as
-    well, so the plugin does not compile against it until that call is
-    changed.
+  - Written in `../lir-wt-api`, not yet compiled or committed: the verifier as
+    the last entry of the root's `FirstOf`, on whenever `lugh.issuers` is set,
+    under the service's name `lir`, whatever `lugh.audience` is; the new
+    `RelyingParty` call; `lugh_tls_tuning` with the relaxations
+    `lugh.certificate` and `lugh.groups`; two tests of the listener with
+    tokens signed as Lugh's (`EdgeAdminLugh`), one of the settings; and the
+    documents.
   - The console's module needs no change: it sends the host's token and passes
     a step-up on (`ui/src/plugin.tsx`). The node's own page offers no Lugh
     sign-on (`ui/src/standalone.tsx`); `admin-api.md`, Tir Admin's contract,
     names nothing in the manifest for one. Not needed for the trial.
-  - Red first: `lir-node` with an issuer it cannot reach answers a token of
-    that issuer 401 before the change and 503 after; then a real Lugh on the
-    trial set, a token with `lir:read` answered 200, and one without 403.
-  - Then `docs/admin.md` ("People: Lugh", "In the Tir Admin console"),
-    `docs/man/lir-node.1`, `CHANGELOG.md` and `LLMS.yaml`; the report goes to
-    the Tir Admin session, to be mounted.
+  - To run, with `-DLIR_LUGH=ON` (the 0.16.0 builds so far were without it, so
+    the MQTT plugin is first compiled there too): red, `lir-node` before the
+    change with an issuer it cannot reach answers that issuer's token 401;
+    green, 503, the named tests, then the suite once. Last, a real Lugh:
+    `lir:read` answered 200, no scope 403.
+  - Then merged into `feature/one-move`, and reported to the Tir Admin
+    session, to be mounted.
 - Next: the last build before the tags must be on Dannan `92b859af` or
   later (`contract::Cancel`) and Dagda's repin that carries it. The coordinator
   names that Dagda commit when it lands (2026-12-25).
