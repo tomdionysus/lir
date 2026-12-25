@@ -248,6 +248,12 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   coordinator is told. Read against Lir's code: it passes no `Schedule` of its
   own, and `tools/ci.sh` builds with `-Werror`, so a callback with a missing
   return does not build.
+- Open, 2026-12-25: who founds a cluster in Dannan 0.16.0's sense. `lir-node`
+  neither sets `agreement_genesis` nor calls `Context::founding().found()`, on
+  any branch, so a trial node of Lir's is not founded and the roster's driver
+  retries each second. Dannan and Dagda are answering the coordinator; Lir
+  changes nothing until then. The standing cluster (Lir 0.1.0, Dannan 0.9.2)
+  has no `found()`.
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
