@@ -69,7 +69,7 @@ Admin plugin.
 
 **The one move is to Dannan 0.16.0 and Dagda 0.9.0** (Decisions, 2026-12-25);
 neither is tagged. `feature/dannan-0.15` is not released on its own. The
-admin plugin merges in that move, after gap A. Before Dannan's tag come its
+admin API merges in that move, after gap A, without its page (Decisions). Before Dannan's tag come its
 lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
 - Done: the only change Lir needed for 0.16, the `return` dropped from two
   `Time::after` waits, is on `feature/dannan-0.15` (`6ac23c0`) and merged into
@@ -225,10 +225,8 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   - The design is accepted (2026-12-25): `../tir-admin/build/designs/admin-base.md`
     is the one reference; read it before any admin work. Order: after the
     trial, the library, then Dannan's part in 0.17.0, then Lir's admin. So
-    `feature/admin-api` as it stands cannot merge in the move to Dannan 0.16.0,
-    which the lines below still say. Asked of the coordinator 2026-12-25: split
-    it, the API alone in that move and the page after 0.17.0 (recommended), or
-    the whole branch after 0.17.0 (assumed until answered). Lir's share by it: the
+    the branch is split (Decisions): the API alone in the move to Dannan
+    0.16.0, the page after 0.17.0. Lir's share by it: the
     base is a setting of the admin listener, never in code; the page carries
     `%TIR_ADMIN_BASE%`, filled by Dannan's site; the module moves from beside
     the page to a reserved prefix, since no other name under the base answers
@@ -266,8 +264,9 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
      are the names Lir uses. They need an `api` application registered at Lugh
      with `scope_prefix` `lir`: for the operator's guide when this is written;
    - after Dannan 0.16.0 and Dagda 0.9.0 are tagged, and gap A merged: the pins, a package
-     build (none is made on an untagged pin), the merge, and its first hosted
-     CI run.
+     build (none is made on an untagged pin), the merge of the API alone, its
+     message naming the split, and its first hosted CI run. The split is made
+     after the trial, which needs the branch whole; the suite runs once on it.
    To run it again: a private prefix of Dannan `e48f8793` and Dagda
    `c32134309` is on every build node in `/root/lir-work/p0160/prefix/usr`,
    except node-b, whose prefix has the newer Dagda below and a warm build. `build/ci/api-tests.sh <jobs>
@@ -790,7 +789,7 @@ What Lir owes others:
   clients': a token for one is not good for the other unless both are `lir`.
 - (2026-12-25, the maintainer, relayed by the coordinator) Dagda 0.9.0 goes
   onto Dannan 0.16.0, for its fair shares. So Lir's one move is to those two,
-  the 0.15 adoption is not released on its own, and the admin plugin merges in
+  the 0.15 adoption is not released on its own, and the admin API merges in
   that move after gap A, not after Dagda 0.10.0. The coordinator's word on gap
   A still follows the 0.9.0 tag and one suite run on the tagged packages.
   Wills and Lir 0.4.0 still follow Dagda 0.10.0. This replaces 0.15.0 in the
@@ -1101,6 +1100,11 @@ Not reopened without asking the maintainer.
   `archive/2026-11-04-lir-sections.md`).
 - (2026-11-03 night, the maintainer) Lir is its own project, with Dannan's
   styles and layout. Macha is not modified until the maintainer says so.
+- 2026-12-25, the coordinator, asked by Lir: `feature/admin-api` is split. The
+  API alone, with no page, module or manifest entry, merges in the one move;
+  `ui/` and the page's serving stay on the branch until Dannan 0.17.0, the
+  library's part and a green `checkRouting`. The page's gate needs 0.17.0, and
+  the API need not wait for it. The merge commit names the split.
 
 ## The documents
 
