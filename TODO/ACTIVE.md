@@ -222,6 +222,20 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     With Tir Admin for the design, from Lir: how a served page learns its base (Dannan's
     `StaticSite` serves it unchanged), a catch-all at the root against the
     kit's 404 under `/api/`, and one browser runner for every project.
+  - The design is accepted (2026-12-25): `../tir-admin/build/designs/admin-base.md`
+    is the one reference; read it before any admin work. Order: after the
+    trial, the library, then Dannan's part in 0.17.0, then Lir's admin. So
+    `feature/admin-api` as it stands cannot merge in the move to Dannan 0.16.0,
+    which the lines below still say. Asked of the coordinator 2026-12-25: split
+    it, the API alone in that move and the page after 0.17.0 (recommended), or
+    the whole branch after 0.17.0 (assumed until answered). Lir's share by it: the
+    base is a setting of the admin listener, never in code; the page carries
+    `%TIR_ADMIN_BASE%`, filled by Dannan's site; the module moves from beside
+    the page to a reserved prefix, since no other name under the base answers
+    a file; the manifest's `entry` and `password` lose their slash (the console
+    refuses the old form from 0.2.0); paths of screens are built by the
+    library's helper; `signed-on` and item 7's names are no screen's; the gate
+    runs the library's `checkRouting` on Playwright Test 1.66.1.
   - Theme: "Dark and light", in `tir-admin-ui`; no colour of Lir's own, checked
     in both. The web standard's amendment is the coordinator's to draft.
 - Next: the last build before the tags must be on Dannan `92b859af` or
