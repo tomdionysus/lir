@@ -58,8 +58,9 @@ In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 `feature/one-move`), a red test first for each. Step 1's design
 is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
-(`COMPLETED.md`, 2026-12-26), and so are step 2's. The whole suite is
-running once on the branch, on node-b, for all three.
+(`COMPLETED.md`, 2026-12-26), and so are step 2's. The whole suite
+passed once on the branch at `f600741` for all three: 502 of 502. Next, waiting
+on nobody: administrators and the sign-in method as Lir's own data (step 6).
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,

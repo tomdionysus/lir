@@ -20,6 +20,7 @@ the design is at the head of `TODO/2026-11-23-retained.md` there. Not merged.
 |---|---|
 | The new tests on the old code | 39 of 44 passed; failed the five that had to: `AReadThatCannotBeMadeYetIsGoneOnWith`, `APayloadThatCannotBeReadFollowsOnceItCan`, `AMissingMessageSinceReplacedIsSentAsItIsNow`, `AMissingMessageSinceRemovedIsNoLongerMissing`, `AskingAgainReplacesTheReadStillGoingOn` |
 | The branch | 44 of 44 passed |
+| The whole suite on the branch, once, for steps 1, 2 and 3 | 502 of 502 passed, 6 disabled (the liveness scenario, which waits for wills) |
 
 Tests of the old rule (refuse, or close the connection) replaced by tests of
 the new: `AReadThatAlwaysFailsSaysSo` and
@@ -34,8 +35,8 @@ The last three new ones named here pass on the old code too: they are guards.
 ## 2026-12-26: client-id claims leave with their node, and `lir-node` waits for its spaces, on `feature/cluster-model`
 
 Steps 1, 3 and the texts of 6 of the conformance to draft 4f (`4a79581`,
-`f0a3860`, `c67bc6a`, `92a2b45`), not merged. The whole suite has not been run
-on them yet.
+`f0a3860`, `c67bc6a`, `92a2b45`), not merged. The whole suite's
+run, with step 2, is in the entry above.
 
 | One run each, release, on node-b | Result |
 |---|---|
