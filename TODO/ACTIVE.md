@@ -43,6 +43,14 @@ In short (the maintainer, 2026-11-19 and 20):
 2026-12-26, lifting the build stop of the day before: "the focus is on
 building out and integrating with the new Dannan/Dagda structure. All Tir
 projects must conform to it ASAP."). All other work below waits behind it.
+
+**Stood down 2026-12-26, 19:40Z**, by the maintainer's order, relayed by the
+coordinator: every project but Dannan, Dagda, TirML and Forestquest finishes its
+current task and stops; Ilmarinen mends the forge first. No new runs, branches
+or design questions until the coordinator says work starts again. Nothing of
+Lir's runs, and it holds no cores and no place in the queue. First on
+resuming: queue for 2 cores and run `build/ci/held/run.sh 2` (step 4 below).
+
 The design is Dannan's draft 4g of 2026-12-26, in its working tree; the
 rulings are in its `TODO/2026-12-25-cluster-model.md`. Lir answered no
 objection to 4f, with its plan, and none to 4g (2026-12-26, the text whose
@@ -66,7 +74,7 @@ is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
 (`COMPLETED.md`, 2026-12-26), and so are step 2's and step 5's. The whole
 suite passed once on the branch at `f600741` for steps 1 to 3: 502 of 502.
-Step 4 is in hand and waits on nobody. The rest waits on others: Dannan for
+Step 4 is written and untested. The rest waits on others: Dannan for
 the node states and the found acts; Dagda for serving the late data port; both
 for the administrators' store.
 
@@ -95,13 +103,13 @@ is not in them yet.
 4. **In hand.** The admin API's retained DELETE takes If-Held, not If-Match:
    412 `lir.not_held` when this node holds another version; without If-Held,
    whatever it holds is cleared, so the port's `remove` takes an optional
-   version. Written with its tests and docs in `../lir-wt-move`, uncommitted and
-   not yet compiled. `build/ci/model/lir-held-red.tgz` has the route still on
+   version. Written with its tests and docs on `feature/cluster-model`
+   (`225fd3c`, on GitHub only), not yet compiled. `build/ci/model/lir-held-red.tgz` has the route still on
    If-Match, `lir-held-green.tgz` is the whole. Left:
    - a build prefix with Dannan's develop at `d422d63c` or later (`call->if_held`),
      200 commits past the trial set's Dannan, and a Dagda that builds on it;
-   - `AdminRetained.*:RetainedAdministration.*`, red then green; then commit,
-     push, `COMPLETED.md`.
+   - `AdminRetained.*:RetainedAdministration.*`, red then green; then
+     `COMPLETED.md`.
    - The page (`ui/src/api.ts:77`, `clear`; `ui/test/standIn.ts:83`) still sends
      If-Match, which the API then ignores: it must send If-Held in the same
      move. It is not released.
