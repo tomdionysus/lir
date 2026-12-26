@@ -220,6 +220,14 @@ The node's state: its identity, Dannan's, and the store's under
 .TP
 .I /etc/credstore.encrypted/lir\-custody
 The sealed root of the node's key custody.
+.SH STARTING
+The node listens at once and stays up whatever its store answers. Until the
+store has opened what Lir keeps in it, every CONNECT is refused with 0x88,
+Server unavailable (MQTT 3.1.1: return code 3), the node's status is
+.BR not_ready ,
+and the log says what it waits for, again when that changes. It tries again a
+second after each refusal and needs no restart: a new node waits so until its
+cluster is founded.
 .SH EXIT STATUS
 0 once drained and stopped by a signal, 1 when the node could not run or a
 second signal stopped it at once, or clients or admin requests were still closing 30 s after the

@@ -573,10 +573,7 @@ void ClientIdSpace::open(std::function<void(dagda::SpaceOpened)> done) {
   auto inner = _inner;
   inner->store.registers().open(std::string(client_id_space), majority_registers(), inner->limits.deadline, inner->strand,
                                 [inner, done = std::move(done)](dagda::SpaceOpened opened) {
-                                  if (!opened.opened) {
-                                    inner->logger.error("the client ids' space did not open: " + opened.why);
-                                    return done(std::move(opened));
-                                  }
+                                  if (!opened.opened) return done(std::move(opened));
                                   inner->space = opened.space;
                                   {
                                     std::lock_guard lock(inner->mutex);

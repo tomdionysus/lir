@@ -50,6 +50,7 @@
 #include "lir/admin/node_client_calls.h"
 #include "lir/auth/anonymous.h"
 #include "lir/broker/client_ids.h"
+#include "lir/broker/opening.h"
 #include "lir/broker/retained.h"
 #include "lir/broker/retained_admin.h"
 #include "lir/edge/admin.h"
@@ -64,19 +65,8 @@
 
 namespace {
 
-// A space opened before the node serves. The store answers within the
-// deadline each space passes it (ten seconds); a wait past `bound` is a
-// fault, and the start stops naming it. The promise is shared, so an answer
-// that comes after the bound finds it alive.
-void open_within(const std::string& what, const std::function<void(std::function<void(dagda::SpaceOpened)>)>& open, std::chrono::milliseconds bound) {
-  auto answer = std::make_shared<std::promise<dagda::SpaceOpened>>();
-  open([answer](dagda::SpaceOpened opened) { answer->set_value(std::move(opened)); });
-  auto future = answer->get_future();
-  if (future.wait_for(bound) != std::future_status::ready) throw std::runtime_error(what + " did not answer within its bound");
-  if (const auto opened = future.get(); !opened.opened) throw std::runtime_error(what + " did not open: " + opened.why);
-}
-
-constexpr std::chrono::milliseconds open_bound{30000};
+// How long after a space did not open it is tried again.
+constexpr std::chrono::milliseconds open_retry{1000};
 
 // How long after the drain the last client and admin request may take to go,
 // both together. The drain's own 30 s and this end within systemd's 90 s.
@@ -204,6 +194,9 @@ int main(int argc, char** argv) {
   // the server gone.
   std::mutex serving;
   std::unique_ptr<lir::edge::Server> server;
+  // Guarded by `serving` too, and gone before the drain says it is draining,
+  // so a space that opens then does not say it is ready.
+  std::unique_ptr<lir::broker::Opening> opening;
   // What the admin listener reads and acts through. The tokens and
   // the users are read again on a reload, which may come as the program stops,
   // so these last as long as this.
@@ -223,10 +216,11 @@ int main(int argc, char** argv) {
   return dannan::supervise::run_node_program(argc, argv, crypto.suite(), spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("lir.node");
-    // In this order before the node stops: the admin listener, whose requests
-    // use all the rest; the thread that hashes passwords, whose last hash still
-    // reads the node's clock; the retained messages' side, after which a removal
-    // still under way tells no subscriber; the calls that answer other nodes for the server's
+    // In this order before the node stops: the tries to open the spaces; the
+    // admin listener, whose requests use all the rest; the thread that hashes
+    // passwords, whose last hash still reads the node's clock; the retained
+    // messages' side, after which a removal still under way tells no
+    // subscriber; the calls that answer other nodes for the server's
     // clients; the server, whose links hold the retained messages and the
     // client ids and whose views unwatch the node's roster; then those two,
     // then the store under them. Requests and links refer to what serves them,
@@ -242,6 +236,10 @@ int main(int argc, char** argv) {
         std::fflush(nullptr);
         std::_Exit(1);
       };
+      {
+        std::lock_guard lock(serving);
+        opening.reset();
+      }
       if (admin) stopped("admin requests", [&](auto done) { admin->stop(program.io().get_executor(), std::move(done)); });
       admin.reset();
       if (hashing) hashing->join();
@@ -261,15 +259,10 @@ int main(int argc, char** argv) {
     });
     log.warn("the store " + store_path.string() + " is sealed under a key derived from version 1 of the cluster key");
     store->context().require_version(dagda::context_version);
-    // Every node opens the one space before it serves, so a retained publish
-    // it takes is always kept.
     retained = std::make_unique<lir::broker::RetainedSpace>(store->context(), context.time(), program.io().get_executor(), program.logger("lir.retained"));
-    open_within("the retained messages' space", [&](auto done) { retained->open(std::move(done)); }, open_bound);
-    // And the client ids' space, so every CONNECT it takes can be claimed.
     client_ids =
         std::make_unique<lir::broker::ClientIdSpace>(store->context(), lir::broker::ClientIdSpace::commits_of(store->context()), context.nodes().self().id,
                                                      context.time(), program.io().get_executor(), program.logger("lir.clients"), settings.client_ids);
-    open_within("the client ids' space", [&](auto done) { client_ids->open(std::move(done)); }, open_bound);
 #ifdef LIR_WITH_LUGH
     if (!settings.lugh_issuers.empty()) {
       lugh::client::RelyingParty::Settings lugh;
@@ -344,15 +337,36 @@ int main(int argc, char** argv) {
       admin->start();
       log.info("serving the admin API on " + settings.admin->listener.address + " port " + std::to_string(admin->port()));
     }
-    context.readiness().set("lir.serving", dannan::status::Health::ready);
-    log.info("serving MQTT on port " + std::to_string(server->port()) +
+    log.info("listening for MQTT on port " + std::to_string(server->port()) +
              (server->tls_port() ? ", TLS on " + std::to_string(server->tls_port()) : std::string()));
+
+    // Every CONNECT is refused as Server unavailable until the client ids'
+    // space, the last, is open; so every one taken can be claimed, and a
+    // retained publish taken is always kept. The node stays up meanwhile: one
+    // not yet founded has to be there to be founded.
+    context.readiness().set("lir.serving", dannan::status::Health::not_ready, "its spaces are not open yet");
+    opening = std::make_unique<lir::broker::Opening>(
+        std::vector<lir::broker::Opening::Space>{{"the retained messages' space", [&](auto done) { retained->open(std::move(done)); }},
+                                                 {"the client ids' space", [&](auto done) { client_ids->open(std::move(done)); }}},
+        context.time(), program.io().get_executor(), open_retry,
+        lir::broker::Opening::Told{.waiting =
+                                       [&context, log](const std::string& why) {
+                                         context.readiness().set("lir.serving", dannan::status::Health::not_ready, why);
+                                         log.warn("no client is taken until this node's spaces are open: " + why);
+                                       },
+                                   .opened =
+                                       [&context, log] {
+                                         context.readiness().set("lir.serving", dannan::status::Health::ready);
+                                         log.info("serving MQTT clients");
+                                       }});
+    opening->start();
 
     // The drain: the adverts withdrawn first, then every client closed within
     // the close bound.
     program.on_drain([&](dannan::contract::Deadline, std::function<void()> done) {
       std::lock_guard lock(serving);
       if (!server) return;
+      opening.reset();
       context.readiness().set("lir.serving", dannan::status::Health::draining, "stopping");
       server->stop(program.io().get_executor(), std::move(done));
     });

@@ -485,11 +485,7 @@ void RetainedSpace::open(std::function<void(dagda::SpaceOpened)> done) {
   auto inner = _inner;
   inner->store.registers().open(std::string(retained_space), majority_registers(), inner->limits.deadline, inner->strand,
                                 [inner, done = std::move(done)](dagda::SpaceOpened opened) {
-                                  if (opened.opened) {
-                                    inner->space = opened.space;
-                                  } else {
-                                    inner->logger.error("the retained messages' space did not open: " + opened.why);
-                                  }
+                                  if (opened.opened) inner->space = opened.space;
                                   done(std::move(opened));
                                 });
 }

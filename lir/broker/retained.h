@@ -71,8 +71,9 @@ class RetainedSpace final : public contract::Retained {
 
   // Opens or joins the space on this node, with Dagda's defaults (HLC
   // stamps, the tombstone window, every node) and a majority asked of each
-  // commit (majority.h), and posts what it came to to the executor. Until it has opened, a write fails and so does each try
-  // of a read, all logged.
+  // commit (majority.h), and posts what it came to to the executor. One that
+  // did not open may be opened again. Until it has opened, a write fails and
+  // so does each try of a read, all logged.
   void open(std::function<void(dagda::SpaceOpened)> done);
 
   // Writes to one topic are committed in the order they were made on this

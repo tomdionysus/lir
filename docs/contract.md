@@ -168,7 +168,9 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
     (`client_ids.claims_waiting`, `client_ids.bytes_waiting`); past either,
     CONNACK 0x89, Server busy (3.1.1: return code 3), at once. Trying again
     later is right. One that waits 5 s for its turn, or whose commit does not
-    finish in another 5 s, is told 0x88, Server unavailable (return code 3);
+    finish in another 5 s, is told 0x88, Server unavailable (return code 3).
+    So is every CONNECT on a node whose store has not opened Lir's spaces yet,
+    as on one that waits to be founded;
   - bytes waiting for a slow reader, 4 MiB over every transport; past it the
     connection is closed;
   - a SUBACK waits up to 5 s for the other nodes, and at most 1 s for any one

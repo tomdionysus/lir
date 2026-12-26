@@ -17,6 +17,9 @@
   register space `lir/clients` (`client_ids.*`, `lir-node(1)`), written once
   and removed when the connection ends, so after a split of any length the
   later connection stands.
+- `lir-node` stays up while its store cannot open Lir's spaces and tries
+  again, where it stopped after 30 s. It is `not_ready`, logs what it waits
+  for, and refuses every CONNECT as Server unavailable meanwhile.
 - Limits on what clients can take from a node: `mqtt.connections` (10000),
   `mqtt.subscriptions` (1000 a client) and `mqtt.connect_deadline` (10 s). A
   slow reader is closed at 4 MiB waiting over WebSocket too.
