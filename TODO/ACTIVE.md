@@ -1,6 +1,6 @@
 # Lir - Active Work
 
-Last updated: 2026-12-25. `COMPLETED.md` is the record of what landed;
+Last updated: 2026-12-26. `COMPLETED.md` is the record of what landed;
 what this file said before is in its history.
 
 ## The goal
@@ -39,7 +39,53 @@ In short (the maintainer, 2026-11-19 and 20):
 
 ## Resume here
 
-**The order in hand (the coordinator, 2026-12-25):** gap A's merge waits on
+**First: conform to the new cluster design** (the maintainer, relayed
+2026-12-26, lifting the build stop of the day before: "the focus is on
+building out and integrating with the new Dannan/Dagda structure. All Tir
+projects must conform to it ASAP."). All other work below waits behind it.
+The design is Dannan's draft 4f of 2026-12-26, in its working tree; the
+rulings are in its `TODO/2026-12-25-cluster-model.md`. Lir answered no
+objection to 4f and sent its plan (2026-12-26). Questions go to the
+coordinator, who puts them to the maintainer.
+
+How Lir maps onto it: two spaces (retained messages, client-id claims), both
+merged, `later_write_wins`; no decided calls, no change over several keys, one
+domain. Wills will be the only user of a lease. A live node's wills are never
+published on a lapsed lease alone (`lease_wait`).
+
+In order, on one branch from `feature/one-move`, a red test first for each:
+
+1. Client-id claims have no expiry and no refresh. The fault, read in the
+   code and not yet reproduced: the hourly refresh gives an old claim a new
+   stamp, so after a split longer than an hour it beats a newer claim made on
+   the other side, against `docs/contract.md`. A node removes a claim when its
+   connection ends, and its own leftovers after a restart; the claims of a
+   node gone for good are cleared on the member events, behind a port.
+2. SUBSCRIBE is not refused when retained messages cannot all be read: what is
+   held is sent, the rest follows. This replaces the refusal of 2026-12-11.
+3. `lir-node` stays up while it waits for a founding, and says which command
+   founds it. A new node refuses CONNECT (0x88; 3.1.1: 3); one with old stores
+   serves them. Today it exits when its spaces do not open in 30 s.
+4. The admin API's retained DELETE takes If-Held, not If-Match.
+5. Late data and the marks are settled by the later write, with the original
+   stamps, against a fake hand-over.
+6. The found act in the settings, package text, man page and
+   `docs/contract.md`; no package runs it. Administrators and sign-in become
+   Lir's own data in Dagda, seeded at setup; the node setting is break-glass.
+
+Waits on Dannan: the node states, the found acts, the member list and its
+events, leases. Waits on Dagda: the open that names kind and rule, merged
+writes that always stand locally, `read_handover`, and 0.10.0's divided
+spaces. Nothing is built on the rule for several keys (4.7).
+
+The standing cluster changes only on the maintainer's own word: every node
+stops once, the new build goes on all, then it is founded over its stores,
+proved first on a copy. The old build cannot read a store the new one has
+written, so a revert restores the old binaries and the copied state, and loses
+what was written since. The claim board is away meanwhile.
+
+**What was in hand before, now behind that** (the coordinator, 2026-12-25):
+gap A's merge waits on
 the Dagda 0.9.0 tag; meanwhile the six liveness tests, red first, and the Tir
 Admin plugin.
 - The six tests: recorded red once, 2026-12-25 (`COMPLETED.md`). They wait on
@@ -803,6 +849,21 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-26, the maintainer, relayed by the coordinator) The build stop is
+  lifted, and conforming to the new cluster design comes before other work.
+  The hosts' agreement stands in for his review of the state table, and the
+  parts of the design that have stopped moving are built while the rule for
+  several keys is modelled.
+- (2026-12-25 and 26, the maintainer's rulings, relayed) What binds Lir: a
+  merged write always stands on the node that took it, and a short spread is
+  reported, not refused; every space names its kind and merge rule at open;
+  late data keeps its original stamps and is held until the host answers;
+  clusters never merge; a cluster is founded only by an explicit act, run
+  once; administrators and the sign-in method are each host's own data.
+- (2026-12-25, the maintainer, relayed) Admin pages use real paths, with no
+  hash or query routing, a path base given by the shell, and working refreshes
+  and hard links: "No exceptions." No page is released before it does; an
+  API-only change may merge before.
 - 2026-12-25, Lir's own: a classical certificate or key exchange of a Lugh
   issuer has relaxations of its own, `lugh.certificate` and `lugh.groups`,
   allowed by default with a warning as the others are, since what stands before
