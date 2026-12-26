@@ -59,10 +59,13 @@ In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 `feature/one-move`), a red test first for each. Step 1's design
 is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
-(`COMPLETED.md`, 2026-12-26), and so are step 2's. The whole suite
-passed once on the branch at `f600741` for all three: 502 of 502. In
-hand: step 5; the rest waits on others. A wait for one core is in the board's
-queue, for whichever is ready first, step 5's tests or Lugh's sign-on below.
+(`COMPLETED.md`, 2026-12-26), and so are step 2's and step 5's. The whole
+suite passed once on the branch at `f600741` for steps 1 to 3: 502 of 502.
+What is left of every step waits on others: Dannan for If-Held, the node states
+and the found acts; Dagda for serving the late data port; both for the
+administrators' store. Lugh's sign-on (below) is in hand meanwhile: its first
+build and named tests run on node-c, `/root/lir-work/p0160`, under a claim of
+one core.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
