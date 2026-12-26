@@ -51,12 +51,14 @@ class RetainedSpace final : public contract::Retained {
     std::chrono::milliseconds deadline{10000};
     // Keys one list call visits, a page at a time.
     size_t page = 256;
-    // A page's read: how often it is tried, each call into the store within
-    // `read_deadline`, and the wait between two tries. A SUBACK waits for the
-    // first page, so these are shorter than a write's.
+    // A read: the tries that may fail before its first page is posted empty,
+    // each call into the store within `read_deadline`, and the wait between
+    // two tries, which doubles after those up to `read_delay_most`. A SUBACK
+    // waits for the first page, so these are shorter than a write's.
     size_t read_tries = 3;
     std::chrono::milliseconds read_deadline{5000};
     std::chrono::milliseconds read_delay{500};
+    std::chrono::milliseconds read_delay_most{30000};
     // Between two counts of the copies of payloads that are short of them.
     std::chrono::milliseconds copies_delay{5000};
   };

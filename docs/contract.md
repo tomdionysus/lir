@@ -177,11 +177,13 @@ by these; Dannan's roster is the one list of Lir's nodes (the maintainer, 2026-1
     that was sent the interest and has not answered, which it then goes
     without. A filter that could not be sent to a node in time is refused;
   - it then waits for the first of the filter's retained messages to be read,
-    a page of them tried 3 times, 500 ms apart, each call into the store
-    within 5 s. If they cannot be read it refuses the filter, and the
-    subscription is gone. If a later page cannot be read the connection is
-    closed, with a reason in 5.0. MQTT 3.1 has no refusal, so there the
-    connection is closed either way.
+    tried 3 times, 500 ms apart, each call into the store within 5 s. If they
+    cannot be read by then the filter is granted all the same. What can be
+    read is sent, and the rest follows once it can be, as it is by then: the
+    node logs that some are missing and tries again, at most 30 s apart, until
+    it has them all or the filter or the connection is gone. A client is not
+    told that some are missing. Those that come late are out of topic order. A
+    SUBSCRIBE to the same filter that asks for them again starts over.
 
   **Restoring a node's state from a backup** is Dagda's guide's subject
   (`docs/guide/restore.md` there). Two things can still go wrong:

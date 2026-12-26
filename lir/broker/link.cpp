@@ -377,7 +377,10 @@ void Link::on_subscribe(const mqtt::Subscribe& subscribe) {
         if (it->second.view) {
           send_views(it->second.token, filter);
         } else {
+          // In the place of one still going on, which may last as long as a
+          // partition: it finds all that one would.
           const uint64_t id = _next_read++;
+          it->second.reads.clear();
           it->second.reads.try_emplace(id);
           if (it->second.held) begin_read(filter, it->second.token, id);
         }
@@ -607,13 +610,6 @@ void Link::on_retained(uint64_t token, const std::string& filter, uint64_t id, c
   if (it == _filters.end() || it->second.token != token) return;
   auto read = it->second.reads.find(id);
   if (read == it->second.reads.end()) return;
-  if (page.end == contract::Retained::Page::End::failed) {
-    // Before the SUBACK it refuses the filter; after it, only the end of the
-    // connection can say so (the maintainer, 2026-12-11).
-    if (!read->second.awaited) return fail(reason::unspecified_error, "the retained messages under " + filter + " could not all be read");
-    _logger.debug(_peer.address + ": subscription to " + filter + " refused: its retained messages could not be read");
-    return drop(it, reason::unspecified_error);
-  }
   std::erase_if(page.messages, [&](const mqtt::Publish& publish) { return read->second.settled.contains(publish.topic); });
   read->second.awaited = false;
   if (page.end == contract::Retained::Page::End::done) it->second.reads.erase(read);

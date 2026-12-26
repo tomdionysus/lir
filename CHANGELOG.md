@@ -5,8 +5,9 @@
 - Retained messages: the broker keeps them in Dagda's register space
   `lir/retained` (a payload past a register's bound as an object the
   register names), sends them on SUBSCRIBE by Retain Handling, honours
-  Retain As Published and Message Expiry, and refuses the filter, or closes
-  the connection part way, when they cannot be read. After a split the later
+  Retain As Published and Message Expiry. When some cannot be read the
+  subscription is still granted, what the node holds is sent, and the rest
+  follows once it can be read; the node logs what is missing. After a split the later
   write wins on every node. Built on Dagda 0.8.6 (`libdagda0.8.6`), held at
   that release.
 - Retained messages and client ids are asked to be held by a majority of the

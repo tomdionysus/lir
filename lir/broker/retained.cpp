@@ -7,12 +7,14 @@
 
 #include "lir/broker/retained.h"
 
+#include <algorithm>
 #include <boost/asio/post.hpp>
 #include <boost/asio/strand.hpp>
 #include <charconv>
 #include <deque>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -116,25 +118,38 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     std::optional<int64_t> expires_ns;
     std::optional<Removal> removal;
   };
-  // One read in progress: the page being resolved, and where it goes.
+  // One read in progress: the page being resolved, and where it goes. It walks
+  // the list once, then asks for what it could not read, by topic, until none
+  // of it is missing.
   struct Read {
     std::string filter;
     std::string prefix;
     std::weak_ptr<const void> wanted;
     boost::asio::any_io_executor executor;
     Found found;
-    // Where the page being read starts; moved on only once it is whole, so a
+    // Where the page being read starts; moved on only once it is listed, so a
     // page tried again is read from its start.
     dannan::sched::Cursor<std::string> from;
-    // The tries of this page that have failed.
+    bool walked = false;
+    // The topics whose messages were not read, and the last of them asked for
+    // in this pass over them.
+    std::set<std::string> missing;
+    std::string after;
+    // The tries, or passes over what is missing, that have failed in a row.
     size_t failures = 0;
-    // This try: its messages, where the next page starts, how many payloads'
-    // objects are still being read, and why the first of them was not.
+    bool resolved = false;
+    // A page has been posted; and a warning logged that the read is not whole.
+    bool told = false;
+    bool warned = false;
+    // This try: its messages, the topics asked for by name, where the next
+    // page starts, how many answers are still out, and the topics whose
+    // messages could not be read.
     std::vector<mqtt::Publish> page;
+    std::vector<std::string> asked;
     dannan::sched::Cursor<std::string> next;
     bool last = false;
-    size_t fetching = 0;
-    std::string why;
+    size_t outstanding = 0;
+    std::set<std::string> unread;
   };
 
   Inner(dagda::Context& context, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
@@ -310,7 +325,8 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     }
   }
 
-  // One try of the page at `read->from`. The current view is the newest head
+  // One try of the page at `read->from`, or of the topics missing after
+  // `read->after`. The current view is the newest head
   // this node has decoded; a local read decodes every commit it has made or
   // accepted, asking no peer, so the list reads this node's view as it stands
   // now. Peers' commits, and the other side's after a heal, reach that view by
@@ -319,26 +335,36 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
   void attempt(std::shared_ptr<Read> read) {
     if (read->wanted.expired()) return;
     read->page.clear();
-    read->why.clear();
+    read->asked.clear();
+    read->unread.clear();
     if (!space) return failed_try(read, "the space is not open on this node");
     auto self = shared_from_this();
     store.heads().read(*space, dagda::HeadRead::local, limits.read_deadline, strand, [self, read](dagda::HeadReadEvidence local) {
       if (!local.finished) return self->failed_try(read, local.why);
+      if (read->walked) return self->ask(read);
       self->list(read);
     });
   }
 
-  // A try has failed: the next one follows after the delay, unless it was the
-  // last, or nobody wants the read any more.
+  // A try has failed, and another follows. Whoever waits for the first page is
+  // told after a few that it is still to come.
   void failed_try(std::shared_ptr<Read> read, const std::string& why) {
     if (read->wanted.expired()) return;
-    if (++read->failures >= limits.read_tries) {
-      logger.warn("retained messages under " + read->filter + " were not read: " + why);
-      return post(*read, {{}, Page::End::failed});
-    }
+    ++read->failures;
     logger.debug("retained messages under " + read->filter + " are read again: " + why);
+    if (read->failures == limits.read_tries && !read->warned) {
+      read->warned = true;
+      logger.warn("retained messages under " + read->filter + " cannot be read yet, and are sent once they can be: " + why);
+    }
+    if (read->failures >= limits.read_tries && !read->told) post(*read, {{}, Page::End::more});
+    again(read);
+  }
+
+  void again(std::shared_ptr<Read> read) {
+    auto delay = limits.read_delay;
+    for (size_t i = limits.read_tries; i <= read->failures && delay < limits.read_delay_most; ++i) delay *= 2;
     std::weak_ptr<Inner> weak = weak_from_this();
-    time.after(limits.read_delay, [weak, read] {
+    time.after(std::min(delay, limits.read_delay_most), [weak, read] {
       auto self = weak.lock();
       if (!self) return;
       boost::asio::post(self->strand, [self, read] { self->attempt(read); });
@@ -354,60 +380,108 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
       }
       read->next = listed.page.next;
       read->last = listed.page.complete();
-      const auto now = self->store.registers().now();
-      std::vector<std::pair<size_t, dagda::ObjectId>> objects;
-      for (auto& [topic, found] : listed.page.items) {
-        if (!mqtt::matches(read->filter, topic)) continue;
-        mqtt::Publish publish;
-        try {
-          publish = decode_retained(found.value);
-        } catch (const dannan::net::DecodeError& error) {
-          // Left out, not a failure: reading it again would not help.
-          self->logger.warn("the retained message on " + topic + " is not one this node reads: " + error.what());
-          continue;
-        }
-        if (found.expires_ns) {
-          // What is left of its interval, rounded up so one still live
-          // never says 0 [MQTT-3.3.2-6].
-          const auto left = *found.expires_ns - now;
-          if (left <= 0) continue;
-          publish.properties.message_expiry_interval = static_cast<uint32_t>((left + nanoseconds_per_second - 1) / nanoseconds_per_second);
-        }
-        publish.topic = topic;
-        publish.retain = true;
-        read->page.push_back(std::move(publish));
-        if (!found.refs.empty()) objects.emplace_back(read->page.size() - 1, found.refs.front());
+      // One more than are asked for, so none completes the page early.
+      read->outstanding = 1;
+      for (const auto& [topic, found] : listed.page.items) {
+        if (mqtt::matches(read->filter, topic)) self->take(read, topic, found);
       }
-      read->fetching = objects.size();
-      if (objects.empty()) return self->deliver(read);
-      for (const auto& [index, id] : objects) self->fetch(read, index, id);
+      self->landed(read);
     });
   }
 
-  void fetch(std::shared_ptr<Read> read, size_t index, const dagda::ObjectId& id) {
+  // The next of the missing topics, as this node holds them now.
+  void ask(std::shared_ptr<Read> read) {
+    for (auto it = read->missing.upper_bound(read->after); it != read->missing.end() && read->asked.size() < limits.page; ++it) read->asked.push_back(*it);
+    read->outstanding = read->asked.size() + 1;
     auto self = shared_from_this();
-    store.objects().read(id, dagda::ReadOptions{}, limits.read_deadline, strand, [self, read, index](dagda::ReadResult result) {
-      auto& publish = read->page[index];
-      if (result.end == dagda::store::ReadEnd::served && result.object) {
-        publish.payload = result.object->bytes;
-      } else if (read->why.empty()) {
-        read->why = "the payload's object of " + publish.topic + " was not found";
-      }
-      if (--read->fetching > 0) return;
-      if (!read->why.empty()) return self->failed_try(read, read->why);
-      self->deliver(read);
-    });
+    for (const auto& topic : read->asked) {
+      store.registers().get(*space, topic, limits.read_deadline, strand, [self, read, topic](dagda::RegisterRead got) {
+        if (!got.finished) {
+          read->unread.insert(topic);
+        } else if (got.value) {
+          self->take(read, topic, *got.value);
+        }
+        self->landed(read);
+      });
+    }
+    landed(read);
   }
 
-  // The page is whole: it is posted, and the next one read.
-  void deliver(std::shared_ptr<Read> read) {
+  // The topic's message joins the page, its payload read first if an object
+  // holds it.
+  void take(std::shared_ptr<Read> read, const std::string& topic, const dagda::heads::Register& found) {
+    mqtt::Publish publish;
+    try {
+      publish = decode_retained(found.value);
+    } catch (const dannan::net::DecodeError& error) {
+      // Left out, not missing: reading it again would not help.
+      logger.warn("the retained message on " + topic + " is not one this node reads: " + error.what());
+      return;
+    }
+    if (found.expires_ns) {
+      // What is left of its interval, rounded up so one still live
+      // never says 0 [MQTT-3.3.2-6].
+      const auto left = *found.expires_ns - store.registers().now();
+      if (left <= 0) return;
+      publish.properties.message_expiry_interval = static_cast<uint32_t>((left + nanoseconds_per_second - 1) / nanoseconds_per_second);
+    }
+    publish.topic = topic;
+    publish.retain = true;
+    read->page.push_back(std::move(publish));
+    if (found.refs.empty()) return;
+    ++read->outstanding;
+    auto self = shared_from_this();
+    store.objects().read(found.refs.front(), dagda::ReadOptions{}, limits.read_deadline, strand,
+                         [self, read, index = read->page.size() - 1](dagda::ReadResult result) {
+                           auto& message = read->page[index];
+                           if (result.end == dagda::store::ReadEnd::served && result.object) {
+                             message.payload = result.object->bytes;
+                           } else {
+                             read->unread.insert(message.topic);
+                           }
+                           self->landed(read);
+                         });
+  }
+
+  // An answer the page waited for has come: with the last, what was read is
+  // posted, and what follows is read.
+  void landed(std::shared_ptr<Read> read) {
+    if (--read->outstanding > 0) return;
     if (read->wanted.expired()) return;
-    const bool last = read->last;
-    post(*read, {std::move(read->page), last ? Page::End::done : Page::End::more});
-    if (last) return;
-    read->from = read->next;
-    read->failures = 0;
-    attempt(read);
+    std::erase_if(read->page, [&](const mqtt::Publish& publish) { return read->unread.contains(publish.topic); });
+    bool pass_over = false;
+    if (!read->walked) {
+      read->missing.insert(read->unread.begin(), read->unread.end());
+      read->from = read->next;
+      read->walked = read->last;
+      read->failures = 0;
+      pass_over = read->walked;
+    } else {
+      for (const auto& topic : read->asked) {
+        if (read->unread.contains(topic)) continue;
+        read->missing.erase(topic);
+        read->resolved = true;
+      }
+      read->after = read->asked.back();
+      pass_over = read->missing.upper_bound(read->after) == read->missing.end();
+    }
+    if (read->walked && read->missing.empty()) {
+      if (read->warned) logger.info("the retained messages under " + read->filter + " that could not be read have been");
+      return post(*read, {std::move(read->page), Page::End::done});
+    }
+    // An empty page of what was missing tells nobody anything.
+    if (!read->told || !read->page.empty()) post(*read, {std::move(read->page), Page::End::more});
+    if (!pass_over) return attempt(read);
+    if (!read->warned) {
+      read->warned = true;
+      logger.warn("the payloads of " + std::to_string(read->missing.size()) + " retained messages under " + read->filter +
+                  " cannot be read yet, and are sent once they can be; the first is on " + *read->missing.begin());
+    }
+    // The wait grows only while none of them can be read.
+    read->failures = read->resolved ? 0 : read->failures + 1;
+    read->resolved = false;
+    read->after.clear();
+    again(read);
   }
 
   // `then` once this node's own head is read, so what it reads next is this
@@ -454,7 +528,8 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     });
   }
 
-  static void post(const Read& read, Page page) {
+  static void post(Read& read, Page page) {
+    read.told = true;
     boost::asio::post(read.executor, [found = read.found, page = std::move(page)]() mutable { found(std::move(page)); });
   }
 

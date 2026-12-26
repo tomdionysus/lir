@@ -29,9 +29,8 @@ class Retained {
   // the PUBLISH as its publisher sent it, with RETAIN 1 and, when it had one,
   // the Message Expiry Interval that is left [MQTT-3.3.2-6].
   struct Page {
-    // `more`: another page follows. `done`: that was all. `failed`: the rest
-    // could not be read, and no message comes with it.
-    enum class End { more, done, failed };
+    // `more`: another page follows, once it can be read. `done`: that was all.
+    enum class End { more, done };
     std::vector<mqtt::Publish> messages;
     End end = End::done;
   };
@@ -48,10 +47,12 @@ class Retained {
 
   // The retained messages whose topics `filter` (valid, not shared)
   // matches, as this node holds them now: `found` is posted to `executor`,
-  // never called inline, once for each page read, in topic order, any of
-  // them possibly empty, until one ends `done` or `failed`. A page that
-  // cannot be read is tried again a bounded number of times before it has
-  // failed. Once `wanted` has expired the read ends where it is, and `found`
+  // never called inline, once for each page read, any of them possibly
+  // empty, until one ends `done`. What cannot be read holds nothing else
+  // back: the first page comes after a bounded number of tries, empty if it
+  // must be, and what is missing is logged, tried again for as long as it
+  // takes, and sent as it is when it can be read. In topic order but for
+  // those. Once `wanted` has expired the read ends where it is, and `found`
   // may not be called again. Thread-safe.
   virtual void matching(std::string filter, std::weak_ptr<const void> wanted, boost::asio::any_io_executor executor, Found found) = 0;
 

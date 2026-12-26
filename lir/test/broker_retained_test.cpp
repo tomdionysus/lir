@@ -10,6 +10,8 @@
 #include <boost/asio/post.hpp>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -703,18 +705,30 @@ TEST(Retained, AReadThatFailsIsTriedAgain) {
   EXPECT_EQ(text(reading.messages()[0].payload), "one");
 }
 
-// The tries are bounded, and the last one's failure is told.
-TEST(Retained, AReadThatAlwaysFailsSaysSo) {
-  Cluster cluster(1);
+// A read that cannot be made yet does not end: after its first tries it says
+// that more follows, so a SUBACK need not wait, and what is there is sent once
+// it can be read.
+TEST(Retained, AReadThatCannotBeMadeYetIsGoneOnWith) {
+  Cluster cluster(1, kept_store());
   ASSERT_TRUE(cluster.joined);
+  cluster.retained[0]->retain(retained_of("t", "one"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return cluster.retained[0]->committed() == 1; }));
   restart_unopened(cluster);
   const auto from = cluster.world.now_ms();
   Reading reading(cluster, *cluster.retained[0], "t");
-  ASSERT_TRUE(reading.ends());
-  EXPECT_EQ(reading.end(), End::failed);
+  ASSERT_TRUE(cluster.run([&] { return reading.pages() == 1; }));
+  EXPECT_EQ(reading.end(), End::more);
   EXPECT_TRUE(reading.messages().empty());
   // Three tries, with the delay between them on the node's clock.
   EXPECT_GE(cluster.world.now_ms() - from, 1000u);
+  // Further tries that fail say nothing.
+  cluster.settle(2500ms);
+  EXPECT_EQ(reading.pages(), 1u);
+  cluster.open_retained(0);
+  ASSERT_TRUE(reading.ends());
+  EXPECT_EQ(reading.end(), End::done);
+  ASSERT_EQ(reading.messages().size(), 1u);
+  EXPECT_EQ(text(reading.messages()[0].payload), "one");
 }
 
 // Nobody waits for it any more: no try follows, though one would now succeed.
@@ -730,27 +744,96 @@ TEST(Retained, AReadNoLongerWantedIsNotTriedAgain) {
   EXPECT_EQ(reading.pages(), 0u);
 }
 
-// A large payload whose object cannot be read is a failed read, not a message
-// left out: the store's data is cut away under it.
-TEST(Retained, APayloadsObjectThatCannotBeReadFailsTheRead) {
-  Cluster cluster(1, kept_store());
+// The store's data files, cut away under it and put back.
+class CutData {
+ public:
+  explicit CutData(const std::filesystem::path& data) {
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(data)) {
+      if (!entry.is_regular_file()) continue;
+      std::ifstream in(entry.path(), std::ios::binary);
+      _files[entry.path()] = std::string(std::istreambuf_iterator<char>(in), {});
+      in.close();
+      std::filesystem::resize_file(entry.path(), 0);
+    }
+  }
+  size_t count() const { return _files.size(); }
+  // Written into the same files, which the store may hold open.
+  void put_back() const {
+    for (const auto& [path, bytes] : _files) {
+      std::fstream out(path, std::ios::binary | std::ios::in | std::ios::out);
+      out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+  }
+
+ private:
+  std::map<std::filesystem::path, std::string> _files;
+};
+
+// A node whose store holds a large message, `big`, and a small one, `small`.
+void keep_big_and_small(Cluster& cluster, const std::string& large) {
   ASSERT_TRUE(cluster.joined);
   auto& space = *cluster.retained[0];
-  space.retain(retained_of("big", std::string(100 * 1024, 'x')), "writer");
-  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 1; }));
-  ASSERT_EQ(space.committed(), 1u);
-  const auto data = cluster.stores->state(0).parent_path() / "data";
-  size_t cut = 0;
-  for (const auto& entry : std::filesystem::recursive_directory_iterator(data)) {
-    if (!entry.is_regular_file()) continue;
-    std::filesystem::resize_file(entry.path(), 0);
-    ++cut;
-  }
-  ASSERT_GT(cut, 0u) << "no data under " << data;
-  Reading reading(cluster, space, "big");
+  space.retain(retained_of("big", large), "writer");
+  space.retain(retained_of("small", "one"), "writer");
+  ASSERT_TRUE(cluster.run([&] { return space.committed() + space.failed() == 2; }));
+  ASSERT_EQ(space.committed(), 2u);
+}
+
+// A large payload whose object cannot be read holds nothing else back: what
+// can be read is sent, and the read goes on until the payload can be too.
+TEST(Retained, APayloadThatCannotBeReadFollowsOnceItCan) {
+  Cluster cluster(1, kept_store());
+  const std::string large(100 * 1024, 'x');
+  ASSERT_NO_FATAL_FAILURE(keep_big_and_small(cluster, large));
+  const CutData cut(cluster.stores->state(0).parent_path() / "data");
+  ASSERT_GT(cut.count(), 0u);
+  Reading reading(cluster, *cluster.retained[0], "#");
+  ASSERT_TRUE(cluster.run([&] { return reading.pages() > 0; }));
+  EXPECT_EQ(reading.end(), End::more);
+  ASSERT_EQ(reading.messages().size(), 1u);
+  EXPECT_EQ(reading.messages()[0].topic, "small");
+  cut.put_back();
   ASSERT_TRUE(reading.ends());
-  EXPECT_EQ(reading.end(), End::failed);
-  EXPECT_TRUE(reading.messages().empty());
+  EXPECT_EQ(reading.end(), End::done);
+  const auto found = reading.messages();
+  ASSERT_EQ(found.size(), 2u);
+  EXPECT_EQ(found[1].topic, "big");
+  EXPECT_EQ(text(found[1].payload), large);
+}
+
+// A message still missing is sent as it is when it can be read, so one since
+// replaced is sent as its replacement.
+TEST(Retained, AMissingMessageSinceReplacedIsSentAsItIsNow) {
+  Cluster cluster(1, kept_store());
+  ASSERT_NO_FATAL_FAILURE(keep_big_and_small(cluster, std::string(100 * 1024, 'x')));
+  const CutData cut(cluster.stores->state(0).parent_path() / "data");
+  ASSERT_GT(cut.count(), 0u);
+  Reading reading(cluster, *cluster.retained[0], "#");
+  ASSERT_TRUE(cluster.run([&] { return reading.pages() > 0; }));
+  EXPECT_EQ(reading.end(), End::more);
+  cluster.retained[0]->retain(retained_of("big", "now small"), "writer");
+  ASSERT_TRUE(reading.ends());
+  EXPECT_EQ(reading.end(), End::done);
+  const auto found = reading.messages();
+  ASSERT_EQ(found.size(), 2u);
+  EXPECT_EQ(found[1].topic, "big");
+  EXPECT_EQ(text(found[1].payload), "now small");
+}
+
+// One since removed is missing no longer, and the read ends without it.
+TEST(Retained, AMissingMessageSinceRemovedIsNoLongerMissing) {
+  Cluster cluster(1, kept_store());
+  ASSERT_NO_FATAL_FAILURE(keep_big_and_small(cluster, std::string(100 * 1024, 'x')));
+  const CutData cut(cluster.stores->state(0).parent_path() / "data");
+  ASSERT_GT(cut.count(), 0u);
+  Reading reading(cluster, *cluster.retained[0], "#");
+  ASSERT_TRUE(cluster.run([&] { return reading.pages() > 0; }));
+  EXPECT_EQ(reading.end(), End::more);
+  cluster.retained[0]->retain(retained_of("big", ""), "writer");
+  ASSERT_TRUE(reading.ends());
+  EXPECT_EQ(reading.end(), End::done);
+  ASSERT_EQ(reading.messages().size(), 1u);
+  EXPECT_EQ(reading.messages()[0].topic, "small");
 }
 
 // A read of more than one page is whole, in topic order, each message once.
@@ -834,56 +917,29 @@ TEST(RetainedRead, TheSubackWaitsForTheFirstPage) {
   EXPECT_EQ(text(client.expect<mqtt::Publish>().payload), "one");
 }
 
-// A read that failed: the SUBACK says so, and the subscription is gone, so no
-// live message follows it.
-TEST(RetainedRead, AFailedReadRefusesTheSubscription) {
-  for (const auto version : {Version::v5, Version::v3_1_1}) {
-    ToldCluster cluster(1);
-    ToldClient client(cluster, version), publisher(cluster);
-    client.ask("t");
-    ASSERT_TRUE(cluster.reads(1));
-    cluster.told.asked[0].tell({}, End::failed);
-    EXPECT_EQ(client.expect<mqtt::Suback>().reasons, std::vector<uint8_t>{0x80});
-    publisher.send(publish_of("t", "live"));
-    EXPECT_TRUE(client.quiet());
-    EXPECT_FALSE(client.connection->closed);
-  }
-}
-
-// 3.1 has no failure code, so its connection is closed, with no SUBACK.
-TEST(RetainedRead, MQTT31_AFailedReadClosesTheConnection) {
-  ToldCluster cluster(1);
-  ToldClient client(cluster, Version::v3_1);
-  client.ask("t");
-  ASSERT_TRUE(cluster.reads(1));
-  cluster.told.asked[0].tell({}, End::failed);
-  EXPECT_TRUE(client.closes());
-  EXPECT_TRUE(client.quiet());
-}
-
-// Part way through a list the SUBACK has gone: the connection is closed, with
-// a reason in 5.0.
-TEST(RetainedRead, AFailurePartWayClosesTheConnection) {
+// A read that cannot be whole yet: the subscription is granted in every
+// version, live messages come, and what is retained follows when it is read.
+TEST(RetainedRead, ASubscriptionIsGrantedBeforeItsReadIsWhole) {
   for (const auto version : {Version::v5, Version::v3_1_1, Version::v3_1}) {
     ToldCluster cluster(1);
-    ToldClient client(cluster, version);
+    ToldClient client(cluster, version), publisher(cluster);
     client.ask("#");
     ASSERT_TRUE(cluster.reads(1));
-    cluster.told.asked[0].tell({retained_of("a", "one")}, End::more);
-    client.expect<mqtt::Suback>();
-    client.expect<mqtt::Publish>();
+    cluster.told.asked[0].tell({}, End::more);
+    EXPECT_EQ(client.expect<mqtt::Suback>().reasons, std::vector<uint8_t>{reason::granted_qos_0});
+    publisher.send(publish_of("live", "now"));
+    EXPECT_EQ(client.expect<mqtt::Publish>().topic, "live");
+    EXPECT_FALSE(cluster.told.asked[0].wanted.expired());
+    cluster.told.asked[0].tell({retained_of("t", "one")}, End::done);
+    const auto late = client.expect<mqtt::Publish>();
+    EXPECT_EQ(late.topic, "t");
+    EXPECT_TRUE(late.retain);
     EXPECT_FALSE(client.connection->closed);
-    cluster.told.asked[0].tell({}, End::failed);
-    if (version == Version::v5) {
-      EXPECT_EQ(client.expect<mqtt::Disconnect>().reason, reason::unspecified_error);
-    }
-    EXPECT_TRUE(client.closes());
-    EXPECT_TRUE(client.quiet());
   }
 }
 
-// One filter's failed read refuses that filter only.
-TEST(RetainedRead, AFailedReadRefusesOnlyItsFilter) {
+// One filter's unfinished read leaves the others as they are.
+TEST(RetainedRead, AnUnfinishedReadHoldsBackNoOtherFilter) {
   ToldCluster cluster(1);
   ToldClient client(cluster), publisher(cluster);
   mqtt::Subscribe subscribe;
@@ -892,17 +948,17 @@ TEST(RetainedRead, AFailedReadRefusesOnlyItsFilter) {
   subscribe.subscriptions.push_back({"b"});
   client.send(subscribe);
   ASSERT_TRUE(cluster.reads(2));
-  for (const auto& asked : cluster.told.asked) asked.tell({}, asked.filter == "a" ? End::failed : End::done);
-  EXPECT_EQ(client.expect<mqtt::Suback>().reasons, (std::vector<uint8_t>{0x80, reason::granted_qos_0}));
-  publisher.send(publish_of("a", "no"));
-  publisher.send(publish_of("b", "yes"));
+  for (const auto& asked : cluster.told.asked) asked.tell({}, asked.filter == "a" ? End::more : End::done);
+  EXPECT_EQ(client.expect<mqtt::Suback>().reasons, (std::vector<uint8_t>{reason::granted_qos_0, reason::granted_qos_0}));
+  publisher.send(publish_of("a", "one"));
+  publisher.send(publish_of("b", "two"));
+  EXPECT_EQ(client.expect<mqtt::Publish>().topic, "a");
   EXPECT_EQ(client.expect<mqtt::Publish>().topic, "b");
-  EXPECT_TRUE(client.quiet());
 }
 
-// The same filter again while its read goes on: both SUBACKs say what came of
-// the one subscription.
-TEST(RetainedRead, ASecondSubscribeSharesTheFirstsFailure) {
+// The same filter again while its read goes on, asking for no other: both
+// SUBACKs wait for the one read.
+TEST(RetainedRead, ASecondSubscribeSharesTheFirstsRead) {
   ToldCluster cluster(1);
   ToldClient client(cluster);
   client.ask("t", 1, 1);
@@ -910,9 +966,30 @@ TEST(RetainedRead, ASecondSubscribeSharesTheFirstsFailure) {
   client.ask("t", 1, 2);
   EXPECT_TRUE(client.quiet());
   EXPECT_EQ(cluster.told.asked.size(), 1u);
-  cluster.told.asked[0].tell({}, End::failed);
-  EXPECT_EQ(client.expect<mqtt::Suback>().reasons, std::vector<uint8_t>{0x80});
-  EXPECT_EQ(client.expect<mqtt::Suback>().reasons, std::vector<uint8_t>{0x80});
+  cluster.told.asked[0].tell({}, End::more);
+  EXPECT_EQ(client.expect<mqtt::Suback>().reasons, std::vector<uint8_t>{reason::granted_qos_0});
+  EXPECT_EQ(client.expect<mqtt::Suback>().reasons, std::vector<uint8_t>{reason::granted_qos_0});
+}
+
+// Asking for them again starts one read in the place of the one still going
+// on, which may last as long as a partition: a filter never has two.
+TEST(RetainedRead, AskingAgainReplacesTheReadStillGoingOn) {
+  ToldCluster cluster(1);
+  ToldClient client(cluster);
+  client.ask("#", 0, 1);
+  ASSERT_TRUE(cluster.reads(1));
+  cluster.told.asked[0].tell({retained_of("a", "one")}, End::more);
+  client.expect<mqtt::Suback>();
+  client.expect<mqtt::Publish>();
+  client.ask("#", 0, 2);
+  ASSERT_TRUE(cluster.reads(2));
+  EXPECT_TRUE(cluster.told.asked[0].wanted.expired());
+  cluster.told.asked[0].tell({retained_of("b", "old read")}, End::done);
+  EXPECT_TRUE(client.quiet());
+  cluster.told.asked[1].tell({retained_of("a", "one"), retained_of("b", "two")}, End::done);
+  client.expect<mqtt::Suback>();
+  EXPECT_EQ(client.expect<mqtt::Publish>().topic, "a");
+  EXPECT_EQ(text(client.expect<mqtt::Publish>().payload), "two");
 }
 
 // A message published with RETAIN 1 that arrives live while the read goes on
@@ -982,7 +1059,7 @@ TEST(RetainedRead, ADisconnectEndsTheRead) {
   client.send(mqtt::Disconnect{});
   ASSERT_TRUE(client.closes());
   EXPECT_TRUE(cluster.told.asked[0].wanted.expired());
-  cluster.told.asked[0].tell({}, End::failed);
+  cluster.told.asked[0].tell({}, End::more);
   EXPECT_TRUE(client.quiet());
 }
 
