@@ -59,8 +59,10 @@ In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
 (`COMPLETED.md`, 2026-12-26), and so are step 2's. The whole suite
-passed once on the branch at `f600741` for all three: 502 of 502. Next, waiting
-on nobody: administrators and the sign-in method as Lir's own data (step 6).
+passed once on the branch at `f600741` for all three: 502 of 502. Every
+step left waits on another project or an answer; no claim is held and nothing
+runs. Two questions are with the coordinator (2026-12-26): late retained
+messages (step 5) and administrators (step 7).
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
@@ -100,8 +102,15 @@ is not in them yet.
 6. The found act in the settings, package text, man page and
    `docs/contract.md`; no package runs it. The texts are written on the branch
    (2026-12-26), true only once Dannan's found acts work: check them then, and
-   name the commands. Left: the act callable through the node, tested. Administrators and sign-in become
-   Lir's own data in Dagda, seeded at setup; the node setting is break-glass.
+   name the commands. Left: the act callable through the node, tested.
+7. Administrators and the sign-in method become Lir's own data in Dagda,
+   seeded once at the founding; the node's setting is then a logged
+   break-glass. Today `ConfiguredUsers` (`tools/lir_node.cpp:123`) reads them
+   from the node's file through the kit's `UserStore`. Every host on the kit
+   needs the same store, seeding and routes, so Lir writes none of its own
+   until the coordinator answers. Recommended: the store once in Dagda, over a
+   space the host names; the routes and the seed rule in Dannan's kit; Lir's
+   space merged, by the later write (a third space in the mapping above).
 
 Waits on Dannan: the node states, the found acts, the member list and its
 events, leases, If-Held, and an event for a member gone for good but not
