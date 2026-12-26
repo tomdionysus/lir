@@ -58,8 +58,8 @@ In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 `feature/one-move`), a red test first for each. Step 1's design
 is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
-(`COMPLETED.md`, 2026-12-26). Step 2's named runs are going on node-b, red then
-green; then the whole suite once on the branch, which covers all three.
+(`COMPLETED.md`, 2026-12-26), and so are step 2's. The whole suite is
+running once on the branch, on node-b, for all three.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
@@ -75,15 +75,9 @@ is not in them yet.
    connection ends, and its own leftovers after a restart; the claims of a
    node gone for good are cleared on the member events, behind a port.
 2. A SUBSCRIBE is granted when retained messages cannot all be read (the
-   maintainer, 2026-12-26; Decisions). Written on the branch (`f600741`);
-   the design is at the head of `TODO/2026-11-23-retained.md` there. To run,
-   `Retained.*:RetainedRead.*`: first `lir-step2-red.tgz` (the new tests on the
-   old code), which must fail `AReadThatCannotBeMadeYetIsGoneOnWith`,
-   `APayloadThatCannotBeReadFollowsOnceItCan`, the two `AMissingMessage...` and
-   `AskingAgainReplacesTheReadStillGoingOn`; then the branch. The other three
-   `RetainedRead` tests changed are guards that pass on both.
-   Six tests of the old rule are replaced by these, one for one or merged; say
-   so in the record.
+   maintainer, 2026-12-26; Decisions). Written on the branch (`f600741`) and its
+   named runs done, red and green; the design is at the head of
+   `TODO/2026-11-23-retained.md` there.
 3. `lir-node` stays up while it waits for a founding, and says which command
    founds it. A new node refuses CONNECT (0x88; 3.1.1: 3); one with old stores
    serves them. Staying up is written (above). Left: the reason logged is the

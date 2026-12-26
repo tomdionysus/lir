@@ -11,6 +11,26 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-26: a SUBSCRIBE is granted when retained messages cannot all be read, on `feature/cluster-model`
+
+Step 2 of the conformance (`f600741`), the maintainer's "Grant and stream";
+the design is at the head of `TODO/2026-11-23-retained.md` there. Not merged.
+
+| `Retained.*:RetainedRead.*`, one run each, release, on node-b | Result |
+|---|---|
+| The new tests on the old code | 39 of 44 passed; failed the five that had to: `AReadThatCannotBeMadeYetIsGoneOnWith`, `APayloadThatCannotBeReadFollowsOnceItCan`, `AMissingMessageSinceReplacedIsSentAsItIsNow`, `AMissingMessageSinceRemovedIsNoLongerMissing`, `AskingAgainReplacesTheReadStillGoingOn` |
+| The branch | 44 of 44 passed |
+
+Tests of the old rule (refuse, or close the connection) replaced by tests of
+the new: `AReadThatAlwaysFailsSaysSo` and
+`APayloadsObjectThatCannotBeReadFailsTheRead` by the first four above;
+`AFailedReadRefusesTheSubscription`, `MQTT31_AFailedReadClosesTheConnection`
+and `AFailurePartWayClosesTheConnection` by
+`ASubscriptionIsGrantedBeforeItsReadIsWhole`, in 5.0, 3.1.1 and 3.1;
+`AFailedReadRefusesOnlyItsFilter` by `AnUnfinishedReadHoldsBackNoOtherFilter`;
+`ASecondSubscribeSharesTheFirstsFailure` by `ASecondSubscribeSharesTheFirstsRead`.
+The last three new ones named here pass on the old code too: they are guards.
+
 ## 2026-12-26: client-id claims leave with their node, and `lir-node` waits for its spaces, on `feature/cluster-model`
 
 Steps 1, 3 and the texts of 6 of the conformance to draft 4f (`4a79581`,
