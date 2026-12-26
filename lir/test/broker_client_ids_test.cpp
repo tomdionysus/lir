@@ -30,6 +30,7 @@ namespace {
 using namespace std::chrono_literals;
 using mqtt::Version;
 using test::publish_of;
+using test::QueuedCommits;
 namespace reason = mqtt::reason;
 
 struct Cluster : test::StoreCluster {
@@ -732,7 +733,6 @@ TEST(ClientIds, MQTT_3_1_3_8_AClientIdTooLongToClaimIsRefused) {
 
 // Claims joined in one commit (TODO/2026-12-11-joined-claims.md), each commit
 // taking 25 ms of the world's time.
-using test::QueuedCommits;
 using Keys = std::vector<std::string>;
 
 std::string burst_id(size_t i) { return "burst-" + std::to_string(i); }
