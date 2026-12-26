@@ -212,20 +212,11 @@ TEST(EdgeSettings, AnonymousFiltersWithoutAllowAreRefused) { EXPECT_THROW(read({
 
 TEST(EdgeSettings, AnInvalidAnonymousFilterStopsTheStart) { EXPECT_THROW(read({"--anonymous-allow", "--anonymous-subscribe", "a/#/b"}), config::ConfigError); }
 
-// A client id's register is put again hourly and lasts 3 hours past its
-// last put (the maintainer, 2026-12-02), both given in seconds.
-TEST(EdgeSettings, ClientIdsAreRefreshedHourlyAndExpireInThreeHours) {
-  const auto defaults = read({});
-  EXPECT_EQ(defaults.client_ids.refresh, std::chrono::hours(1));
-  EXPECT_EQ(defaults.client_ids.expiry, std::chrono::hours(3));
-  const auto given = read({"--client-ids-refresh", "600", "--client-ids-expiry", "1800"});
-  EXPECT_EQ(given.client_ids.refresh, std::chrono::seconds(600));
-  EXPECT_EQ(given.client_ids.expiry, std::chrono::seconds(1800));
-}
-
-TEST(EdgeSettings, AClientIdExpiryNotPastItsRefreshIsRefused) {
-  EXPECT_THROW(read({"--client-ids-refresh", "600", "--client-ids-expiry", "600"}), config::ConfigError);
-  EXPECT_THROW(read({"--client-ids-expiry", "3600"}), config::ConfigError);
+// A client id's claim neither expires nor is refreshed: a configuration that
+// still sets either is refused, not ignored.
+TEST(EdgeSettings, AClientIdsRefreshAndExpiryAreNoLongerSettings) {
+  EXPECT_THROW(read({"--client-ids-refresh", "600"}), config::ConfigError);
+  EXPECT_THROW(read({"--client-ids-expiry", "1800"}), config::ConfigError);
 }
 
 // The bounds of the client ids' commits, and of the claims waiting for one

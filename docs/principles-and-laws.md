@@ -140,12 +140,13 @@ silently weaken a guarantee, an access check or the priority contract.
 - **Speculative** work, the background work of law 2, is everything nobody
   is waiting for. Nobody waits for it, but it must happen: none of it is
   switched off or starved because the node is busy (law 2). Lir's is putting
-  live client ids again before they expire, reading every live client id
-  again when a change notice could not be read, asking whether a large
+  a live connection's client id again when a removal made across a split took
+  it, removing the claims of client ids that a stop left, reading every live
+  client id again when a change notice could not be read, asking whether a large
   retained message's payload has its copies yet, rendering system-topic views
   as the roster changes, diagnostics, and, when sessions are built, expiring
-  them. All of it is owed progress (law 4): a client id not put again
-  expires while its client is connected. Expiring retained messages and
+  them. All of it is owed progress (law 4): a claim left behind
+  is a register kept for no one. Expiring retained messages and
   dropping their tombstones is Dagda's background work, not Lir's.
 
 Work has exactly one class, and every part of Lir that admits, paces,

@@ -32,8 +32,6 @@ namespace {
 
 struct ConnectionTokenTag {};
 
-constexpr int64_t nanoseconds_per_millisecond = 1'000'000;
-
 // A client id is its register's key.
 static_assert(contract::ClientIds::client_id_max_bytes <= dagda::heads::TreeLimits{}.key_max_bytes);
 
@@ -71,16 +69,23 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     std::function<void(Claim)> done;
     dannan::contract::TimePoint since;
   };
+  // What a client id's register is owed: a claim of this node's removed at the
+  // version it was read at or, with no version, the live connection `token`'s
+  // claim put again.
+  struct Owed {
+    std::optional<dagda::heads::RegisterVersion> remove;
+    uint64_t token = 0;
+  };
 
-  Inner(dagda::Context& context, Commit commits, dannan::Time& clock, boost::asio::any_io_executor executor, dannan::status::ScopedLogger scoped, Limits given)
+  Inner(dagda::Context& context, Commit commits, dagda::heads::NodeId node, dannan::Time& clock, boost::asio::any_io_executor executor,
+        dannan::status::ScopedLogger scoped, Limits given)
       : store(context),
         commit(std::move(commits)),
+        self_id(node),
         time(clock),
         strand(boost::asio::make_strand(std::move(executor))),
         logger(std::move(scoped)),
         limits(given) {}
-
-  int64_t expires() const { return store.registers().now() + limits.expiry.count() * nanoseconds_per_millisecond; }
 
   void claim(uint64_t token, Live live, std::function<void(Claim)> done) {
     const auto refused = [&](std::string why, bool busy) {
@@ -102,12 +107,11 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     if (!waiting.empty() && !wait_armed) arm_wait(limits.wait);
   }
 
-  // One commit of claims or of the refresh is under way at a time. The claims
-  // waiting and the refresh's pieces take turns, so neither holds the other
-  // up for more than one commit.
+  // One commit is under way at a time. The claims waiting and what is owed take
+  // turns, so neither holds the other up for more than one commit.
   void next_commit() {
-    if (committing || stopping()) return;
-    if (!refreshing.empty() && (waiting.empty() || claims_last) && commit_refresh()) return;
+    if (committing || !space || stopping()) return;
+    if (!owed.empty() && !owed_held && (waiting.empty() || claims_last) && commit_owed()) return;
     if (!waiting.empty()) commit_claims();
   }
 
@@ -124,7 +128,6 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     std::map<std::string, std::pair<uint64_t, std::function<void(Claim)>>> batch;
     std::vector<dagda::heads::RegisterOp> ops;
     size_t bytes = 0;
-    const auto until = expires();
     for (auto it = waiting.begin(); it != waiting.end() && batch.size() < limits.claims_per_commit;) {
       const auto& live = connections.at(it->first);
       if (batch.contains(live.client_id)) {
@@ -133,7 +136,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
       }
       if (!batch.empty() && bytes + live.bytes() > limits.bytes_per_commit) break;
       bytes += live.bytes();
-      ops.push_back(dagda::heads::RegisterOp::put(live.client_id, live.owner, {}, until));
+      ops.push_back(dagda::heads::RegisterOp::put(live.client_id, live.owner));
       batch.emplace(live.client_id, std::pair(it->first, std::move(it->second.done)));
       it = waiting.erase(it);
     }
@@ -146,12 +149,18 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
       for (const auto& [client_id, claim] : batch) {
         const auto& [token, done] = claim;
         const auto it = self->connections.find(token);
-        if (it == self->connections.end()) continue;  // released meanwhile
+        const auto written = evidence.written.find(client_id);
+        if (stood && written != evidence.written.end()) {
+          self->replaced(client_id, written->second);
+          // Its connection ended meanwhile.
+          if (it == self->connections.end()) self->owe_removal(client_id, written->second);
+        }
+        if (it == self->connections.end()) continue;
         if (!stood) {
           self->refuse(token, done, evidence.mutation.why);
           continue;
         }
-        if (const auto written = evidence.written.find(client_id); written != evidence.written.end()) it->second.version = written->second;
+        if (written != evidence.written.end()) it->second.version = written->second;
         boost::asio::post(it->second.executor, [done] { done({true, {}}); });
         // A later claim may have been in a notice read while this one was in
         // flight. What the notice showed decides: this node's view may not
@@ -163,15 +172,15 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     });
   }
 
-  // Whether a commit of `puts` stands on this node; says when what it keeps
+  // Whether a commit of `writes` stands on this node; says when what it keeps
   // stops being safe, and when it is again.
-  bool stood(const dagda::RegisterEvidence& evidence, size_t puts) {
-    switch (safety.ended(evidence, puts)) {
+  bool stood(const dagda::RegisterEvidence& evidence, size_t writes) {
+    switch (safety.ended(evidence, writes)) {
       case NotYetSafe::Turned::unsafe:
-        logger.warn("client ids are claimed on this node and not yet safe: " + evidence.mutation.why);
+        logger.warn("client ids claimed or let go on this node are not yet safe: " + evidence.mutation.why);
         break;
       case NotYetSafe::Turned::safe:
-        logger.info("the client ids claimed on this node are safe: a majority holds them");
+        logger.info("the client ids claimed or let go on this node are safe: a majority holds them");
         break;
       case NotYetSafe::Turned::no:
         break;
@@ -218,20 +227,26 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     auto it = connections.find(token);
     if (it == connections.end()) return;
     auto& live = it->second;
-    const bool held = found && !found->tombstone && (!found->expires_ns || *found->expires_ns > store.registers().now());
+    const bool held = found && !found->tombstone;
     if (!live.version) {
       live.questioned = live.questioned || !held || found->value != live.owner;
       if (found && (!live.seen || found->version() > live.seen->version())) live.seen = *found;
       return;
     }
-    if (!held) return reclaim(token);
+    // A notice older than this claim, of an earlier claim or its removal.
+    if (found && found->version() < *live.version) return;
+    // Absent under a live connection: a removal made across a split was the
+    // later write. Put again only if still absent, so a later claim made
+    // meanwhile is not taken back.
+    if (!held) {
+      owed.insert_or_assign(live.client_id, Owed{std::nullopt, token});
+      return next_commit();
+    }
     if (found->value == live.owner) {
-      if (found->version() > *live.version) live.version = found->version();
+      live.version = found->version();
       return;
     }
-    // Another owner: a later claim ends this connection [MQTT-3.1.4-3]; an
-    // earlier one is a notice older than this claim.
-    if (found->version() < *live.version) return;
+    // Another owner: a later claim ends this connection [MQTT-3.1.4-3].
     ++taken;
     auto executor = live.executor;
     auto ended = std::move(live.taken);
@@ -240,21 +255,162 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
     boost::asio::post(executor, std::move(ended));
   }
 
-  // A live connection's client id reads absent (a removal won, or it
-  // expired): it is put again only if still absent, so a later claim made
-  // meanwhile is not taken back.
-  void reclaim(uint64_t token) {
-    auto& live = connections.at(token);
-    const auto client_id = live.client_id;
-    auto ops =
-        std::vector<dagda::heads::RegisterOp>{dagda::heads::RegisterOp::put(client_id, live.owner, {}, expires(), dagda::heads::RegisterExpect::absent())};
+  // The connection has ended. One a later claim ended is no longer here, and
+  // removes nothing.
+  void release(uint64_t token) {
+    const auto it = connections.find(token);
+    if (it == connections.end()) return;
+    const auto client_id = it->second.client_id;
+    const auto version = it->second.version;
+    forget(token);
+    // With no version its claim is waiting, and never made, or in a commit,
+    // whose answer owes the removal.
+    if (!version) return;
+    if (const auto again = owed.find(client_id); again != owed.end() && !again->second.remove && again->second.token == token) owed.erase(again);
+    if (!later_here(client_id, *version)) owe_removal(client_id, *version);
+    next_commit();
+  }
+
+  // A live connection here claimed `client_id` after `version`.
+  bool later_here(const std::string& client_id, const dagda::heads::RegisterVersion& version) const {
+    const auto ids = live_by_id.find(client_id);
+    if (ids == live_by_id.end()) return false;
+    return std::any_of(ids->second.begin(), ids->second.end(), [&](uint64_t token) {
+      const auto& live = connections.at(token);
+      return live.version && *live.version > version;
+    });
+  }
+
+  void owe_removal(const std::string& client_id, const dagda::heads::RegisterVersion& version) {
+    auto& entry = owed[client_id];
+    // A live connection's claim owed again is the newer; an ended one's is not.
+    if (!entry.remove && connections.contains(entry.token)) return;
+    if (!entry.remove || *entry.remove < version) entry = Owed{version};
+  }
+
+  // `client_id`'s register is at `version`: a removal of an earlier one, owed
+  // or made, has nothing left to do.
+  void replaced(const std::string& client_id, const dagda::heads::RegisterVersion& version) {
+    if (const auto it = owed.find(client_id); it != owed.end() && it->second.remove && *it->second.remove < version) owed.erase(it);
+    if (const auto it = removing.find(client_id); it != removing.end() && it->second < version) removing.erase(it);
+  }
+
+  // A claim `node` made that no connection here holds: what a stop left, or a
+  // commit made after its claim was refused. One whose removal is already
+  // asked for is not asked again on a notice older than it.
+  void remove_stray(const dagda::heads::NodeId& node, const std::string& client_id, const dagda::heads::Register& found) {
+    const auto version = found.version();
+    if (found.tombstone || version.node != node || later_here(client_id, version)) return;
+    if (const auto ids = live_by_id.find(client_id); ids != live_by_id.end())
+      for (const auto token : ids->second)
+        if (connections.at(token).owner == found.value) return;
+    if (const auto it = removing.find(client_id); it != removing.end() && it->second >= version) return;
+    owe_removal(client_id, version);
+  }
+
+  // The next piece of what is owed, within a commit's bounds. False when none
+  // of it is still to be done.
+  bool commit_owed() {
+    std::map<std::string, Owed> batch;
+    std::vector<dagda::heads::RegisterOp> ops;
+    size_t bytes = 0;
+    while (!owed.empty() && batch.size() < limits.claims_per_commit) {
+      const auto first = owed.begin();
+      const auto& [client_id, entry] = *first;
+      const auto live = entry.remove ? connections.end() : connections.find(entry.token);
+      if (!entry.remove && live == connections.end()) {
+        owed.erase(first);
+        continue;
+      }
+      const auto more = entry.remove ? client_id.size() : live->second.bytes();
+      if (!batch.empty() && bytes + more > limits.bytes_per_commit) break;
+      bytes += more;
+      if (entry.remove) {
+        ops.push_back(dagda::heads::RegisterOp::remove(client_id, dagda::heads::RegisterExpect::at(*entry.remove)));
+        if (watching) removing.insert_or_assign(client_id, *entry.remove);
+      } else {
+        ops.push_back(dagda::heads::RegisterOp::put(client_id, live->second.owner, {}, {}, dagda::heads::RegisterExpect::absent()));
+      }
+      batch.insert(owed.extract(first));
+    }
+    if (batch.empty()) return false;
+    committing = true;
     auto self = shared_from_this();
-    commit(*space, std::move(ops), limits.deadline, strand, [self, token, client_id](dagda::RegisterEvidence evidence) {
-      if (evidence.conflict) return self->apply(token, evidence.found);
-      if (!self->stood(evidence, 1)) return self->logger.warn("client id " + client_id + " was not claimed again: " + evidence.mutation.why);
-      auto it = self->connections.find(token);
-      if (it == self->connections.end()) return;
-      if (const auto written = evidence.written.find(client_id); written != evidence.written.end()) it->second.version = written->second;
+    commit(*space, std::move(ops), limits.commit, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) mutable {
+      self->owed_ended(std::move(batch), evidence);
+      self->commit_ended(false);
+    });
+    return true;
+  }
+
+  void owed_ended(std::map<std::string, Owed> batch, const dagda::RegisterEvidence& evidence) {
+    // All or nothing: the key whose condition failed is settled by what was
+    // found, and the rest are committed again.
+    if (const auto it = evidence.conflict ? batch.find(*evidence.conflict) : batch.end(); it != batch.end()) {
+      const auto entry = it->second;
+      batch.erase(it);
+      owed.merge(batch);
+      if (entry.remove)
+        removing.erase(*evidence.conflict);
+      else
+        apply(entry.token, evidence.found);
+      return;
+    }
+    if (!stood(evidence, batch.size())) {
+      logger.warn(std::to_string(batch.size()) + " client ids' registers were not brought up to date, and are to be again: " + evidence.mutation.why);
+      owed.merge(batch);
+      owed_held = true;
+      std::weak_ptr<Inner> weak = shared_from_this();
+      time.after(limits.retry, [weak] {
+        if (auto later = weak.lock())
+          boost::asio::post(later->strand, [later] {
+            later->owed_held = false;
+            later->next_commit();
+          });
+      });
+      return;
+    }
+    for (const auto& [client_id, entry] : batch) {
+      const auto written = evidence.written.find(client_id);
+      if (entry.remove || written == evidence.written.end()) continue;
+      if (const auto live = connections.find(entry.token); live != connections.end())
+        live->second.version = written->second;
+      else
+        owe_removal(client_id, written->second);  // its connection ended meanwhile
+    }
+  }
+
+  // Removes every claim of `node`'s that no connection here holds, a page at a
+  // time. One asked for while it runs is run after it.
+  void sweep(const dagda::heads::NodeId& node) {
+    if (!space || stopping()) return;
+    const auto [it, added] = sweeping.emplace(node, false);
+    if (!added) {
+      it->second = true;
+      return;
+    }
+    sweep_page(node, {});
+  }
+
+  void sweep_page(const dagda::heads::NodeId& node, dannan::sched::Cursor<std::string> from) {
+    auto self = shared_from_this();
+    store.registers().list(*space, "", std::move(from), limits.page, limits.deadline, strand, [self, node](dagda::RegisterList list) {
+      if (self->stopping()) return;
+      if (!list.finished) {
+        // A space nothing was written to has no head to list, nor any claim.
+        self->logger.debug("the client ids were not listed, and are to be again: " + list.why);
+        std::weak_ptr<Inner> weak = self;
+        self->time.after(self->limits.retry, [weak, node] {
+          if (auto later = weak.lock()) boost::asio::post(later->strand, [later, node] { later->sweep_page(node, {}); });
+        });
+        return;
+      }
+      for (const auto& [client_id, found] : list.page.items) self->remove_stray(node, client_id, found);
+      self->next_commit();
+      if (!list.page.complete()) return self->sweep_page(node, list.page.next);
+      const bool again = self->sweeping.at(node);
+      self->sweeping.erase(node);
+      if (again) self->sweep(node);
     });
   }
 
@@ -296,10 +452,15 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
                                   return self->check_all();
                                 }
                                 for (const auto& change : changes.page.items) {
+                                  if (change.after) {
+                                    self->replaced(change.key, change.after->version());
+                                    self->remove_stray(self->self_id, change.key, *change.after);
+                                  }
                                   const auto ids = self->live_by_id.find(change.key);
                                   if (ids == self->live_by_id.end()) continue;
                                   for (const auto token : std::set<uint64_t>(ids->second)) self->apply(token, change.after);
                                 }
+                                self->next_commit();
                                 if (!changes.page.complete()) return self->read_changes(changes.page.next);
                                 self->next_change();
                               });
@@ -308,8 +469,11 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   // A store holds a notice's heads when it tells of them and may have dropped
   // them when they are read. Then every live connection's client id is read at
   // the newest head told of: the node's current view may not have reached it,
-  // and a takeover missed here is in no later change.
+  // and a takeover missed here is in no later change. Nor is a claim of this
+  // node's that no connection holds.
   void check_all() {
+    removing.clear();
+    sweep(self_id);
     notices.erase(notices.begin(), std::prev(notices.end()));
     std::vector<uint64_t> tokens;
     for (const auto& [token, live] : connections) tokens.push_back(token);
@@ -341,82 +505,6 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
                                       });
   }
 
-  void arm_refresh() {
-    std::weak_ptr<Inner> weak = shared_from_this();
-    time.after(limits.refresh, [weak] {
-      if (auto self = weak.lock()) boost::asio::post(self->strand, [self] { self->refresh(); });
-    });
-  }
-
-  // Every live connection's register put again with a new expiry, each only
-  // if it still holds this node's version. Of two live connections with one
-  // client id, only the later is refreshed: the other is about to be told it
-  // was taken.
-  void refresh() {
-    if (stopping()) return;
-    for (const auto& [token, live] : connections) {
-      if (!live.version) continue;
-      auto [it, added] = refreshing.emplace(live.client_id, token);
-      if (!added && *connections.at(it->second).version < *live.version) it->second = token;
-    }
-    if (refreshing.empty()) return arm_refresh();
-    next_commit();
-  }
-
-  // The refresh's next piece, within a commit's bounds. False when none of
-  // what was left is still live, and the refresh is over.
-  bool commit_refresh() {
-    std::map<std::string, uint64_t> batch;
-    std::vector<dagda::heads::RegisterOp> ops;
-    size_t bytes = 0;
-    const auto until = expires();
-    while (!refreshing.empty() && batch.size() < limits.claims_per_commit) {
-      const auto first = refreshing.begin();
-      const auto it = connections.find(first->second);
-      if (it == connections.end()) {
-        refreshing.erase(first);
-        continue;
-      }
-      const auto& live = it->second;
-      if (!batch.empty() && bytes + live.bytes() > limits.bytes_per_commit) break;
-      bytes += live.bytes();
-      ops.push_back(dagda::heads::RegisterOp::put(live.client_id, live.owner, {}, until, dagda::heads::RegisterExpect::at(*live.version)));
-      batch.insert(refreshing.extract(first));
-    }
-    if (batch.empty()) {
-      arm_refresh();
-      return false;
-    }
-    committing = true;
-    auto self = shared_from_this();
-    commit(*space, std::move(ops), limits.commit, strand, [self, batch = std::move(batch)](dagda::RegisterEvidence evidence) mutable {
-      if (evidence.conflict) {
-        // All or nothing: the key whose condition failed is applied as found,
-        // and the rest are put again in the next piece.
-        if (const auto it = batch.find(*evidence.conflict); it != batch.end()) {
-          const auto token = it->second;
-          batch.erase(it);
-          self->apply(token, evidence.found);
-          self->refreshing.merge(batch);
-        } else {
-          self->logger.warn("the client ids' refresh conflicted on a key it did not write: " + *evidence.conflict);
-        }
-      } else if (!self->stood(evidence, batch.size())) {
-        self->logger.warn(std::to_string(batch.size()) + " client ids were not refreshed: " + evidence.mutation.why);
-      } else {
-        ++self->refreshed;
-        for (const auto& [client_id, version] : evidence.written) {
-          const auto it = batch.find(client_id);
-          if (it == batch.end()) continue;
-          if (auto live = self->connections.find(it->second); live != self->connections.end()) live->second.version = version;
-        }
-      }
-      if (self->refreshing.empty()) self->arm_refresh();
-      self->commit_ended(false);
-    });
-    return true;
-  }
-
   bool stopping() {
     std::lock_guard lock(mutex);
     return stopped;
@@ -424,6 +512,7 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
 
   dagda::Context& store;
   const Commit commit;
+  const dagda::heads::NodeId self_id;
   dannan::Time& time;
   boost::asio::strand<boost::asio::any_io_executor> strand;
   dannan::status::ScopedLogger logger;
@@ -436,14 +525,21 @@ struct ClientIdSpace::Inner : std::enable_shared_from_this<ClientIdSpace::Inner>
   std::map<uint64_t, Waiting> waiting;
   size_t waiting_bytes = 0;
   bool wait_armed = false;
-  // What the refresh has still to put again.
-  std::map<std::string, uint64_t> refreshing;
+  // By client id, one entry each; held after a commit of them did not stand,
+  // until the retry.
+  std::map<std::string, Owed> owed;
+  bool owed_held = false;
+  // Removals asked for whose change no notice has shown yet, by the version
+  // removed.
+  std::map<std::string, dagda::heads::RegisterVersion> removing;
+  // The nodes being swept, and whether to sweep again after.
+  std::map<dagda::heads::NodeId, bool> sweeping;
+  bool watching = false;
   bool committing = false;
   bool claims_last = false;
   std::atomic<uint64_t> next_token{1};
   std::atomic<uint64_t> claimed{0};
   std::atomic<uint64_t> taken{0};
-  std::atomic<uint64_t> refreshed{0};
   NotYetSafe safety;
 
   // The watch, which the destructor withdraws.
@@ -460,9 +556,9 @@ ClientIdSpace::Commit ClientIdSpace::commits_of(dagda::Context& store) {
   };
 }
 
-ClientIdSpace::ClientIdSpace(dagda::Context& store, Commit commit, dannan::Time& time, boost::asio::any_io_executor executor,
+ClientIdSpace::ClientIdSpace(dagda::Context& store, Commit commit, dagda::heads::NodeId self, dannan::Time& time, boost::asio::any_io_executor executor,
                              dannan::status::ScopedLogger logger, Limits limits)
-    : _inner(std::make_shared<Inner>(store, std::move(commit), time, std::move(executor), std::move(logger), limits)) {}
+    : _inner(std::make_shared<Inner>(store, std::move(commit), self, time, std::move(executor), std::move(logger), limits)) {}
 
 ClientIdSpace::~ClientIdSpace() {
   {
@@ -492,12 +588,14 @@ void ClientIdSpace::open(std::function<void(dagda::SpaceOpened)> done) {
                                       if (watch.watching) {
                                         inner->watched = opened.space;
                                         inner->watch = watch.token;
+                                        inner->watching = true;
                                       } else {
                                         inner->logger.error("the client ids' space is not watched: " + watch.why);
                                       }
                                     }
                                   }
-                                  inner->arm_refresh();
+                                  // What this node's last stop left.
+                                  inner->sweep(inner->self_id);
                                   done(std::move(opened));
                                 });
 }
@@ -512,12 +610,15 @@ uint64_t ClientIdSpace::claim(std::string client_id, boost::asio::any_io_executo
 }
 
 void ClientIdSpace::release(uint64_t token) {
-  boost::asio::post(_inner->strand, [inner = _inner, token] { inner->forget(token); });
+  boost::asio::post(_inner->strand, [inner = _inner, token] { inner->release(token); });
+}
+
+void ClientIdSpace::node_gone(dagda::heads::NodeId node) {
+  boost::asio::post(_inner->strand, [inner = _inner, node] { inner->sweep(node); });
 }
 
 uint64_t ClientIdSpace::claimed() const noexcept { return _inner->claimed.load(); }
 uint64_t ClientIdSpace::taken() const noexcept { return _inner->taken.load(); }
-uint64_t ClientIdSpace::refreshed() const noexcept { return _inner->refreshed.load(); }
 uint64_t ClientIdSpace::not_yet_safe() const noexcept { return _inner->safety.unsafe(); }
 
 }  // namespace lir::broker

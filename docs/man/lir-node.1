@@ -116,19 +116,12 @@ the directory a retained payload larger than 64 KiB is kept in,
 Without a path the store keeps registers only. The store needs the node's
 key custody (see KEY CUSTODY).
 .TP
-.BR client_ids.refresh ", " client_ids.expiry
+.BR client_ids.claims_per_commit ", " client_ids.bytes_per_commit
 One connection is served per client id across the cluster: a second CONNECT
 with it, on any node, ends the first. Each node keeps its live connections'
-client ids in the store, and puts them again every
-.B client_ids.refresh
-seconds (1 to 86400, default 3600). An entry lapses
-.B client_ids.expiry
-seconds after it was last put (2 to 604800, default 10800), which must be
-more than the refresh. A CONNECT whose client id cannot be written is
-refused as Server unavailable.
-.TP
-.BR client_ids.claims_per_commit ", " client_ids.bytes_per_commit
-CONNECTs that come together are written together. These bound one such
+client ids in the store until they end, and removes what it left there when it
+is back from a stop. A CONNECT whose client id cannot be written is refused as
+Server unavailable. CONNECTs that come together are written together. These bound one such
 commit: the client ids in it (default 1000), and their bytes, with 32 added
 for each (at least 8224, default 1048576).
 .TP

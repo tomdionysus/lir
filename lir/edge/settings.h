@@ -51,11 +51,8 @@
 //     node's Dagda store's one DATA backend, where a retained payload too
 //     large for a register is kept; without a path the store keeps heads
 //     and registers only.
-//   client_ids.refresh, client_ids.expiry: seconds; how often a node puts
-//     its live connections' client ids again (3600) and how long one lasts
-//     past its last put (10800), the expiry longer than the refresh.
 //   client_ids.claims_per_commit (1000), client_ids.bytes_per_commit
-//     (1048576): the most client ids one commit claims or refreshes, and the
+//     (1048576): the most client ids one commit claims or removes, and the
 //     most bytes of them, a client id's counted with the 32 of its owner.
 //   client_ids.claims_waiting (3000), client_ids.bytes_waiting (2097152): the
 //     same of the claims waiting for a commit, past which a CONNECT is told

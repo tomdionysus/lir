@@ -74,13 +74,6 @@ anonymous:
 #     limit: 1073741824
 #     reserve_free: 268435456
 
-# One connection is served per client id across the cluster. Each node puts
-# its live connections' client ids in the store again every refresh, and one
-# lapses expiry after it was last put. Seconds; the expiry is the longer.
-# client_ids:
-#   refresh: 3600
-#   expiry: 10800
-
 # The admin API, served when its listener is given. Without a certificate it is
 # heard on a loopback address only, 127.0.0.1 unless told: its credential is a
 # bearer token. tls.certificate is the node's post-quantum pair, for services

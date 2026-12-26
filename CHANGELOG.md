@@ -14,7 +14,9 @@
   that they are kept and not yet safe, and when they are.
 - One connection is served per client id across the cluster: a second CONNECT
   with it, on any node, ends the first. The ids in use are kept in Dagda's
-  register space `lir/clients` (`client_ids.*`, `lir-node(1)`).
+  register space `lir/clients` (`client_ids.*`, `lir-node(1)`), written once
+  and removed when the connection ends, so after a split of any length the
+  later connection stands.
 - Limits on what clients can take from a node: `mqtt.connections` (10000),
   `mqtt.subscriptions` (1000 a client) and `mqtt.connect_deadline` (10 s). A
   slow reader is closed at 4 MiB waiting over WebSocket too.

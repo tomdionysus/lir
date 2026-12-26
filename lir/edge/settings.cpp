@@ -155,9 +155,7 @@ void add_settings(config::Reader& reader) {
            setting("storage.data.path", Kind::value, "the store's DATA directory, for retained payloads past a register's 64 KiB"),
            setting("storage.data.limit", Kind::value, "the most bytes the DATA directory holds"),
            setting("storage.data.reserve_free", Kind::value, "free bytes the DATA directory's filesystem keeps"),
-           setting("client_ids.refresh", Kind::value, "seconds between a node's puts of its live connections' client ids"),
-           setting("client_ids.expiry", Kind::value, "seconds a client id's register lasts past its last put, more than the refresh"),
-           setting("client_ids.claims_per_commit", Kind::value, "the most client ids claimed or refreshed in one commit"),
+           setting("client_ids.claims_per_commit", Kind::value, "the most client ids claimed or removed in one commit"),
            setting("client_ids.bytes_per_commit", Kind::value, "the most bytes of client ids and their owners in one commit, at least 8224"),
            setting("client_ids.claims_waiting", Kind::value, "the most claims waiting for a commit, past which a CONNECT is told the server is busy"),
            setting("client_ids.bytes_waiting", Kind::value, "the most bytes of the claims waiting, past which the same"),
@@ -243,13 +241,7 @@ LirSettings lir_settings(const config::Settings& settings) {
 #endif
   if (!out.lugh_issuers.empty() && out.lugh_audience.empty()) throw config::ConfigError("lugh.audience is required with lugh.issuers");
 
-  // A day at most between refreshes, a week at most of expiry: a stale
-  // register is harmless, and an unbounded one only fills the space.
-  constexpr int64_t day = 86400;
   auto& ids = out.client_ids;
-  if (const auto refresh = settings.number("client_ids.refresh", 1, day)) ids.refresh = std::chrono::seconds(*refresh);
-  if (const auto expiry = settings.number("client_ids.expiry", 2, 7 * day)) ids.expiry = std::chrono::seconds(*expiry);
-  if (ids.expiry <= ids.refresh) throw settings.refuse("client_ids.expiry", "not more than client_ids.refresh");
   // A commit holds at least one claim, the longest there can be, and as many
   // may wait as one commit takes.
   constexpr int64_t most = std::numeric_limits<int64_t>::max();

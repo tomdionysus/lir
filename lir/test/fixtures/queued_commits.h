@@ -29,7 +29,7 @@ class QueuedCommits {
  public:
   struct Asked {
     std::vector<std::string> keys;
-    // Its operations name the version they replace: the refresh's.
+    // Its operations name the version they replace: removals.
     bool conditional = false;
     dannan::contract::TimePoint at;
   };
