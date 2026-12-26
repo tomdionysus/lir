@@ -59,10 +59,9 @@ In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
 (`COMPLETED.md`, 2026-12-26), and so are step 2's. The whole suite
-passed once on the branch at `f600741` for all three: 502 of 502. Every
-step left waits on another project or an answer; no claim is held and nothing
-runs. Two questions are with the coordinator (2026-12-26): late retained
-messages (step 5) and administrators (step 7).
+passed once on the branch at `f600741` for all three: 502 of 502. In
+hand: step 5; the rest waits on others. A wait for one core is in the board's
+queue, for whichever is ready first, step 5's tests or Lugh's sign-on below.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
@@ -91,14 +90,25 @@ is not in them yet.
    the three fixes it has in hand (the coordinator, 2026-12-26); Lir writes
    none of its own. When it is on Dannan's develop,
    `lir/admin/retained_routes.cpp:91` and its tests change.
-5. Late data and the marks are settled by the later write, with the original
-   stamps, against a fake hand-over. Dagda has written what Lir asked of
-   `LateDataPort` (both sides' registers, which comes first, the paged keys,
-   removals, `keep_as_written`); it waits for the commit of that header, which
-   the coordinator will report. Open, with the maintainer through the
-   coordinator: a retained message from a node away longer than the window,
-   which may have been cleared or never seen (`below_frontier`). Recommended:
-   keep it under its own stamp and log it. Client-id claims there are dropped.
+5. Late data is settled by the later write, with the original stamps. In hand,
+   nothing written yet: `lir/broker/late_data.{h,cpp}` over Dagda's
+   `v10::LateDataPort` (`feature/cluster-contract`, `2bd42dd22`), tested
+   against a fake; wired in when Dagda serves the port. The design:
+   - It takes the batches of Lir's two spaces, those pending at the start and
+     each as it is told, one at a time, page by page. A batch of anything else
+     is left unanswered for an operator, with one warning.
+   - Each key is `keep_as_written`, without `below_frontier_too`: a later write
+     or a removal the cluster saw stands.
+   - `below_frontier`: `read_handover`. Where the cluster still holds an older
+     write there (`first` is `brought`), it cannot have seen the brought one,
+     so that is kept with `below_frontier_too` (Lir's reading, to be told to
+     the coordinator). Otherwise it is left out: a retained message is logged,
+     a claim or a removal is not.
+   - A retained message whose payload's object is `named_and_gone` is left out
+     and logged, or a SUBSCRIBE's read would look for it for ever;
+     `copies_unreachable` waits.
+   - A refusal tries the batch again after a delay that grows; every step may
+     be repeated. `take` is answered only when every key is settled.
 6. The found act in the settings, package text, man page and
    `docs/contract.md`; no package runs it. The texts are written on the branch
    (2026-12-26), true only once Dannan's found acts work: check them then, and
@@ -108,9 +118,11 @@ is not in them yet.
    break-glass. Today `ConfiguredUsers` (`tools/lir_node.cpp:123`) reads them
    from the node's file through the kit's `UserStore`. Every host on the kit
    needs the same store, seeding and routes, so Lir writes none of its own
-   until the coordinator answers. Recommended: the store once in Dagda, over a
-   space the host names; the routes and the seed rule in Dannan's kit; Lir's
-   space merged, by the later write (a third space in the mapping above).
+   until Dannan and Dagda answer the coordinator, who supports the split
+   proposed: the store once in Dagda, over a space the host names; the routes
+   and the seed rule in Dannan's kit. Lir's space merged, by the later write (a
+   third space in the mapping above), is recommended and with the maintainer: a
+   removed administrator could still sign in on a cut-off side.
 
 Waits on Dannan: the node states, the found acts, the member list and its
 events, leases, If-Held, and an event for a member gone for good but not
@@ -862,6 +874,10 @@ What Lir owes others:
   stores sets aside what was written after the act, recoverable, until Dagda's
   separate move to layout v20. A member cut off while a fixed domain was first
   declared refuses that domain by name; Lir's opening tries again and says why.
+- (2026-12-26, the maintainer, relayed by the coordinator) "Leave it out and
+  log": a retained message brought by a node away longer than the window, which
+  the cluster does not hold and may have cleared, is left out and logged.
+  Client-id claims in that case are dropped.
 - (2026-12-26, the maintainer, relayed by the coordinator) The build stop is
   lifted, and conforming to the new cluster design comes before other work.
   The hosts' agreement stands in for his review of the state table, and the
