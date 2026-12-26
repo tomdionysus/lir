@@ -13,19 +13,29 @@ side, and the heal ends the rightful connection.
 - A claim is put once, with no expiry, and keeps the stamp it was made with.
   `client_ids.refresh` and `client_ids.expiry` go, and `refreshed()` with them.
 - A connection that ends has its claim removed: `remove` with
-  `RegisterExpect::at(version)`. Removals wait by client id and take the place
-  the refresh had: joined into commits within the same bounds, in turn with
-  claims, a conflict dropping its key and the rest put again.
+  `RegisterExpect::at(version)`. Removals, and claims put again because they
+  read absent (`put` with `RegisterExpect::absent()`), are owed by client id in
+  one map (`owed`) that takes the place the refresh had: joined into commits
+  within the same bounds, in turn with claims. A conflict settles its key (a
+  removal is dropped, a claim is judged by what was found) and the rest are
+  committed again. A commit that does not stand is tried again after `retry`:
+  the refresh used to repair a claim that failed to be put again, so nothing
+  else would now. Both are joined because a split commonly moves many clients
+  to the other side, and the side they left then removes their claims later
+  than the new ones were made: every one is put again at the heal.
   - One ended by a later claim removes nothing.
   - One that ends while its claim is in a commit has it removed once that
     commit answers with a version.
-  - A new claim of the id that stands drops an older removal waiting, or a
-    thousand clients reconnecting at once would conflict one by one.
-  - A commit of removals that does not stand is tried again after `retry`.
-- A node's own leftovers: on opening the space, and `retry` after a commit of
-  claims that did not stand (Dagda may land it late), the node lists the space
-  a page at a time and removes each claim whose version names this node and
-  that no live connection here holds.
+  - A new claim of the id that stands drops an older removal owed, or a
+    thousand clients reconnecting at once would conflict one by one. So does a
+    later register seen in a notice.
+- A claim of this node's own that no connection here holds, seen in a notice of
+  the space's changes, is removed: this is how a claim Dagda made after its
+  CONNECT was refused goes. "Not held": no live connection of that client id
+  has that owner token or a later version.
+- What a stop left: on opening the space, and when a notice's changes could not
+  be read, the node lists the space a page at a time and removes its own claims
+  not held, by the same rule. `ClientIdSpace` is given its node's id for this.
 - The claims of a node gone for good are removed the same way, by a call that
   takes the node, made when Dannan's member events say so (`member_retired`,
   `member_gone`, a former member missing after `founded_over`). Until those
