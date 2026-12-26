@@ -46,7 +46,7 @@ projects must conform to it ASAP."). All other work below waits behind it.
 The design is Dannan's draft 4g of 2026-12-26, in its working tree; the
 rulings are in its `TODO/2026-12-25-cluster-model.md`. Lir answered no
 objection to 4f, with its plan, and none to 4g (2026-12-26, the text whose
-sha256 starts `6cbc000e`). Questions go to the
+sha256 starts `6cbc000e`; entries 89-114 of `bfea9e73` the same day). Questions go to the
 coordinator, who puts them to the maintainer.
 
 How Lir maps onto it: two spaces (retained messages, client-id claims), both
@@ -117,6 +117,10 @@ is not in them yet.
    `docs/contract.md`; no package runs it. The texts are written on the branch
    (2026-12-26), true only once Dannan's found acts work: check them then, and
    name the commands. Left: the act callable through the node, tested.
+   With the fixed domain: a node it has not reached (`no_entry`) is waiting.
+   Lir answers 503 and refuses CONNECT then, never 404 (read 2026-12-26), but
+   the admin routes' 503 does not name the reason: name it, with a test. Lir
+   says once, at registration, that it has nothing outside its stores.
 7. Administrators and the sign-in method become Lir's own data in Dagda,
    seeded once at the founding; the node's setting is then a logged
    break-glass. Today `ConfiguredUsers` (`tools/lir_node.cpp:123`) reads them
