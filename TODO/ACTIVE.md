@@ -95,9 +95,16 @@ is not in them yet.
    serves them. Staying up is written (above). Left: the reason logged is the
    store's own, so the command is named only once Dannan and Dagda answer with
    it; test that against the node states when they work.
-4. The admin API's retained DELETE takes If-Held, not If-Match.
+4. The admin API's retained DELETE takes If-Held, not If-Match. Waits on
+   Dannan's admin kit, which has no If-Held (asked through the coordinator,
+   2026-12-26: the check, its missing-header code, the CORS header); Tir
+   Admin's `admin-api.md` names only If-Match. Then
+   `lir/admin/retained_routes.cpp:91` and its tests change.
 5. Late data and the marks are settled by the later write, with the original
-   stamps, against a fake hand-over.
+   stamps, against a fake hand-over. Waits on corrections to Dagda's
+   `LateDataPort`, asked the same day: each side's stamp and their order,
+   removals told as removals, the list of a batch's keys, and whether a
+   brought value can be put with its original stamp.
 6. The found act in the settings, package text, man page and
    `docs/contract.md`; no package runs it. Administrators and sign-in become
    Lir's own data in Dagda, seeded at setup; the node setting is break-glass.
@@ -228,7 +235,7 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     0.17.0 candidate, so Lir writes none. It is asked to accept `https://` and
     the `Host` whatever the listener's scheme, `http://` and the `Host` only
     where a plain sign-on is allowed, a listed origin, or no `Origin`.
-  - Lir's to do on `feature/admin-api` after the trial build, tests first: one
+  - Lir's to do on `feature/admin-api`, tests first: one
     function that builds the tree `ui/src/main.tsx` and `ui/src/plugin.tsx`
     draw; times through the library's `when`.
   - After a new `tir-admin-ui` tag: the shared host in place of
