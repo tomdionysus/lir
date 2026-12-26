@@ -79,6 +79,7 @@ add_library(lir STATIC
   broker/client_ids.cpp
   broker/client_registry.cpp
   broker/delivery.cpp
+  broker/late_data.cpp
   broker/link.cpp
   broker/opening.cpp
   broker/retained.cpp

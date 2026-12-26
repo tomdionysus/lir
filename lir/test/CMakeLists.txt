@@ -15,6 +15,7 @@ add_executable(lir_tests
   broker_client_ids_test.cpp
   broker_client_registry_test.cpp
   broker_delivery_test.cpp
+  broker_late_data_test.cpp
   broker_link_test.cpp
   broker_retained_admin_test.cpp
   broker_majority_test.cpp
