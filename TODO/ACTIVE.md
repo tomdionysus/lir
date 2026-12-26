@@ -63,10 +63,10 @@ waiting part) are written and their named runs are done, green, red and broken
 suite passed once on the branch at `f600741` for steps 1 to 3: 502 of 502.
 What is left of every step waits on others: Dannan for If-Held, the node states
 and the found acts; Dagda for serving the late data port; both for the
-administrators' store. Lugh's sign-on (below) is in hand meanwhile: its first
-build and named tests run on node-c, `/root/lir-work/p0160`, under a claim of
-one core, without the Lugh plugin; then `sh /root/lir-work/signon/run-named.sh 1`
-there, staged, runs the two Lugh tests and the live check, red and green.
+administrators' store. Lugh's sign-on (below) is in hand meanwhile. Its first
+build, without the Lugh plugin, passed its named tests, 80 of 80 (2026-12-26,
+release, node-c, one run). `/root/lir-work/signon/run-named.sh 1` runs there now,
+under a claim of one core: the plugin's tests and the live check, red then green.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
@@ -227,8 +227,9 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   listener, 9443, will be one, only where an operator turns it on.
 - Each of the four branches runs alone once on the final pins before its
   squash merge (the coordinator, 2026-12-25).
-- **Lugh's sign-on for the admin API, written and never compiled**
-  (uncommitted in `../lir-wt-api`). The trial it was for is stopped; it is
+- **Lugh's sign-on for the admin API, built and green without the Lugh
+  plugin; its run with the plugin is under way** (uncommitted in
+  `../lir-wt-api`). The trial it was for is stopped; it is
   taken up again after the conformance work.
   - Lugh's verifier is the last entry of the root's `FirstOf`, on whenever
     `lugh.issuers` is set, under the service's name `lir`, whatever
@@ -249,7 +250,7 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     set it, `lir::client` (`lir/client/client.cpp:119-125`, `:181`) and Lugh's
     `HttpsClient`. The suite had no connection through the system's store: the
     test `ClientOverTls.ConnectsTrustingTheSystemsStore` is written,
-    uncompiled and uncommitted, in `../lir-wt-ids` (`feature/dannan-0.15`,
+    green once in the run without the plugin, its red still owed, uncommitted, in `../lir-wt-ids` (`feature/dannan-0.15`,
     where it belongs) and in `../lir-wt-api`, where the run above gives it its
     red and green. Commit it on `feature/dannan-0.15` first, then merge that
     into `feature/admin-api`.
