@@ -678,7 +678,7 @@ TEST(ClientIds, AKeyReadAbsentIsClaimedAgain) {
 TEST(ClientIds, ARegisterNotWrittenRefusesTheConnect) {
   Cluster cluster(1);
   ASSERT_TRUE(cluster.joined);
-  ClientIdSpace unopened(cluster.stores->api(0), ClientIdSpace::commits_of(cluster.stores->api(0)), cluster.nodes.node(0).context().time(),
+  ClientIdSpace unopened(cluster.stores->api(0), ClientIdSpace::commits_of(cluster.stores->api(0)), cluster.nodes.id(0), cluster.nodes.node(0).context().time(),
                          cluster.world.io.get_executor(), cluster.nodes.node(0).context().logger("lir.clients"));
   Client five(cluster, 0, unopened);
   EXPECT_EQ(five.connect_as("c").reason, reason::server_unavailable);
@@ -1122,7 +1122,7 @@ TEST(ClientIds, ARemovalThatDoesNotStandIsMadeAgain) {
 TEST(ClientIds, ANodeGoneForGoodHasItsClaimsRemoved) {
   Cluster cluster(3);
   ASSERT_TRUE(cluster.joined);
-  const auto gone = cluster.nodes.node(2).context().nodes().self();
+  const auto gone = cluster.nodes.id(2);
   Client here(cluster, 0);
   ASSERT_EQ(here.connect_as("here").reason, reason::success);
   Client there(cluster, 1);

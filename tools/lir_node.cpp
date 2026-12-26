@@ -267,7 +267,7 @@ int main(int argc, char** argv) {
     open_within("the retained messages' space", [&](auto done) { retained->open(std::move(done)); }, open_bound);
     // And the client ids' space, so every CONNECT it takes can be claimed.
     client_ids =
-        std::make_unique<lir::broker::ClientIdSpace>(store->context(), lir::broker::ClientIdSpace::commits_of(store->context()), context.nodes().self(),
+        std::make_unique<lir::broker::ClientIdSpace>(store->context(), lir::broker::ClientIdSpace::commits_of(store->context()), context.nodes().self().id,
                                                      context.time(), program.io().get_executor(), program.logger("lir.clients"), settings.client_ids);
     open_within("the client ids' space", [&](auto done) { client_ids->open(std::move(done)); }, open_bound);
 #ifdef LIR_WITH_LUGH

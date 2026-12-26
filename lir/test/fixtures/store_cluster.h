@@ -57,7 +57,7 @@ struct StoreCluster {
       if (opens_retained) open_retained(i);
       auto commit = broker::ClientIdSpace::commits_of(stores->api(i));
       if (commits) commit = commits(std::move(commit), node.context().time());
-      client_ids[i] = std::make_unique<broker::ClientIdSpace>(stores->api(i), std::move(commit), node.context().nodes().self(), node.context().time(),
+      client_ids[i] = std::make_unique<broker::ClientIdSpace>(stores->api(i), std::move(commit), node.context().nodes().self().id, node.context().time(),
                                                               i == slow_node ? slow.get_executor() : world.io.get_executor(),
                                                               node.context().logger("lir.clients"), client_id_limits);
       client_ids[i]->open([this, i](dagda::SpaceOpened space) { claiming[i] = space.opened; });
