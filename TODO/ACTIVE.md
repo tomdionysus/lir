@@ -122,11 +122,12 @@ is not in them yet.
    break-glass. Today `ConfiguredUsers` (`tools/lir_node.cpp:123`) reads them
    from the node's file through the kit's `UserStore`. Every host on the kit
    needs the same store, seeding and routes, so Lir writes none of its own
-   until Dannan and Dagda answer the coordinator, who supports the split
-   proposed: the store once in Dagda, over a space the host names; the routes
-   and the seed rule in Dannan's kit. Lir's space merged, by the later write (a
-   third space in the mapping above), is recommended and with the maintainer: a
-   removed administrator could still sign in on a cut-off side.
+   until the shared parts exist. Agreed (relayed 2026-12-26): Dannan extends
+   `dannan::admin::UserStore` (asynchronous, a deadline, held and sought) and
+   writes the routes, the seeding and the break-glass in its kit, after the
+   admin routing and page base; Dagda writes the adapter after its step 6, if
+   at least two hosts will use it. Lir's part is to name the space, merged (a
+   third space in the mapping above), and to pass the seed.
 
 Waits on Dannan: the node states, the found acts, the member list and its
 events, leases, If-Held, and an event for a member gone for good but not
@@ -878,6 +879,9 @@ What Lir owes others:
   stores sets aside what was written after the act, recoverable, until Dagda's
   separate move to layout v20. A member cut off while a fixed domain was first
   declared refuses that domain by name; Lir's opening tries again and says why.
+- (2026-12-26, the maintainer, relayed by the coordinator) Administrators live
+  in a merged space, the later write wins. Accepted with it: one removed on one
+  side of a split can sign in on the other until the two meet.
 - (2026-12-26, the maintainer, relayed by the coordinator) "Leave it out and
   log": a retained message brought by a node away longer than the window, which
   the cluster does not hold and may have cleared, is left out and logged.
