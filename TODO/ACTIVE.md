@@ -46,7 +46,8 @@ projects must conform to it ASAP."). All other work below waits behind it.
 The design is Dannan's draft 4g of 2026-12-26, in its working tree; the
 rulings are in its `TODO/2026-12-25-cluster-model.md`. Lir answered no
 objection to 4f, with its plan, and none to 4g (2026-12-26, the text whose
-sha256 starts `6cbc000e`; entries 89-114 of `bfea9e73` the same day). Questions go to the
+sha256 starts `6cbc000e`; entries 89-114 of `bfea9e73` and
+115-119 of `cbe832b1` the same day). Questions go to the
 coordinator, who puts them to the maintainer.
 
 How Lir maps onto it: two spaces (retained messages, client-id claims), both
@@ -129,8 +130,10 @@ is not in them yet.
    until the shared parts exist. Agreed (relayed 2026-12-26): Dannan extends
    `dannan::admin::UserStore` (asynchronous, a deadline, held and sought) and
    writes the routes, the seeding and the break-glass in its kit, after the
-   admin routing and page base; Dagda writes the adapter after its step 6, if
-   at least two hosts will use it. Lir's part is to name the space, merged (a
+   admin routing and page base; Dagda writes the adapter after its step 6 (five
+   hosts want it, Lir among them), one record per administrator under a random
+   id. Whether a removal stays final against a later edit made on a cut-off
+   side is with the maintainer. Lir's part is to name the space, merged (a
    third space in the mapping above), and to pass the seed.
 
 Waits on Dannan: the node states, the found acts, the member list and its
