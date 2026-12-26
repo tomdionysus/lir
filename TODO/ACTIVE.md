@@ -65,7 +65,8 @@ What is left of every step waits on others: Dannan for If-Held, the node states
 and the found acts; Dagda for serving the late data port; both for the
 administrators' store. Lugh's sign-on (below) is in hand meanwhile: its first
 build and named tests run on node-c, `/root/lir-work/p0160`, under a claim of
-one core.
+one core, without the Lugh plugin; then `sh /root/lir-work/signon/run-named.sh 1`
+there, staged, runs the two Lugh tests and the live check, red and green.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
