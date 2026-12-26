@@ -80,16 +80,23 @@ void answer_payload(RetainedAdmin& retained, const std::shared_ptr<kit::Call>& c
   });
 }
 
-// The read answers 404, 428 and 412 for what stands now; the removal checks
-// the version again, as another write may come between the two.
+void refuse_not_held(const std::shared_ptr<kit::Call>& call) {
+  call->refuse(kit::Code::own("lir.not_held", http::Status::precondition_failed), "this node holds another version than the one named");
+}
+
+// A merged object: If-Held is checked against what this node holds, and
+// without it whatever is held goes. The removal checks the version again, as
+// another write may come between the read and it.
 void answer_remove(RetainedAdmin& retained, const std::shared_ptr<kit::Call>& call) {
   auto topic = topic_of(call);
   if (!topic) return refuse_missing(call);
   retained.one(*topic, call->executor(), [&retained, call, topic = *topic](RetainedAdmin::One found) {
     if (!found.read) return refuse_unread(call);
     if (!found.entry) return refuse_missing(call);
-    if (!call->if_match(etag_of(found.entry->version))) return;
-    retained.remove(topic, found.entry->version, call->executor(), [call](RetainedAdmin::Removed removed) {
+    if (!call->if_held(etag_of(found.entry->version))) return;
+    const auto& head = call->exchange()->head();
+    auto version = head.find("If-Held") == head.end() ? std::nullopt : std::optional(found.entry->version);
+    retained.remove(topic, std::move(version), call->executor(), [call](RetainedAdmin::Removed removed) {
       switch (removed) {
         case RetainedAdmin::Removed::removed:
           call->respond_empty(http::Status::no_content);
@@ -98,7 +105,7 @@ void answer_remove(RetainedAdmin& retained, const std::shared_ptr<kit::Call>& ca
           call->respond(http::Status::ok, json::object{{"not_yet_safe", true}});
           return;
         case RetainedAdmin::Removed::changed:
-          call->refuse(kit::Code::changed(), "the retained message has changed since it was read");
+          refuse_not_held(call);
           return;
         case RetainedAdmin::Removed::failed:
           call->refuse(kit::Code::unavailable(), "the retained message could not be removed");
@@ -189,7 +196,7 @@ RetainedRoutes::RetainedRoutes(kit::Api& api, RetainedAdmin& retained) : _source
       summary("One retained message's payload"));
   api.add(
       http::Verb::delete_, "/api/v1/retained/{id}", "lir:retained.write", [&retained](std::shared_ptr<kit::Call> call) { answer_remove(retained, call); },
-      summary("Clears one retained message, if it has not changed since it was read"));
+      summary("Clears one retained message; with If-Held, only the version named"));
 }
 
 }  // namespace lir::admin

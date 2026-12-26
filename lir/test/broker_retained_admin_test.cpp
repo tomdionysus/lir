@@ -70,7 +70,7 @@ class Admin {
   contract::RetainedAdmin::Payload payload(const std::string& topic) {
     return wait<contract::RetainedAdmin::Payload>([&](auto done) { _admin.payload(topic, executor(), done); });
   }
-  Removed remove(const std::string& topic, const std::string& version) {
+  Removed remove(const std::string& topic, const std::optional<std::string>& version) {
     return wait<Removed>([&](auto done) { _admin.remove(topic, version, executor(), done); });
   }
   // Writes `publish` on this node and waits until it is committed.
@@ -324,6 +324,24 @@ TEST(RetainedAdministration, AMessageRewrittenSinceItWasReadIsNotCleared) {
   EXPECT_EQ(admin.one("a/b").entry, second.entry);
   // Nothing went wrong in the store.
   EXPECT_EQ(cluster.retained[0]->failed(), failed);
+}
+
+// With no version named, what the node holds is cleared, whichever write it is.
+TEST(RetainedAdministration, AClearNamingNoVersionClearsWhatIsHeld) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  Admin admin(cluster, 0);
+  admin.retain(retained_of("a/b", "one"));
+  admin.retain(retained_of("a/b", "two"));
+  Client live(cluster, 0);
+  live.connect();
+  live.subscribe({"a/#"});
+  (void)live.publishes();
+  EXPECT_EQ(admin.remove("a/b", std::nullopt), Removed::removed);
+  EXPECT_FALSE(admin.one("a/b").entry.has_value());
+  const auto told = live.publishes();
+  ASSERT_EQ(told.size(), 1u);
+  EXPECT_TRUE(told[0].payload.empty());
 }
 
 // A client's write that follows the clear on its topic has already been

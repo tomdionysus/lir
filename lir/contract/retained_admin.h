@@ -59,9 +59,8 @@ class RetainedAdmin {
   };
   // What a removal came to. `removed_not_yet_safe`: it stands on this node,
   // and no majority of the cluster is known to hold it yet; if this node goes
-  // for good first, the message is back. `changed`: another write of the
-  // topic, or its removal, came first, as this node sees it, and nothing was
-  // removed. `unknown`: whether it was removed could not be told in time.
+  // for good first, the message is back. `changed`: this node does not hold
+  // the version named, and nothing was removed. `unknown`: whether it was removed could not be told in time.
   enum class Removed { removed, removed_not_yet_safe, changed, failed, unknown };
 
   virtual ~RetainedAdmin() = default;
@@ -75,12 +74,12 @@ class RetainedAdmin {
   virtual void one(std::string topic, boost::asio::any_io_executor executor, std::function<void(One)> done) = 0;
   virtual void payload(std::string topic, boost::asio::any_io_executor executor, std::function<void(Payload)> done) = 0;
 
-  // Removes the topic's retained message if `version` is still what this
-  // node holds, and tells the subscribers connected now with an empty
+  // Removes the topic's retained message, if `version` is still what this
+  // node holds, or whichever it holds when none is named; and tells the subscribers connected now with an empty
   // message, as a client's own removal does, unless a later write of the topic
   // on this node already waits. `done` as above, within the space's commit
   // deadline of its turn: writes to one topic wait on one another.
-  virtual void remove(std::string topic, std::string version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) = 0;
+  virtual void remove(std::string topic, std::optional<std::string> version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) = 0;
 };
 
 }  // namespace lir::contract

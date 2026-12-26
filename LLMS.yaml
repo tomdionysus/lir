@@ -281,10 +281,13 @@ interfaces:
     direction: provides
     description: >-
       Any node answers for the whole cluster. On a loopback address it may be
-      plain HTTP. A cleared retained message is
-      answered 204, or 200 with not_yet_safe true when no majority of the
-      cluster is known to hold the clear; it is not to be repeated. Each node
-      gives two counts of such writes, null when it did not say.
+      plain HTTP. A retained message is a merged object, the later write
+      wins: its DELETE takes no If-Match, and with If-Held it answers 412
+      lir.not_held when the node asked holds another version than the one
+      named. A cleared one is answered 204, or 200 with not_yet_safe true
+      when no majority of the cluster is known to hold the clear; it is not to
+      be repeated. Each node gives two counts of such writes, null when it did
+      not say.
     versions: ["1"]
     transports: [tls, http]
     authentication: >-

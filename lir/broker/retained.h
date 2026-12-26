@@ -89,11 +89,11 @@ class RetainedSpace final : public contract::Retained {
   void one(std::string topic, boost::asio::any_io_executor executor, std::function<void(contract::RetainedAdmin::One)> done);
   void payload(std::string topic, boost::asio::any_io_executor executor, std::function<void(contract::RetainedAdmin::Payload)> done);
 
-  // Removes the topic's message if `version` stands when its turn comes among
-  // this node's writes to the topic. Once that is committed, and before the
+  // Removes the topic's message if `version` (none: whichever is held) stands
+  // when its turn comes among this node's writes to the topic. Once that is committed, and before the
   // topic's next write starts, `cleared` runs on the space's executor, unless
   // such a write waits: its publish has gone to the subscribers already.
-  void remove(std::string topic, std::string version, std::function<void()> cleared, boost::asio::any_io_executor executor,
+  void remove(std::string topic, std::optional<std::string> version, std::function<void()> cleared, boost::asio::any_io_executor executor,
               std::function<void(contract::RetainedAdmin::Removed)> done);
 
   // Writes that stand on this node, and writes that failed (logged), since it

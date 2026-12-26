@@ -80,11 +80,13 @@ class AdminServer {
   AdminServer(const AdminServer&) = delete;
   AdminServer& operator=(const AdminServer&) = delete;
 
-  // One request on a connection of its own; `token` empty for no credential.
-  Answer ask(const std::string& method, const std::string& target, const std::string& token, const std::string& if_match = {}) {
+  // One request on a connection of its own; `token` empty for no credential,
+  // `tag` for no guard. `guard` is the header the tag goes in.
+  Answer ask(const std::string& method, const std::string& target, const std::string& token, const std::string& tag = {},
+             const std::string& guard = "If-Match") {
     std::map<std::string, std::string> fields;
     if (!token.empty()) fields["Authorization"] = "Bearer " + token;
-    if (!if_match.empty()) fields["If-Match"] = if_match;
+    if (!tag.empty()) fields[guard] = tag;
     return http_ask(io, _listener.port(), method, target, fields, [this](const std::function<bool()>& done) { return run(done); });
   }
 

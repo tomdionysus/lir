@@ -39,7 +39,8 @@ void RetainedAdministration::payload(std::string topic, boost::asio::any_io_exec
   _space.payload(std::move(topic), std::move(executor), std::move(done));
 }
 
-void RetainedAdministration::remove(std::string topic, std::string version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) {
+void RetainedAdministration::remove(std::string topic, std::optional<std::string> version, boost::asio::any_io_executor executor,
+                                    std::function<void(Removed)> done) {
   mqtt::Publish empty;
   empty.topic = topic;
   empty.retain = true;

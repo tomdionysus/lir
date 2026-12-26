@@ -113,13 +113,14 @@ class FakeRetainedAdmin final : public contract::RetainedAdmin {
     }
     boost::asio::post(executor, [done = std::move(done), out = std::move(out)] { done(out); });
   }
-  void remove(std::string topic, std::string version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) override {
+  void remove(std::string topic, std::optional<std::string> version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) override {
+    if (before_removal) before_removal();
     auto out = removal;
     if (out == Removed::removed || out == Removed::removed_not_yet_safe) {
       const auto at = messages.find(topic);
-      if (at == messages.end() || at->second.first.version != version) {
+      if (version && (at == messages.end() || at->second.first.version != *version)) {
         out = Removed::changed;
-      } else {
+      } else if (at != messages.end()) {
         messages.erase(at);
       }
     }
@@ -138,6 +139,8 @@ class FakeRetainedAdmin final : public contract::RetainedAdmin {
   bool readable = true;
   // What a removal comes to when the version stands.
   Removed removal = Removed::removed;
+  // Runs as a removal comes in, after the route's own read.
+  std::function<void()> before_removal;
   size_t pages = 0;
   size_t largest_page = 0;
 

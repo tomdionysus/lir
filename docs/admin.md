@@ -116,7 +116,12 @@ No other origin may call the API; none is allowed by default.
 
 - **Ending a connection** does not ban the client. It may connect again at once.
 - **Clearing a retained message** removes it for the whole cluster and tells
-  subscribers. It is refused if the message changed since it was read.
+  subscribers. A retained message is a merged object, the later write wins, so
+  a node cut off from the others clears it too. `DELETE` may carry the ETag it
+  read as `If-Held`: 412 `lir.not_held` if the node asked holds another version,
+  and nothing is cleared. It says only that this node held what you saw, not
+  that no other node has a later write. Without `If-Held`, whatever that node
+  holds is cleared.
 
 ## "Not yet safe"
 

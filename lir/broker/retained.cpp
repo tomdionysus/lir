@@ -104,9 +104,9 @@ mqtt::Publish decode_retained(std::span<const uint8_t> value, std::string* publi
 // Everything below on `strand`. The store's completions hold the inner
 // state, so it lives until the last of them has run.
 struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner> {
-  // An administrator's removal of one version.
+  // An administrator's removal of one version, or of whichever is held.
   struct Removal {
-    dagda::heads::RegisterVersion version;
+    std::optional<dagda::heads::RegisterVersion> version;
     std::function<void()> cleared;
     boost::asio::any_io_executor executor;
     std::function<void(RetainedAdmin::Removed)> done;
@@ -278,15 +278,15 @@ struct RetainedSpace::Inner : std::enable_shared_from_this<RetainedSpace::Inner>
     });
   }
 
-  void remove(const std::string& topic, const dagda::heads::RegisterVersion& version) {
+  void remove(const std::string& topic, const std::optional<dagda::heads::RegisterVersion>& version) {
     if (!space) return removed(topic, RetainedAdmin::Removed::failed, "the space is not open on this node");
     auto self = shared_from_this();
     try {
-      store.registers().commit(*space, {dagda::heads::RegisterOp::remove(topic, dagda::heads::RegisterExpect::at(version))}, limits.deadline, strand,
-                               [self, topic](dagda::RegisterEvidence evidence) {
-                                 if (!evidence.conflict) self->ended(topic, evidence, std::nullopt);
-                                 self->removed(topic, removed_of(evidence), evidence.mutation.why);
-                               });
+      auto op = version ? dagda::heads::RegisterOp::remove(topic, dagda::heads::RegisterExpect::at(*version)) : dagda::heads::RegisterOp::remove(topic);
+      store.registers().commit(*space, {std::move(op)}, limits.deadline, strand, [self, topic](dagda::RegisterEvidence evidence) {
+        if (!evidence.conflict) self->ended(topic, evidence, std::nullopt);
+        self->removed(topic, removed_of(evidence), evidence.mutation.why);
+      });
     } catch (const std::invalid_argument& error) {
       removed(topic, RetainedAdmin::Removed::failed, error.what());
     }
@@ -644,14 +644,14 @@ void RetainedSpace::payload(std::string topic, boost::asio::any_io_executor exec
   });
 }
 
-void RetainedSpace::remove(std::string topic, std::string version, std::function<void()> cleared, boost::asio::any_io_executor executor,
+void RetainedSpace::remove(std::string topic, std::optional<std::string> version, std::function<void()> cleared, boost::asio::any_io_executor executor,
                            std::function<void(RetainedAdmin::Removed)> done) {
   // Text that is no version is none the topic can be at.
-  const auto at = version_of(version);
-  if (!at) return answer(executor, std::move(done), RetainedAdmin::Removed::changed);
+  const auto at = version ? version_of(*version) : std::nullopt;
+  if (version && !at) return answer(executor, std::move(done), RetainedAdmin::Removed::changed);
   Inner::Write write;
   write.publish.topic = std::move(topic);
-  write.removal = Inner::Removal{*at, std::move(cleared), std::move(executor), std::move(done)};
+  write.removal = Inner::Removal{at, std::move(cleared), std::move(executor), std::move(done)};
   boost::asio::post(_inner->strand, [inner = _inner, write = std::move(write)]() mutable { inner->enqueue(std::move(write)); });
 }
 

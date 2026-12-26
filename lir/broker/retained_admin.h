@@ -31,7 +31,7 @@ class RetainedAdministration final : public contract::RetainedAdmin {
   void page(std::string after, size_t most, boost::asio::any_io_executor executor, std::function<void(Page)> done) override;
   void one(std::string topic, boost::asio::any_io_executor executor, std::function<void(One)> done) override;
   void payload(std::string topic, boost::asio::any_io_executor executor, std::function<void(Payload)> done) override;
-  void remove(std::string topic, std::string version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) override;
+  void remove(std::string topic, std::optional<std::string> version, boost::asio::any_io_executor executor, std::function<void(Removed)> done) override;
 
  private:
   RetainedSpace& _space;

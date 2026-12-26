@@ -59,7 +59,7 @@ All under `/api/v1/`, beside the kit's own.
 | `GET /retained` | `lir:read` | Topic, size, QoS, publisher, when written, when it expires; no payload |
 | `GET /retained/{id}` | `lir:read` | One of them, no payload; carries an ETag, the register's version |
 | `GET /retained/{id}/payload` | `lir:admin` | `{"payload_base64":"..."}`, with the same ETag |
-| `DELETE /retained/{id}` | `lir:retained.write` | Removes it, if the version still stands: 204, or 200 with `{"not_yet_safe":true}` |
+| `DELETE /retained/{id}` | `lir:retained.write` | Removes it, with `If-Held` only the version named: 204, or 200 with `{"not_yet_safe":true}` |
 
 - `lir:admin` includes the others.
 - A node: `id`, `connections`, `published_per_second`,
@@ -91,7 +91,8 @@ All under `/api/v1/`, beside the kit's own.
   characters.
 - The payload is a route of its own so that `lir:retained.write` alone can read
   the ETag it clears with; the payload still needs `lir:admin`.
-- An error of Lir's own is `lir.<code>`. None is needed yet.
+- An error of Lir's own is `lir.<code>`: `lir.not_held` (412), the clear of a
+  retained message whose `If-Held` names a version this node does not hold.
 
 ## Screens
 
@@ -210,7 +211,8 @@ Changed from the earlier design, with the reason:
 - A node cut off is named in `unanswered`, and the rest are listed; cut off
   between two pages, the others' clients are still each listed once.
 - A client on another node is ended with 0x98; a stale ETag ends nothing (412).
-- A retained message rewritten since it was read is not cleared (412).
+- A retained message rewritten since it was read is not cleared when `If-Held`
+  names the version read (412); without `If-Held` it is.
 - A clear reaches a live subscriber, and a new subscriber gets nothing.
 - Every route refuses no credential (401) and a missing scope (403).
 - The screens, in both entries, against a stand-in of the API.

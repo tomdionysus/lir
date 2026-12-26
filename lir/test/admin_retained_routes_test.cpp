@@ -38,6 +38,9 @@ struct AdminRetained : ::testing::Test {
     retained.put(entry, mqtt::Bytes(payload.begin(), payload.end()));
   }
 
+  // "a/b" cleared, guarded by the version `held` unless it is empty.
+  test::AdminServer::Answer clear(const std::string& held) { return server.ask("DELETE", "/api/v1/retained/YS9i", "clearer", held, "If-Held"); }
+
   // The topics of a list read to its end, `limit` to a page.
   std::vector<std::string> topics(const std::string& query, size_t limit) {
     std::vector<std::string> out;
@@ -170,9 +173,9 @@ TEST_F(AdminRetained, AnIdThatNamesNothingIsNotFound) {
 TEST_F(AdminRetained, AMessageIsClearedAtTheVersionRead) {
   put("a/b", "x");
   const auto read = server.ask("GET", a_b, "clearer");
-  EXPECT_EQ(server.ask("DELETE", a_b, "clearer", read.etag).status, 204u);
+  EXPECT_EQ(clear(read.etag).status, 204u);
   EXPECT_TRUE(retained.messages.empty());
-  EXPECT_EQ(server.ask("DELETE", a_b, "clearer", read.etag).status, 404u);
+  EXPECT_EQ(clear(read.etag).status, 404u);
 }
 
 // Made on a node that no majority answers: it is not a plain success.
@@ -180,21 +183,35 @@ TEST_F(AdminRetained, AClearThatIsNotYetSafeSaysSo) {
   put("a/b", "x");
   const auto read = server.ask("GET", a_b, "clearer");
   retained.removal = RetainedAdmin::Removed::removed_not_yet_safe;
-  const auto answer = server.ask("DELETE", a_b, "clearer", read.etag);
+  const auto answer = clear(read.etag);
   EXPECT_EQ(answer.status, 200u);
   EXPECT_EQ(answer.object(), (dannan::json::object{{"not_yet_safe", true}}));
   EXPECT_TRUE(retained.messages.empty());
 }
 
+// A retained message is a merged object (the web standard, 1.5): the guard is
+// If-Held, checked against what this node holds.
 TEST_F(AdminRetained, AMessageRewrittenSinceItWasReadIsNotCleared) {
   put("a/b", "x");
   const auto read = server.ask("GET", a_b, "clearer");
   put("a/b", "y");
-  const auto answer = server.ask("DELETE", a_b, "clearer", read.etag);
+  const auto answer = clear(read.etag);
   EXPECT_EQ(answer.status, 412u);
-  EXPECT_EQ(answer.code(), "changed");
-  EXPECT_EQ(server.ask("DELETE", a_b, "clearer").status, 428u);
+  EXPECT_EQ(answer.code(), "lir.not_held");
   EXPECT_EQ(retained.messages.size(), 1u);
+}
+
+// No guard is forced on a merged object: with none, whatever the node holds
+// goes, a write that came after the route's own read included.
+TEST_F(AdminRetained, AClearWithoutAGuardClearsWhatIsHeld) {
+  put("a/b", "x");
+  EXPECT_EQ(clear("").status, 204u);
+  EXPECT_TRUE(retained.messages.empty());
+
+  put("a/b", "y");
+  retained.before_removal = [this] { put("a/b", "z"); };
+  EXPECT_EQ(clear("").status, 204u);
+  EXPECT_TRUE(retained.messages.empty());
 }
 
 // The write that comes between the route's read and its removal, and the
@@ -202,13 +219,13 @@ TEST_F(AdminRetained, AMessageRewrittenSinceItWasReadIsNotCleared) {
 TEST_F(AdminRetained, ARemovalThatWasNotMadeIsNotSaidToBe) {
   put("a/b", "x");
   const std::vector<std::pair<RetainedAdmin::Removed, std::pair<unsigned, std::string>>> all{
-      {RetainedAdmin::Removed::changed, {412, "changed"}},
+      {RetainedAdmin::Removed::changed, {412, "lir.not_held"}},
       {RetainedAdmin::Removed::failed, {503, "unavailable"}},
       {RetainedAdmin::Removed::unknown, {503, "timed_out"}},
   };
   for (const auto& [removal, expected] : all) {
     retained.removal = removal;
-    const auto answer = server.ask("DELETE", a_b, "admin", "\"1\"");
+    const auto answer = clear("\"1\"");
     EXPECT_EQ(answer.status, expected.first);
     EXPECT_EQ(answer.code(), expected.second);
   }
