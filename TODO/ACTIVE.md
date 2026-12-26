@@ -152,6 +152,13 @@ is not in them yet.
    hosts want it, Lir among them), one record per administrator under a random
    id. A removal is final (Decisions). Lir's part is to name the space, merged (a
    third space in the mapping above), and to pass the seed.
+   A space's options are fixed when it is founded, and another set is refused
+   even on an empty one (Dagda, read at `da2dbe748`, relayed 2026-12-26). So the
+   founding names all three: `tombstone_wins`, `TombstonePolicy::never` and
+   `ConcurrentRule::later_write_wins`. A removed key is never written again.
+   Lir has founded no such space, so nothing is carried over but the settings,
+   as the seed. The other two spaces keep their options: the default tombstone
+   policy, and `later_write_wins`, which a space founded before 0.9.0 accepts.
 
 Waits on Dannan: the node states, the found acts, the member list and its
 events, leases, If-Held, and an event for a member gone for good but not
