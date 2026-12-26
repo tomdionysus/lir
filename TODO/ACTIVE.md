@@ -108,9 +108,17 @@ is not in them yet.
    - Two rules of the web standard (Tir Admin's `docs/admin-api.md`, "Changes")
      that Dannan's kit does not do as read at `b0e62f15`: a tag in If-Match on a
      merged object is `400 invalid`; a change short of its spread says so in
-     `Tir-Spread` and `spread`, where Lir answers `{"not_yet_safe":true}`. To be
-     raised with the coordinator; Lir writes neither meanwhile.
+     `Tir-Spread` and `spread`, where Lir answers `{"not_yet_safe":true}`. The
+     coordinator has ruled that Dannan's kit takes both (2026-12-26); Lir writes
+     neither, and moves to `spread` when the kit has it.
    The clients' DELETE (`lir/admin/client_routes.cpp:161`) stays If-Match.
+   The build is `build/ci/held/run.sh` (Dannan `b0e62f15`, Dagda `6c77b6dac`, in
+   `/root/lir-work/held` on the node the queue gives). Aonbharr reads its prefix:
+   tell that session when it is ready, and before removing it.
+   The forge refuses pushes since 2026-12-26 (its store is full): push to origin
+   only, and once to the forge when the coordinator says it is mended.
+   Design pass 11 (entries 132 to 134): answered, no objection; asked that a
+   removal also mark the id a node's setting would be seeded under.
 5. Late data is settled by the later write, with the original stamps. Written
    (`f679cf9`), its 13 tests passed (`COMPLETED.md`):
    `lir/broker/late_data.{h,cpp}` over Dagda's
