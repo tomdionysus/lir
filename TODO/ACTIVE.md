@@ -89,22 +89,21 @@ is not in them yet.
    the other side, against `docs/contract.md`. A node removes a claim when its
    connection ends, and its own leftovers after a restart; the claims of a
    node gone for good are cleared on the member events, behind a port.
-2. SUBSCRIBE is not refused when retained messages cannot all be read: what is
-   held is sent, the rest follows. It would replace the
-   maintainer's decision of 2026-12-11 (Decisions), so nothing is built until
-   he answers; it goes to him in the coordinator's next batch (2026-12-26),
-   the change recommended. The design is in `TODO/2026-11-23-retained.md`
-   there, a proposal; the `RetainedRead` tests of a failed read, in
-   `broker_retained_test.cpp`, would change with it. Step 3 goes ahead.
+2. A SUBSCRIBE is granted when retained messages cannot all be read: what is
+   held is sent, the rest follows once it can be read, and the node logs what
+   was missing (the maintainer, 2026-12-26; Decisions). In hand: the
+   design is at the head of `TODO/2026-11-23-retained.md` there; the
+   `RetainedRead` tests of a failed read, in `broker_retained_test.cpp`,
+   change with it.
 3. `lir-node` stays up while it waits for a founding, and says which command
    founds it. A new node refuses CONNECT (0x88; 3.1.1: 3); one with old stores
    serves them. Staying up is written (above). Left: the reason logged is the
    store's own, so the command is named only once Dannan and Dagda answer with
    it; test that against the node states when they work.
-4. The admin API's retained DELETE takes If-Held, not If-Match. Waits on
-   Dannan's admin kit, which has no If-Held (asked through the coordinator,
-   2026-12-26: the check, its missing-header code, the CORS header); Tir
-   Admin's `admin-api.md` names only If-Match. Then
+4. The admin API's retained DELETE takes If-Held, not If-Match. Dannan takes
+   If-Held into its admin kit (`Call::if_held`, its code, the CORS header) after
+   the three fixes it has in hand (the coordinator, 2026-12-26); Lir writes
+   none of its own. When it is on Dannan's develop,
    `lir/admin/retained_routes.cpp:91` and its tests change.
 5. Late data and the marks are settled by the later write, with the original
    stamps, against a fake hand-over. Waits on corrections to Dagda's
@@ -118,7 +117,8 @@ is not in them yet.
    Lir's own data in Dagda, seeded at setup; the node setting is break-glass.
 
 Waits on Dannan: the node states, the found acts, the member list and its
-events, leases. Waits on Dagda: the open that names kind and rule, merged
+events, leases, If-Held, and an event for a member gone for good but not
+retired. Waits on Dagda: the command that founds, in `SpaceOpened::why`; the open that names kind and rule, merged
 writes that always stand locally, `read_handover`, and 0.10.0's divided
 spaces. Nothing is built on the rule for several keys (4.7).
 
@@ -130,8 +130,10 @@ conformance work. Feature branches are committed and pushed freely; merges to
 The standing cluster changes only on the maintainer's own word: every node
 stops once, the new build goes on all, then it is founded over its stores,
 proved first on a copy. The old build cannot read a store the new one has
-written, so a revert restores the old binaries and the copied state, and loses
-what was written since. The claim board is away meanwhile.
+written, so a revert restores the old binaries and the copied state. What was
+written since the act is set aside, recoverable, until Dagda's separate move to
+layout v20 (the maintainer, relayed 2026-12-26). The claim board is away
+meanwhile; its window is put to him later.
 
 **What was in hand before, now behind that** (the coordinator, 2026-12-25):
 gap A's merge waits on
@@ -162,8 +164,10 @@ Admin plugin.
   - the maintainer, to be asked with the wills questions: what a cut-off node
     answers a subscription whose retained messages it cannot read.
 
-**The one move is to Dannan 0.16.0 and Dagda 0.9.0** (Decisions, 2026-12-25);
-neither is tagged. `feature/dannan-0.15` is not released on its own. The
+**The one move is to the releases of the new cluster design** (Decisions,
+2026-12-26). They replace Dannan 0.16.0 and Dagda 0.9.0, which will not be
+released as such; wherever this plan still names those two as something to wait
+for, read the new design's releases. Neither is numbered or tagged. `feature/dannan-0.15` is not released on its own. The
 admin API merges in that move, after gap A, without its page (Decisions). Before Dannan's tag come its
 lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
 - Done: the only change Lir needed for 0.16, the `return` dropped from two
@@ -851,6 +855,17 @@ What Lir owes others:
 
 ## Decisions
 
+- (2026-12-26, the maintainer, relayed by the coordinator) "Grant and stream":
+  when a SUBSCRIBE's retained messages cannot all be read, the subscription is
+  granted, what is held is sent, the rest follows once readable, and the node
+  logs what was missing. Reason: no operation fails for a partition unless it
+  must involve a majority. This replaces, for that case, his decision of
+  2026-12-11, that the client is told by a refusal or a close.
+- (2026-12-26, the maintainer, relayed) The releases of the new cluster design
+  replace Dannan 0.16.0 and Dagda 0.9.0. Reverting a cluster founded over its
+  stores sets aside what was written after the act, recoverable, until Dagda's
+  separate move to layout v20. A member cut off while a fixed domain was first
+  declared refuses that domain by name; Lir's opening tries again and says why.
 - (2026-12-26, the maintainer, relayed by the coordinator) The build stop is
   lifted, and conforming to the new cluster design comes before other work.
   The hosts' agreement stands in for his review of the state table, and the
@@ -984,14 +999,6 @@ Not reopened without asking the maintainer.
   "no hosted CI" of 2026-12-07; linked packages stand, and arm64 only stood
   until the next decision.
   Reason: failing runs were mailing him, and he wants working ones.
-- (2026-12-11, the maintainer; stands until he says otherwise: whether the
-  cluster design changes it was asked through the coordinator, 2026-12-26)
-  When the retained messages for a SUBSCRIBE
-  cannot be read after a bounded number of tries, the client is told: the
-  SUBACK reports failure for that filter and the subscription is dropped;
-  when it fails part way through the list, the connection is closed, with a
-  reason in 5.0. 3.1 has no failure code, so there it is always closed.
-  Reason: a subscriber left believing it has everything is the worst outcome.
 - (2026-12-11, the maintainer, through the coordinator) No brute force
   repetition of tests. A race is found by reading and shown by a test that
   forces it: once red without the fix, once green with it, then the suite
