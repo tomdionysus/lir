@@ -55,26 +55,10 @@ published on a lapsed lease alone (`lease_wait`).
 
 In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 `feature/one-move`), a red test first for each. Step 1's design
-is at the head of `TODO/2026-12-02-client-ids.md` there. Its red run is done
-(2026-12-26, on the old code: 6 new tests failed as designed, the guard
-`AConnectionTakenOverRemovesNothing` passed). The change is committed
-(`4a79581`, mended in `f0a3860`), as is step 3's waiting part (`c67bc6a`:
-`lir/broker/opening.h` and its four tests).
-
-Run on node-b, 2026-12-26, 15:56Z: the tree whose opening does not retry
-built, and 43 of 46 named tests passed; the three that failed are the three
-that had to (`Opening.OneThatDoesNotOpenIsTriedUntilItDoes`,
-`WhatItWaitsForIsToldWhenItChanges`, `NoTryFollowsItsEnd`). Every client-id
-test passed, so step 1's named run is green.
-
-Next, on the same claim, with the trees in `build/ci/model/` (untracked): the
-whole branch (`lir-opening-green.tgz`), the same tests; the new client-id
-tests seen red by breaking
-the code: `lir-break1.tgz` must fail `ARemovalThatDoesNotStandIsMadeAgain`,
-`AConnectDuringRemovalsIsInTheNextCommit` and
-`ANodeGoneForGoodHasItsClaimsRemoved`; `lir-break2.tgz`
-`RemovalsPastACommitsBoundAreMadeInSeveral` and the last again, by removing
-another node's claim (`breaks.py` makes both). Then the record of why any test left or changed.
+is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
+waiting part) are written and their named runs are done, green, red and broken
+(`COMPLETED.md`, 2026-12-26). Step 2's named runs are going on node-b, red then
+green; then the whole suite once on the branch, which covers all three.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
@@ -90,7 +74,7 @@ is not in them yet.
    connection ends, and its own leftovers after a restart; the claims of a
    node gone for good are cleared on the member events, behind a port.
 2. A SUBSCRIBE is granted when retained messages cannot all be read (the
-   maintainer, 2026-12-26; Decisions). Written on the branch, not yet compiled;
+   maintainer, 2026-12-26; Decisions). Written on the branch (`f600741`);
    the design is at the head of `TODO/2026-11-23-retained.md` there. To run,
    `Retained.*:RetainedRead.*`: first `lir-step2-red.tgz` (the new tests on the
    old code), which must fail `AReadThatCannotBeMadeYetIsGoneOnWith`,

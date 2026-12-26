@@ -11,6 +11,34 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-26: client-id claims leave with their node, and `lir-node` waits for its spaces, on `feature/cluster-model`
+
+Steps 1, 3 and the texts of 6 of the conformance to draft 4f (`4a79581`,
+`f0a3860`, `c67bc6a`, `92a2b45`), not merged. The whole suite has not been run
+on them yet.
+
+| One run each, release, on node-b | Result |
+|---|---|
+| Step 1's new tests on the old code | 6 failed as designed; the guard `AConnectionTakenOverRemovesNothing` passed |
+| An opening that does not retry | 43 of 46 named passed; failed `Opening.OneThatDoesNotOpenIsTriedUntilItDoes`, `WhatItWaitsForIsToldWhenItChanges`, `NoTryFollowsItsEnd`, the three that had to |
+| The branch at `92a2b45` | 46 of 46 named passed |
+| Break 1 (`breaks.py`) | failed `ARemovalThatDoesNotStandIsMadeAgain`, `AConnectDuringRemovalsIsInTheNextCommit`, `ANodeGoneForGoodHasItsClaimsRemoved`, the three expected |
+| Break 2 | failed `RemovalsPastACommitsBoundAreMadeInSeveral`, `ANodeGoneForGoodHasItsClaimsRemoved`, the two expected, and `AConnectDuringRemovalsIsInTheNextCommit`, which was not predicted |
+
+Tests that left or changed, and why. Claims are no longer refreshed and do not
+expire, so what tested only that left with its code:
+`ALiveConnectionIsRefreshed`, `ARefreshShortOfAMajorityKeepsTheClientId`.
+Replaced: `ARefreshLargerThanACommitRefreshesEveryClientId` by
+`RemovalsPastACommitsBoundAreMadeInSeveral`; `AConnectDuringARefreshIsInTheNextCommit`
+by `AConnectDuringRemovalsIsInTheNextCommit`; the settings tests
+`ClientIdsAreRefreshedHourlyAndExpireInThreeHours` and
+`AClientIdExpiryNotPastItsRefreshIsRefused` by
+`AClientIdsRefreshAndExpiryAreNoLongerSettings`. New:
+`ARemovalThatDoesNotStandIsMadeAgain`, `ANodeGoneForGoodHasItsClaimsRemoved`.
+Changed: `ClientIdsPastAsciiAreKeptThroughARestart`,
+`AThousandConnectsAtOnceAreAccepted` and
+`AThousandConnectsAtOnceWithTheirRegistersHeldAreAccepted`.
+
 ## 2026-12-25: the merged documents, corrected
 
 On `feature/one-move` (`f7afd6f`), documents only; no code changed, so no suite
