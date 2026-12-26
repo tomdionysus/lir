@@ -43,9 +43,10 @@ In short (the maintainer, 2026-11-19 and 20):
 2026-12-26, lifting the build stop of the day before: "the focus is on
 building out and integrating with the new Dannan/Dagda structure. All Tir
 projects must conform to it ASAP."). All other work below waits behind it.
-The design is Dannan's draft 4f of 2026-12-26, in its working tree; the
+The design is Dannan's draft 4g of 2026-12-26, in its working tree; the
 rulings are in its `TODO/2026-12-25-cluster-model.md`. Lir answered no
-objection to 4f and sent its plan (2026-12-26). Questions go to the
+objection to 4f, with its plan, and none to 4g (2026-12-26, the text whose
+sha256 starts `6cbc000e`). Questions go to the
 coordinator, who puts them to the maintainer.
 
 How Lir maps onto it: two spaces (retained messages, client-id claims), both
@@ -94,10 +95,13 @@ is not in them yet.
    none of its own. When it is on Dannan's develop,
    `lir/admin/retained_routes.cpp:91` and its tests change.
 5. Late data and the marks are settled by the later write, with the original
-   stamps, against a fake hand-over. Waits on corrections to Dagda's
-   `LateDataPort`, asked the same day: each side's stamp and their order,
-   removals told as removals, the list of a batch's keys, and whether a
-   brought value can be put with its original stamp.
+   stamps, against a fake hand-over. Dagda has written what Lir asked of
+   `LateDataPort` (both sides' registers, which comes first, the paged keys,
+   removals, `keep_as_written`); it waits for the commit of that header, which
+   the coordinator will report. Open, with the maintainer through the
+   coordinator: a retained message from a node away longer than the window,
+   which may have been cleared or never seen (`below_frontier`). Recommended:
+   keep it under its own stamp and log it. Client-id claims there are dropped.
 6. The found act in the settings, package text, man page and
    `docs/contract.md`; no package runs it. The texts are written on the branch
    (2026-12-26), true only once Dannan's found acts work: check them then, and
