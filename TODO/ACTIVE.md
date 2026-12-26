@@ -68,7 +68,11 @@ the opening tests on the tree whose body does not retry
 the four; then the whole branch
 (`lir-opening-green.tgz`) with the opening, client-id and client-id settings
 tests; then the suite once. Then the new client-id tests seen red by breaking
-the code, and the record of why any test left or changed.
+the code: `lir-break1.tgz` must fail `ARemovalThatDoesNotStandIsMadeAgain`,
+`AConnectDuringRemovalsIsInTheNextCommit` and
+`ANodeGoneForGoodHasItsClaimsRemoved`; `lir-break2.tgz`
+`RemovalsPastACommitsBoundAreMadeInSeveral` and the last again, by removing
+another node's claim (`breaks.py` makes both). Then the record of why any test left or changed.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
