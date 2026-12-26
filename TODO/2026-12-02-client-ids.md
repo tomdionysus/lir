@@ -1,5 +1,59 @@
 # One connection per client id on Dagda's register map (2026-12-02)
 
+## Changed 2026-12-26: no expiry and no refresh
+
+This section wins over the rest of the file, which is brought into line with
+the code. Being built on `feature/cluster-model`; nothing of it is compiled.
+
+The fault: the refresh puts a live claim again with a new stamp, on the
+condition that this node's own view still holds the old one. Cut off for longer
+than the refresh period, a node so out-stamps a newer claim made on the other
+side, and the heal ends the rightful connection.
+
+- A claim is put once, with no expiry, and keeps the stamp it was made with.
+  `client_ids.refresh` and `client_ids.expiry` go, and `refreshed()` with them.
+- A connection that ends has its claim removed: `remove` with
+  `RegisterExpect::at(version)`. Removals wait by client id and take the place
+  the refresh had: joined into commits within the same bounds, in turn with
+  claims, a conflict dropping its key and the rest put again.
+  - One ended by a later claim removes nothing.
+  - One that ends while its claim is in a commit has it removed once that
+    commit answers with a version.
+  - A new claim of the id that stands drops an older removal waiting, or a
+    thousand clients reconnecting at once would conflict one by one.
+  - A commit of removals that does not stand is tried again after `retry`.
+- A node's own leftovers: on opening the space, and `retry` after a commit of
+  claims that did not stand (Dagda may land it late), the node lists the space
+  a page at a time and removes each claim whose version names this node and
+  that no live connection here holds.
+- The claims of a node gone for good are removed the same way, by a call that
+  takes the node, made when Dannan's member events say so (`member_retired`,
+  `member_gone`, a former member missing after `founded_over`). Until those
+  events exist only tests make it.
+- A removal can beat a later claim its node had not seen, across a split or
+  within a pass. The live connection then reads its claim absent and puts it
+  again if still absent, as before.
+- Claims an older build wrote keep their expiry and lapse by it.
+
+Tests, each seen red first:
+- a claim made after the split stands at the heal, though the other side's node
+  has served for longer than a refresh period since. Red on the old code only
+  if node 1's refresh is held back by the test (two nodes' refreshes otherwise
+  run in one phase, and the last one wins);
+- a disconnect removes the claim (replaces
+  `ADisconnectWritesNothingAndTheKeyExpires`);
+- a thousand leaving at once are removed in few commits (changes the end of
+  `AThousandConnectsAtOnceAreAccepted`, which asserted no commit);
+- a restarted node removes its leftovers, and no other node's;
+- a gone node's claims are removed, and a live one's kept;
+- a removal that beat a live claim across a split: the claim is made again;
+- a client gone while its claim was in a commit leaves nothing.
+The refresh's own tests (`ALiveConnectionIsRefreshed`,
+`ARefreshShortOfAMajorityKeepsTheClientId`,
+`ARefreshLargerThanACommitRefreshesEveryClientId`,
+`AConnectDuringARefreshIsInTheNextCommit`) leave with the code they test; the
+last two are kept for removals under names that say so.
+
 A design for the "Client id" row of the rewrite's design, before any code.
 The maintainer settled the noun on 2026-12-01 (a D6 register per client id,
 written on both sides of a split and merged at the heal; leases only where
