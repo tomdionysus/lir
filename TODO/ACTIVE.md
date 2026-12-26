@@ -249,6 +249,11 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     `-DLIR_LUGH=ON`, against pins since overtaken. Red: an unreachable
     issuer's token is answered 401; green, 503. The case of an ML-DSA-65
     authority over X25519MLKEM768 is run on loopback by `live.py`.
+  - With `-DLIR_LUGH=ON` the build did not configure (2026-12-26): since
+    Lugh 0.8.1 `lugh::client_topics` is the package's component `topics`, and
+    `lir/CMakeLists.txt` did not name it. Mended there, uncommitted;
+    `develop` has the same line and no CI builds the plugin. The component
+    looks for an installed Lir, so building the plugin now needs `liblir-dev`.
   - Outgoing TLS, asked by the coordinator (Dannan refuses an empty
     `ClientTls::trust` from 0.15.0): read on 2026-12-25, both of Lir's clients
     set it, `lir::client` (`lir/client/client.cpp:119-125`, `:181`) and Lugh's
