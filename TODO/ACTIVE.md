@@ -47,7 +47,11 @@ The design is Dannan's draft 4g of 2026-12-26, in its working tree; the
 rulings are in its `TODO/2026-12-25-cluster-model.md`. Lir answered no
 objection to 4f, with its plan, and none to 4g (2026-12-26, the text whose
 sha256 starts `6cbc000e`; entries 89-114 of `bfea9e73` and
-115-119 of `cbe832b1` the same day). Questions go to the
+115-119 of `cbe832b1` the same day). Of 120-125 (`19a0ca64`) Lir made one
+condition, on 124, not answered yet: a cluster upgraded by founding over its
+stores must also have its administrators seeded once, where the old founding had
+no space for them, and never where it had one. Changes over several keys or sets
+are on hold for every host until their model passes; Lir has none. Questions go to the
 coordinator, who puts them to the maintainer.
 
 How Lir maps onto it: two spaces (retained messages, client-id claims), both
