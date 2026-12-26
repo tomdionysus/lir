@@ -11,6 +11,37 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-26: Lugh's tokens on the admin API, on `feature/admin-api`
+
+`e8bd890`: Lugh's verifier is the last entry of the root's `FirstOf`, on
+whenever `lugh.issuers` is set, under the service's name `lir`; the calls to an
+issuer have the relaxations `lugh.certificate` and `lugh.groups`; `lir-node`
+stops and destroys its `RelyingParty` before the io context ends, which is safe
+only with the mend in Lugh's `902ce5f`. The guide is Lugh's
+`docs/admin-verifier.md`. Not merged to `develop`.
+
+`e9caa95`: with `-DLIR_LUGH=ON` the build did not configure. Since Lugh 0.8.1
+`lugh::client_topics` is the package's component `topics`, which has to be
+named. It looks for an installed Lir, so building the plugin needs `liblir-dev`.
+No CI builds the plugin, and `develop` still has the fault.
+
+`8f8b7d6` on `feature/dannan-0.15`, merged into the branch by `b68764a`: the
+suite had no TLS connection through the system's store.
+
+| One run each, release, on node-c, on the tree of `feature/admin-api` | Result |
+|---|---|
+| Without the plugin: client, admin, settings | 80 of 80 passed |
+| With the plugin, three of the sign-on's lines taken out | 11 of 14 passed; failed the three that had to: both `EdgeAdminLugh`, `EdgeSettings.TheCallsToAnIssuerHaveRelaxationsOfTheirOwn` |
+| With the plugin, whole | 14 of 14 passed |
+| A real node against an issuer on loopback, lines out | an unreachable issuer's token answered 401, not 503, as it had to be |
+| The same, whole | every check passed: scopes, audience, an unsigned token, a classical issuer refused, a stop with a fetch under way, an ML-DSA-65 issuer with everything classical refused |
+| `ClientOverTls.*` and `ClientTest.*`, the client's trust taken out | 33 of 35 passed; failed both `ClientOverTls` |
+| The same, whole | 35 of 35 passed |
+
+The client's first red run proved nothing: `LD_LIBRARY_PATH` put the installed
+`liblir_client` before the build's own. The whole suite was not run on this
+branch.
+
 ## 2026-12-26: late data is settled by the later write, on `feature/cluster-model`
 
 Step 5 of the conformance (`f679cf9`), the maintainer's "Leave it out and

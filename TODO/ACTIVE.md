@@ -66,12 +66,9 @@ is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
 (`COMPLETED.md`, 2026-12-26), and so are step 2's and step 5's. The whole
 suite passed once on the branch at `f600741` for steps 1 to 3: 502 of 502.
-What is left of every step waits on others: Dannan for If-Held, the node states
-and the found acts; Dagda for serving the late data port; both for the
-administrators' store. Lugh's sign-on (below) is in hand meanwhile. Its first
-build, without the Lugh plugin, passed its named tests, 80 of 80 (2026-12-26,
-release, node-c, one run). `/root/lir-work/signon/run-named.sh 1` runs there now,
-under a claim of one core: the plugin's tests and the live check, red then green.
+Next: step 4, which waits on nobody now. The rest waits on others: Dannan for
+the node states and the found acts; Dagda for serving the late data port; both
+for the administrators' store.
 
 The first headers of both contracts are out, declarations only: Dannan's
 `feature/contract-2` (`dannan/cluster/`: the node states, events, list,
@@ -95,11 +92,12 @@ is not in them yet.
    serves them. Staying up is written (above). Left: the reason logged is the
    store's own, so the command is named only once Dannan and Dagda answer with
    it; test that against the node states when they work.
-4. The admin API's retained DELETE takes If-Held, not If-Match. Dannan takes
-   If-Held into its admin kit (`Call::if_held`, its code, the CORS header) after
-   the three fixes it has in hand (the coordinator, 2026-12-26); Lir writes
-   none of its own. When it is on Dannan's develop,
-   `lir/admin/retained_routes.cpp:91` and its tests change.
+4. **Next.** The admin API's retained DELETE takes If-Held, not If-Match.
+   Dannan has it on its develop (`d422d63c`, 2026-12-26); Lir writes none of its
+   own. What changes: `lir/admin/retained_routes.cpp:91` and
+   `lir/test/admin_retained_routes_test.cpp:170-215`, red first. The clients'
+   DELETE (`lir/admin/client_routes.cpp:161`) stays If-Match. The build prefix
+   needs a Dannan that holds that commit.
 5. Late data is settled by the later write, with the original stamps. Written
    (`f679cf9`), its 13 tests passed (`COMPLETED.md`):
    `lir/broker/late_data.{h,cpp}` over Dagda's
@@ -156,7 +154,9 @@ is not in them yet.
    founding names all three: `tombstone_wins`, `TombstonePolicy::never` and
    `ConcurrentRule::later_write_wins`. A removed key is never written again.
    Lir has founded no such space, so nothing is carried over but the settings,
-   as the seed. The other two spaces keep their options: the default tombstone
+   as the seed. A put on a removed key is refused where the removal is held;
+   elsewhere it is "saved here" and may lose at the merge, so an edit is
+   answered so and watched (Dagda). The other two spaces keep their options: the default tombstone
    policy, and `later_write_wins`, which a space founded before 0.9.0 accepts.
 
 Waits on Dannan: the node states, the found acts, the member list and its
@@ -239,38 +239,10 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   listener, 9443, will be one, only where an operator turns it on.
 - Each of the four branches runs alone once on the final pins before its
   squash merge (the coordinator, 2026-12-25).
-- **Lugh's sign-on for the admin API, built and green without the Lugh
-  plugin; its run with the plugin is under way** (uncommitted in
-  `../lir-wt-api`). The trial it was for is stopped; it is
-  taken up again after the conformance work.
-  - Lugh's verifier is the last entry of the root's `FirstOf`, on whenever
-    `lugh.issuers` is set, under the service's name `lir`, whatever
-    `lugh.audience` is; `lugh_tls_tuning` with the relaxations
-    `lugh.certificate` and `lugh.groups`; two tests of the listener with
-    tokens signed as Lugh's (`EdgeAdminLugh`), one of the settings; and the
-    documents. Its guide is Lugh's `docs/admin-verifier.md`.
-  - `lir-node` destroyed its `RelyingParty` after its io context was gone,
-    against that class's contract (read, never seen to crash; `develop` has it
-    too). It is now stopped and destroyed in an `on_stop` step, safe only with
-    the mend in Lugh's `902ce5f`: no release of Lir takes an older client.
-  - The run is scripted, untracked, in `build/ci/trial/`, with
-    `-DLIR_LUGH=ON`, against pins since overtaken. Red: an unreachable
-    issuer's token is answered 401; green, 503. The case of an ML-DSA-65
-    authority over X25519MLKEM768 is run on loopback by `live.py`.
-  - With `-DLIR_LUGH=ON` the build did not configure (2026-12-26): since
-    Lugh 0.8.1 `lugh::client_topics` is the package's component `topics`, and
-    `lir/CMakeLists.txt` did not name it. Mended there, uncommitted;
-    `develop` has the same line and no CI builds the plugin. The component
-    looks for an installed Lir, so building the plugin now needs `liblir-dev`.
-  - Outgoing TLS, asked by the coordinator (Dannan refuses an empty
-    `ClientTls::trust` from 0.15.0): read on 2026-12-25, both of Lir's clients
-    set it, `lir::client` (`lir/client/client.cpp:119-125`, `:181`) and Lugh's
-    `HttpsClient`. The suite had no connection through the system's store: the
-    test `ClientOverTls.ConnectsTrustingTheSystemsStore` is written,
-    green once in the run without the plugin, its red still owed, uncommitted, in `../lir-wt-ids` (`feature/dannan-0.15`,
-    where it belongs) and in `../lir-wt-api`, where the run above gives it its
-    red and green. Commit it on `feature/dannan-0.15` first, then merge that
-    into `feature/admin-api`.
+- **Lugh's sign-on for the admin API is done on `feature/admin-api`**
+  (`COMPLETED.md`, 2026-12-26). No release of Lir takes a Lugh client older than
+  `902ce5f`. Until the branch merges, `develop` cannot be built with the Lugh
+  plugin (`lir/CMakeLists.txt` must name the component `topics`).
 - **The shape of admin interfaces** (the maintainer's ruling, relayed
   2026-12-25: "admin interfaces shouldn't care what they're served under",
   each only a container for its plugin, on the common component library, with
@@ -921,6 +893,10 @@ What Lir owes others:
 - (2026-12-26, the maintainer, relayed by the coordinator) Removing an
   administrator is final: the removal's marker beats any later edit and is kept
   for good. Adding the person again makes a new id.
+- (2026-12-26, the maintainer, relayed by the coordinator) "Removal stops it":
+  a node's settings never let in an administrator, token or credential that its
+  copy of the cluster data shows as removed; break-glass is then a new entry in
+  the file. A node cut off honours its own setting until the removal reaches it.
 - (2026-12-26, the maintainer, relayed by the coordinator) "Leave it out and
   log": a retained message brought by a node away longer than the window, which
   the cluster does not hold and may have cleared, is left out and logged.
