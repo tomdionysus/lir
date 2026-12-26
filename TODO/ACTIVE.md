@@ -106,7 +106,9 @@ is not in them yet.
    removals told as removals, the list of a batch's keys, and whether a
    brought value can be put with its original stamp.
 6. The found act in the settings, package text, man page and
-   `docs/contract.md`; no package runs it. Administrators and sign-in become
+   `docs/contract.md`; no package runs it. The texts are written on the branch
+   (2026-12-26), true only once Dannan's found acts work: check them then, and
+   name the commands. Left: the act callable through the node, tested. Administrators and sign-in become
    Lir's own data in Dagda, seeded at setup; the node setting is break-glass.
 
 Waits on Dannan: the node states, the found acts, the member list and its
