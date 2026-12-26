@@ -104,8 +104,10 @@ target_link_libraries(lir
 # The optional Lugh plugin, after lir::mqtt exists for Lugh's topic checks to
 # take. Static, as Lugh's client libraries are.
 if(LIR_LUGH)
-  # Linked, never fetched: Lugh's installed client package.
-  find_package(lugh CONFIG REQUIRED)
+  # Linked, never fetched: Lugh's installed client package, with its topic
+  # checks. That component looks for an installed Lir (liblir-dev) and then
+  # takes this build's own lir::mqtt, defined above.
+  find_package(lugh CONFIG REQUIRED COMPONENTS topics)
   add_library(lir_lugh STATIC
     auth/lugh.cpp
   )
