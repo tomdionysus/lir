@@ -57,12 +57,25 @@ In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 `feature/one-move`), a red test first for each. Step 1's design
 is at the head of `TODO/2026-12-02-client-ids.md` there. Its red run is done
 (2026-12-26, on the old code: 6 new tests failed as designed, the guard
-`AConnectionTakenOverRemovesNothing` passed), and the change is committed
-(`4a79581`), its first build and client-id run going. Then the suite once, and
-the record of why any test left or changed. Step 2's design is in
-`TODO/2026-11-23-retained.md` there, a proposal
-until the maintainer answers (the `RetainedRead` tests of a failed read change with it, in
-`broker_retained_test.cpp`).
+`AConnectionTakenOverRemovesNothing` passed). The change is committed
+(`4a79581`); its first build failed to compile, over one argument, mended in
+`f0a3860` and not built since. Step 3's waiting part is committed too
+(`c67bc6a`), never built: `lir/broker/opening.h` and its four tests.
+
+Next, in one claim of one core (asked for on any build node, 2026-12-26):
+the opening tests on the tree whose body does not retry
+(`build/ci/model/lir-opening-red.tgz`, untracked), which must fail in three of
+the four; then the whole branch
+(`lir-opening-green.tgz`) with the opening, client-id and client-id settings
+tests; then the suite once. Then the new client-id tests seen red by breaking
+the code, and the record of why any test left or changed.
+
+The first headers of both contracts are out, declarations only: Dannan's
+`feature/contract-2` (`dannan/cluster/`: the node states, events, list,
+founding, leases) and Dagda's `feature/cluster-contract`
+(`dagda/context_v10.h`: the evidence of a merged write, `read_handover`).
+Corrections go to the coordinator. The open that names a merged space's rule
+is not in them yet.
 
 1. Client-id claims have no expiry and no refresh. The fault, reproduced on
    the old code: the refresh gives an old claim a new stamp, so after a split
@@ -73,10 +86,15 @@ until the maintainer answers (the `RetainedRead` tests of a failed read change w
 2. SUBSCRIBE is not refused when retained messages cannot all be read: what is
    held is sent, the rest follows. It would replace the
    maintainer's decision of 2026-12-11 (Decisions), so nothing is built until
-   he answers; asked 2026-12-26. Step 3 goes ahead meanwhile.
+   he answers; it goes to him in the coordinator's next batch (2026-12-26),
+   the change recommended. The design is in `TODO/2026-11-23-retained.md`
+   there, a proposal; the `RetainedRead` tests of a failed read, in
+   `broker_retained_test.cpp`, would change with it. Step 3 goes ahead.
 3. `lir-node` stays up while it waits for a founding, and says which command
    founds it. A new node refuses CONNECT (0x88; 3.1.1: 3); one with old stores
-   serves them. Today it exits when its spaces do not open in 30 s.
+   serves them. Staying up is written (above). Left: the reason logged is the
+   store's own, so the command is named only once Dannan and Dagda answer with
+   it; test that against the node states when they work.
 4. The admin API's retained DELETE takes If-Held, not If-Match.
 5. Late data and the marks are settled by the later write, with the original
    stamps, against a fake hand-over.
@@ -88,6 +106,11 @@ Waits on Dannan: the node states, the found acts, the member list and its
 events, leases. Waits on Dagda: the open that names kind and rule, merged
 writes that always stand locally, `read_handover`, and 0.10.0's divided
 spaces. Nothing is built on the rule for several keys (4.7).
+
+The trial of the admin interfaces is stopped (the maintainer, relayed
+2026-12-26), so no trial build waits. The one move below waits behind the
+conformance work. Feature branches are committed and pushed freely; merges to
+`develop`, tags and releases of this work need his yes (the same).
 
 The standing cluster changes only on the maintainer's own word: every node
 stops once, the new build goes on all, then it is founded over its stores,
@@ -154,55 +177,23 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   listener, 9443, will be one, only where an operator turns it on.
 - Each of the four branches runs alone once on the final pins before its
   squash merge (the coordinator, 2026-12-25).
-- **In hand: Lugh's sign-on for the Tir Admin trial** (2026-12-25, relayed by
-  the coordinator: the maintainer chose a trial on three build nodes, that
-  evening or the next day; Aonbharr serves the console, Lugh signs people on,
-  the plugins are mounted; untagged, nothing live). On `feature/admin-api`
-  (`../lir-wt-api`), then merged into `feature/one-move`. The trial set:
-  Dannan `c5f15a453` (13 commits before `92b859af`, so this is not the
-  last build below), Dagda "trial-160" (`017b76403`, a local trial merge of
-  another session's). Lugh's client and topics are built from `902ce5f`, not
-  the set's `d71d9ad`, over Lir's own copy (`feature/admin-verifier`; its guide is
-  `docs/admin-verifier.md` there).
-  - Written in `../lir-wt-api`, not yet compiled or committed: the verifier as
-    the last entry of the root's `FirstOf`, on whenever `lugh.issuers` is set,
-    under the service's name `lir`, whatever `lugh.audience` is; the new
-    `RelyingParty` call; `lugh_tls_tuning` with the relaxations
+- **Lugh's sign-on for the admin API, written and never compiled**
+  (uncommitted in `../lir-wt-api`). The trial it was for is stopped; it is
+  taken up again after the conformance work.
+  - Lugh's verifier is the last entry of the root's `FirstOf`, on whenever
+    `lugh.issuers` is set, under the service's name `lir`, whatever
+    `lugh.audience` is; `lugh_tls_tuning` with the relaxations
     `lugh.certificate` and `lugh.groups`; two tests of the listener with
     tokens signed as Lugh's (`EdgeAdminLugh`), one of the settings; and the
-    documents.
-  - Also written there, 2026-12-25: `lir-node` destroyed its `RelyingParty`
-    after `run_node_program` had returned and its io context was gone, against
-    that class's contract (read, never seen to crash; `develop` has it too).
-    It is now stopped and destroyed in an `on_stop` step, safe only with the
-    mend in `902ce5f`: no release of Lir takes an older client. The party has
-    the node's log. `live.py` stops a node with a fetch under way.
-  - The console's module needs no change: it sends the host's token and passes
-    a step-up on (`ui/src/plugin.tsx`). The node's own page offers no Lugh
-    sign-on (`ui/src/standalone.tsx`); `admin-api.md`, Tir Admin's contract,
-    names nothing in the manifest for one. Not needed for the trial.
-  - The run is scripted, untracked, in `build/ci/trial/`: unpack `lir.tgz` as
-    `lir-src` and `lugh.tgz` as `lugh-src` in a directory of Lir's own on the
-    build node, then `run.sh <jobs>`. It copies the trial set's prefix (its
-    path is the coordinator's, on three nodes), adds Lugh's topics library,
-    which that prefix lacks, then does red, green and the suite. `live.py`
-    runs a node against an issuer of its own on loopback.
-  - The trial node's place, registered with the coordinator for the trial only,
-    loopback all three: the admin API 18477, MQTT 18478, the cluster 18479.
-    Check they are free before a start. Say in the
-    report that client and topics are both of `902ce5f`.
-  - The trial's front is approved and running: an ML-DSA-65 certificate of a
-    private ML-DSA-65 authority, over X25519MLKEM768. The trial node sets both
-    refusals (`tls.relaxations.lugh.certificate`, `.groups`); its settings are
-    written, untracked, in `build/ci/trial/config.yaml`. The issuer's name
-    resolves by a hosts line that a reboot loses, seen as 503 to every token.
-    `live.py` runs the same case on loopback.
-  - To run, with `-DLIR_LUGH=ON` (the 0.16.0 builds so far were without it, so
-    the MQTT plugin is first compiled there too): red, `lir-node` before the
-    change with an issuer it cannot reach answers that issuer's token 401;
-    green, 503, the named tests, the page built, then the suite once. Cores
-    are queued for. Last, the trial node against the real Lugh, whose keys it
-    must read through the front: no service's own client has done that yet.
+    documents. Its guide is Lugh's `docs/admin-verifier.md`.
+  - `lir-node` destroyed its `RelyingParty` after its io context was gone,
+    against that class's contract (read, never seen to crash; `develop` has it
+    too). It is now stopped and destroyed in an `on_stop` step, safe only with
+    the mend in Lugh's `902ce5f`: no release of Lir takes an older client.
+  - The run is scripted, untracked, in `build/ci/trial/`, with
+    `-DLIR_LUGH=ON`, against pins since overtaken. Red: an unreachable
+    issuer's token is answered 401; green, 503. The case of an ML-DSA-65
+    authority over X25519MLKEM768 is run on loopback by `live.py`.
   - Outgoing TLS, asked by the coordinator (Dannan refuses an empty
     `ClientTls::trust` from 0.15.0): read on 2026-12-25, both of Lir's clients
     set it, `lir::client` (`lir/client/client.cpp:119-125`, `:181`) and Lugh's
@@ -212,12 +203,10 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     where it belongs) and in `../lir-wt-api`, where the run above gives it its
     red and green. Commit it on `feature/dannan-0.15` first, then merge that
     into `feature/admin-api`.
-  - Then committed on `feature/admin-api`, merged into `feature/one-move`, and
-    reported to the Tir Admin session and the coordinator, to be mounted.
 - **The shape of admin interfaces** (the maintainer's ruling, relayed
   2026-12-25: "admin interfaces shouldn't care what they're served under",
   each only a container for its plugin, on the common component library, with
-  no "visual or stylistic jarring"). None of it is in the trial build. The
+  no "visual or stylistic jarring"). The
   coordinator's answers the same evening, which the maintainer may overrule:
   - The standalone page is the plugin's host: it signs on, then calls the
     plugin's own `mount(root, host)`. Tir Admin writes that one host in
@@ -265,10 +254,9 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     refresh on one, and a link inside the admin, each red first. Admin work
     does not merge, ship or get a tag without both. Tir Admin and the library
     bring the coordinator one design for how the shell gets its base and for
-    the manifest's form; nothing is built before that, and nothing changes
-    during the trial.
+    the manifest's form; nothing is built before that.
   - Lir's gaps, sent 2026-12-25; the coordinator accepted the plan the same
-    day, and it waits on the trial and on that design. API paths joined to
+    day. API paths joined to
     `apiBase` and sections resolved by the router on `host.basePath` are
     allowed; the library's helper settles their spelling. Fixed paths: the page router's base
     (`ui/src/main.tsx`), Vite's base and the manifest (`ui/vite.config.ts`),
@@ -280,8 +268,7 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     `StaticSite` serves it unchanged), a catch-all at the root against the
     kit's 404 under `/api/`, and one browser runner for every project.
   - The design is accepted (2026-12-25): `../tir-admin/docs/admin-base.md`
-    is the one reference; read it before any admin work. Order: after the
-    trial, the library, then Dannan's part in 0.17.0, then Lir's admin. So
+    is the one reference; read it before any admin work. Order: the library, then Dannan's part in 0.17.0, then Lir's admin. So
     the branch is split (Decisions): the API alone in the move to Dannan
     0.16.0, the page after 0.17.0. Lir's share by it: the
     base is a setting of the admin listener, never in code; the page carries
@@ -293,7 +280,7 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
     runs the library's `checkRouting` on Playwright Test 1.66.1.
   - Theme: "Dark and light", in `tir-admin-ui`; no colour of Lir's own, checked
     in both. The web standard's amendment is the coordinator's to draft.
-- Next, after the trial build: `feature/one-move` built, and the suite once, on
+- Later: `feature/one-move` built, and the suite once, on
   Dagda `6c77b6dac` (`feature/dannan-0160`, named by the coordinator 2026-12-25)
   and Dannan `2cede831`, which contains `92b859af` (`contract::Cancel`). A
   branch commit: a private prefix, or the read-only shared install Dagda will
@@ -305,19 +292,8 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
   coordinator is told. Read against Lir's code: it passes no `Schedule` of its
   own, and `tools/ci.sh` builds with `-Werror`, so a callback with a missing
   return does not build.
-- Open, 2026-12-25: who founds a cluster in Dannan 0.16.0's sense. `lir-node`
-  neither sets `agreement_genesis` nor calls `Context::founding().found()`, on
-  any branch, so a trial node of Lir's is not founded and the roster's driver
-  retries each second. Dannan and Dagda are answering the coordinator; Lir
-  changes nothing until then. The standing cluster (Lir 0.1.0, Dannan 0.9.2)
-  has no `found()`. The coordinator holds Lir on the list for the rule, with
-  "no special node" as its condition.
-- The trial has moved off node-a, which is down (2026-12-25, 21:27Z): the
-  console's names point at the other three and Lugh's trial issuer is on
-  node-c. Lir's trial ports still name node-a. If it is down when the build is
-  green, Tir Admin proposes another node and the coordinator answers; then
-  confirm there the issuer's address, its CA file's path and the three ports.
-  The build itself takes any node.
+- Who founds a cluster is answered by draft 4f: an operator's act, run once,
+  never a package and never a node by itself (step 6 above).
 
 **In progress and next, 2026-12-25 (each is detailed below):**
 1. The adoption of Dannan 0.15.0 and Dagda's develop: `feature/dannan-0.15`
@@ -344,8 +320,8 @@ lone-genesis recovery mend, (g6), (g5) and its parts 6 and 3.
      with `scope_prefix` `lir`: for the operator's guide when this is written;
    - after Dannan 0.16.0 and Dagda 0.9.0 are tagged, and gap A merged: the pins, a package
      build (none is made on an untagged pin), the merge of the API alone, its
-     message naming the split, and its first hosted CI run. The split is made
-     after the trial, which needs the branch whole; the suite runs once on it.
+     message naming the split, and its first hosted CI run. The suite
+     runs once on the split.
    To run it again: a private prefix of Dannan `e48f8793` and Dagda
    `c32134309` is on every build node in `/root/lir-work/p0160/prefix/usr`,
    except node-b, whose prefix has the newer Dagda below and a warm build. `build/ci/api-tests.sh <jobs>
