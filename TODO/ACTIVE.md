@@ -66,7 +66,7 @@ is at the head of `TODO/2026-12-02-client-ids.md` there. Steps 1 and 3 (its
 waiting part) are written and their named runs are done, green, red and broken
 (`COMPLETED.md`, 2026-12-26), and so are step 2's and step 5's. The whole
 suite passed once on the branch at `f600741` for steps 1 to 3: 502 of 502.
-Next: step 4, which waits on nobody now. The rest waits on others: Dannan for
+Step 4 is in hand and waits on nobody. The rest waits on others: Dannan for
 the node states and the found acts; Dagda for serving the late data port; both
 for the administrators' store.
 
@@ -92,12 +92,25 @@ is not in them yet.
    serves them. Staying up is written (above). Left: the reason logged is the
    store's own, so the command is named only once Dannan and Dagda answer with
    it; test that against the node states when they work.
-4. **Next.** The admin API's retained DELETE takes If-Held, not If-Match.
-   Dannan has it on its develop (`d422d63c`, 2026-12-26); Lir writes none of its
-   own. What changes: `lir/admin/retained_routes.cpp:91` and
-   `lir/test/admin_retained_routes_test.cpp:170-215`, red first. The clients'
-   DELETE (`lir/admin/client_routes.cpp:161`) stays If-Match. The build prefix
-   needs a Dannan that holds that commit.
+4. **In hand.** The admin API's retained DELETE takes If-Held, not If-Match:
+   412 `lir.not_held` when this node holds another version; without If-Held,
+   whatever it holds is cleared, so the port's `remove` takes an optional
+   version. Written with its tests and docs in `../lir-wt-move`, uncommitted and
+   not yet compiled. `build/ci/model/lir-held-red.tgz` has the route still on
+   If-Match, `lir-held-green.tgz` is the whole. Left:
+   - a build prefix with Dannan's develop at `d422d63c` or later (`call->if_held`),
+     200 commits past the trial set's Dannan, and a Dagda that builds on it;
+   - `AdminRetained.*:RetainedAdministration.*`, red then green; then commit,
+     push, `COMPLETED.md`.
+   - The page (`ui/src/api.ts:77`, `clear`; `ui/test/standIn.ts:83`) still sends
+     If-Match, which the API then ignores: it must send If-Held in the same
+     move. It is not released.
+   - Two rules of the web standard (Tir Admin's `docs/admin-api.md`, "Changes")
+     that Dannan's kit does not do as read at `b0e62f15`: a tag in If-Match on a
+     merged object is `400 invalid`; a change short of its spread says so in
+     `Tir-Spread` and `spread`, where Lir answers `{"not_yet_safe":true}`. To be
+     raised with the coordinator; Lir writes neither meanwhile.
+   The clients' DELETE (`lir/admin/client_routes.cpp:161`) stays If-Match.
 5. Late data is settled by the later write, with the original stamps. Written
    (`f679cf9`), its 13 tests passed (`COMPLETED.md`):
    `lir/broker/late_data.{h,cpp}` over Dagda's
