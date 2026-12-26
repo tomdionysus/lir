@@ -53,7 +53,9 @@ merged, `later_write_wins`; no decided calls, no change over several keys, one
 domain. Wills will be the only user of a lease. A live node's wills are never
 published on a lapsed lease alone (`lease_wait`).
 
-In order, on one branch from `feature/one-move`, a red test first for each:
+In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
+`feature/one-move`), a red test first for each. Step 1 is in hand: its design
+is at the head of `TODO/2026-12-02-client-ids.md` there, no code written yet.
 
 1. Client-id claims have no expiry and no refresh. The fault, read in the
    code and not yet reproduced: the hourly refresh gives an old claim a new
