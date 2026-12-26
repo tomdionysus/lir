@@ -104,8 +104,15 @@ is not in them yet.
      or a removal the cluster saw stands.
    - `below_frontier`: `read_handover`. Where the cluster still holds an older
      write there (`first` is `brought`), it cannot have seen the brought one,
-     so that is kept with `below_frontier_too` (Lir's reading, with the
-     coordinator for Dagda to check). Otherwise it is left out: a retained message is logged,
+     so that is kept with `below_frontier_too`. Dagda agrees (2026-12-26), but
+     for three cases. The older write was itself put back below the frontier:
+     Lir puts one back only over an older one still held, so it makes no such
+     write. A set re-formed with a loss, or restored from an older copy: the
+     topic then already shows a message that may have been cleared, and the
+     brought one only replaces it with a later one (accepted, by reasoning, not
+     tested). A keep-both space: Lir has none. It rests on Dagda stamping
+     every new write above the dropped frontier, which its step 6 must
+     guarantee and test. Otherwise it is left out: a retained message is logged,
      a claim or a removal is not.
    - A retained message whose payload's object is `named_and_gone` is left out
      and logged, or a SUBSCRIBE's read would look for it for ever;
@@ -133,8 +140,7 @@ is not in them yet.
    writes the routes, the seeding and the break-glass in its kit, after the
    admin routing and page base; Dagda writes the adapter after its step 6 (five
    hosts want it, Lir among them), one record per administrator under a random
-   id. Whether a removal stays final against a later edit made on a cut-off
-   side is with the maintainer. Lir's part is to name the space, merged (a
+   id. A removal is final (Decisions). Lir's part is to name the space, merged (a
    third space in the mapping above), and to pass the seed.
 
 Waits on Dannan: the node states, the found acts, the member list and its
@@ -890,6 +896,9 @@ What Lir owes others:
 - (2026-12-26, the maintainer, relayed by the coordinator) Administrators live
   in a merged space, the later write wins. Accepted with it: one removed on one
   side of a split can sign in on the other until the two meet.
+- (2026-12-26, the maintainer, relayed by the coordinator) Removing an
+  administrator is final: the removal's marker beats any later edit and is kept
+  for good. Adding the person again makes a new id.
 - (2026-12-26, the maintainer, relayed by the coordinator) "Leave it out and
   log": a retained message brought by a node away longer than the window, which
   the cluster does not hold and may have cleared, is left out and logged.
