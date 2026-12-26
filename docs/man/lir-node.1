@@ -226,8 +226,19 @@ store has opened what Lir keeps in it, every CONNECT is refused with 0x88,
 Server unavailable (MQTT 3.1.1: return code 3), the node's status is
 .BR not_ready ,
 and the log says what it waits for, again when that changes. It tries again a
-second after each refusal and needs no restart: a new node waits so until its
-cluster is founded.
+second after each refusal and needs no restart.
+.SH FOUNDING
+A new cluster is founded once, by an operator, on any one of its nodes; no
+package and no node does it by itself, and no node is special for having been
+the one. Until then a new node waits as above, and its log and status name the
+command that founds it. The others join the node that was founded, through
+.BR cluster.bootstrap ;
+founding a second one is refused while it can reach a founded peer.
+.PP
+A node that holds a store from an older version, and no founding, serves
+clients from what it holds while it waits. It is founded over its store by a
+different command, which its log and status name; the one for a new cluster is
+refused there.
 .SH EXIT STATUS
 0 once drained and stopped by a signal, 1 when the node could not run or a
 second signal stopped it at once, or clients or admin requests were still closing 30 s after the

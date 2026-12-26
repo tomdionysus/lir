@@ -25,6 +25,9 @@
 # this checkout, never in the repository. Each node runs as LIR_DEPLOY_USER
 # (default lir) from LIR_DEPLOY_DIR (default /opt/lir-cluster) under the
 # lir-node systemd unit; the user must exist on every node.
+#
+# It never founds the cluster: after a first install an operator does that
+# once, on one node, by the command that node's log names.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)

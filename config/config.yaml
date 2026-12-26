@@ -10,8 +10,8 @@ cluster:
   # The cluster's shared key: the same file on every node. Put it here,
   # readable by root and the lir group only.
   key: /etc/lir/cluster.key
-  # Nodes already in the cluster to meet first, as HOST:PORT; none for the
-  # first node.
+  # The other nodes, as HOST:PORT, on every node alike. A new cluster is then
+  # founded once, by hand, on any one of them: lir-node(1), FOUNDING.
   bootstrap: []
   # What opens the node's key custody, which its store is sealed under: the
   # systemd credential the service loads. Make both once on each node, before
