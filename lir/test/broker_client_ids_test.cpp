@@ -460,6 +460,49 @@ TEST(ClientIds, AfterAHealTheOlderConnectionEnds) {
   EXPECT_TRUE(next.open());
 }
 
+// The same however long the split lasts: a claim keeps the time it was made at,
+// so no other write a node makes for its live connections puts the older one
+// above the newer. The newer one's node makes none here.
+TEST(ClientIds, AfterALongSplitTheOlderConnectionEnds) {
+  size_t nodes = 0;
+  const auto commits = [&](ClientIdSpace::Commit store, dannan::Time&) -> ClientIdSpace::Commit {
+    if (nodes++ != 1) return store;
+    return [store = std::move(store)](const dagda::heads::SpaceId& space, std::vector<dagda::heads::RegisterOp> ops, std::chrono::milliseconds deadline,
+                                      boost::asio::any_io_executor executor, dagda::Context::Registers::Committed done) {
+      const bool conditional = std::any_of(ops.begin(), ops.end(), [](const auto& op) { return op.expect.kind != dagda::heads::RegisterExpect::Kind::any; });
+      if (!conditional) return store(space, std::move(ops), deadline, std::move(executor), std::move(done));
+      boost::asio::post(executor, [done = std::move(done)] {
+        dagda::RegisterEvidence evidence;
+        evidence.mutation.why = "refused by the test";
+        done(std::move(evidence));
+      });
+    };
+  };
+  Cluster cluster(2, brief(), {}, commits);
+  ASSERT_TRUE(cluster.joined);
+  cluster.nodes.network().partition({{0}, {1}});
+  Client older(cluster, 0);
+  ASSERT_EQ(older.connect_as("c").reason, reason::success);
+  const auto claimed = held(cluster, 0, "c");
+  ASSERT_TRUE(claimed);
+  const auto from = cluster.world.now_ms();
+  ASSERT_TRUE(cluster.run([&] { return cluster.world.now_ms() - from > 50; }));
+  Client newer(cluster, 1);
+  ASSERT_EQ(newer.connect_as("c").reason, reason::success);
+  ASSERT_TRUE(cluster.run([&] { return cluster.world.now_ms() - from > 2500; }));
+  EXPECT_TRUE(older.open());
+  EXPECT_TRUE(newer.open());
+  const auto kept = held(cluster, 0, "c");
+  ASSERT_TRUE(kept);
+  EXPECT_EQ(kept->version(), claimed->version());
+  cluster.nodes.network().heal();
+  const auto healed = cluster.world.now_ms();
+  EXPECT_TRUE(cluster.run([&] { return !older.open() || !newer.open() || cluster.world.now_ms() - healed > 30000; }));
+  EXPECT_FALSE(older.open());
+  EXPECT_TRUE(newer.quiet());
+  EXPECT_TRUE(newer.open());
+}
+
 TEST(ClientIds, OtherClientIdsAreUntouched) {
   Cluster cluster(2);
   ASSERT_TRUE(cluster.joined);
@@ -474,21 +517,131 @@ TEST(ClientIds, OtherClientIdsAreUntouched) {
   EXPECT_EQ(cluster.client_ids[0]->taken() + cluster.client_ids[1]->taken(), 0u);
 }
 
-// A DISCONNECT commits nothing: the register is left to expire, and no
-// refresh keeps it.
-TEST(ClientIds, ADisconnectWritesNothingAndTheKeyExpires) {
-  Cluster cluster(1, brief());
+// A connection that ends has its claim removed, on every node, and no other's.
+TEST(ClientIds, ADisconnectRemovesTheClaim) {
+  Cluster cluster(2);
   ASSERT_TRUE(cluster.joined);
+  Client stays(cluster, 0);
+  ASSERT_EQ(stays.connect_as("stays").reason, reason::success);
   {
     Client client(cluster, 0);
     ASSERT_EQ(client.connect_as("c").reason, reason::success);
+    const auto claimed = held(cluster, 0, "c");
+    ASSERT_TRUE(claimed);
+    // Nothing removes it by itself, and nothing puts it again.
+    EXPECT_FALSE(claimed->expires_ns);
     client.send(mqtt::Disconnect{});
     EXPECT_TRUE(client.closes());
   }
-  EXPECT_TRUE(held(cluster, 0, "c").has_value());
-  EXPECT_TRUE(cluster.run([&] { return !held(cluster, 0, "c").has_value(); }));
-  EXPECT_EQ(cluster.client_ids[0]->claimed(), 1u);
-  EXPECT_EQ(cluster.client_ids[0]->refreshed(), 0u);
+  for (size_t node = 0; node < 2; ++node) {
+    EXPECT_TRUE(cluster.run([&] { return !held(cluster, node, "c").has_value(); }, 10s)) << node;
+    EXPECT_TRUE(held(cluster, node, "stays").has_value()) << node;
+  }
+  EXPECT_EQ(cluster.client_ids[0]->claimed(), 2u);
+  EXPECT_TRUE(stays.quiet());
+}
+
+// A connection ended by a later claim removes nothing: the claim is the later
+// one's.
+TEST(ClientIds, AConnectionTakenOverRemovesNothing) {
+  Cluster cluster(1);
+  ASSERT_TRUE(cluster.joined);
+  auto first = std::make_unique<Client>(cluster, 0);
+  ASSERT_EQ(first->connect_as("c").reason, reason::success);
+  Client second(cluster, 0);
+  ASSERT_EQ(second.connect_as("c").reason, reason::success);
+  const auto claimed = held(cluster, 0, "c");
+  ASSERT_TRUE(claimed);
+  EXPECT_TRUE(first->closes());
+  first.reset();
+  cluster.settle();
+  const auto kept = held(cluster, 0, "c");
+  ASSERT_TRUE(kept);
+  EXPECT_EQ(kept->version(), claimed->version());
+}
+
+// A client gone while its claim is in a commit leaves nothing behind it.
+TEST(ClientIds, AClientGoneWhileItsClaimIsCommittedLeavesNoClaim) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  QueuedCommits::Hold hold(commits);
+  auto gone = std::make_unique<Client>(cluster, 0);
+  gone->begin("gone");
+  ASSERT_TRUE(cluster.run([&] { return commits.asked.size() == 1; }));
+  gone.reset();
+  cluster.settle();
+  hold.release();
+  ASSERT_TRUE(cluster.run([&] { return commits.idle(); }));
+  EXPECT_TRUE(cluster.run([&] { return !held(cluster, 0, "gone").has_value(); }, 10s));
+}
+
+// A claim its commit made too late to be answered is removed: its CONNECT was
+// refused.
+TEST(ClientIds, AClaimMadeAfterItWasRefusedIsRemoved) {
+  QueuedCommits commits;
+  Cluster cluster(1, {}, {}, commits.commits());
+  ASSERT_TRUE(cluster.joined);
+  commits.late = {0};
+  Client client(cluster, 0);
+  client.begin("c");
+  ASSERT_EQ(client.answer(), reason::server_unavailable);
+  ASSERT_TRUE(cluster.run([&] { return commits.idle(); }));
+  EXPECT_TRUE(cluster.run([&] { return !held(cluster, 0, "c").has_value(); }, 10s));
+}
+
+// A node that stopped with connections open removes their claims when it is
+// back, and no other node's.
+TEST(ClientIds, ANodeBackFromAStopRemovesTheClaimsItLeft) {
+  dagda::test::SimStoreOptions store;
+  store.keeps_backend = true;
+  Cluster cluster(2, {}, {}, {}, store);
+  ASSERT_TRUE(cluster.joined);
+  Client other(cluster, 1);
+  ASSERT_EQ(other.connect_as("other").reason, reason::success);
+  // Claimed and never released, as when a node loses its power.
+  std::optional<contract::ClientIds::Claim> claim;
+  cluster.client_ids[0]->claim(
+      "left", cluster.world.io.get_executor(), [&](contract::ClientIds::Claim got) { claim = std::move(got); }, [] {});
+  ASSERT_TRUE(cluster.run([&] { return claim.has_value(); }));
+  ASSERT_TRUE(claim->claimed) << claim->why;
+  ASSERT_TRUE(cluster.run([&] { return held(cluster, 1, "left").has_value() && held(cluster, 0, "other").has_value(); }, 10s));
+  cluster.nodes.restart(0);
+  ASSERT_TRUE(cluster.run([&] { return cluster.opened[0] && cluster.claiming[0]; }));
+  EXPECT_TRUE(cluster.run([&] { return !held(cluster, 1, "left").has_value(); }, 20s));
+  EXPECT_TRUE(held(cluster, 1, "other").has_value());
+  EXPECT_TRUE(other.quiet());
+  EXPECT_TRUE(other.open());
+}
+
+// The client left one side of a split for the other, and the side it left
+// removes its claim after the other made one: at the heal the removal is the
+// later write, and the live connection's claim is made again.
+TEST(ClientIds, ARemovalAcrossASplitLeavesTheLiveConnectionItsClaim) {
+  Cluster cluster(2);
+  ASSERT_TRUE(cluster.joined);
+  auto left = std::make_unique<Client>(cluster, 0);
+  ASSERT_EQ(left->connect_as("c").reason, reason::success);
+  ASSERT_TRUE(cluster.run([&] { return held(cluster, 1, "c").has_value(); }, 10s));
+  cluster.nodes.network().partition({{0}, {1}});
+  Client live(cluster, 1);
+  ASSERT_EQ(live.connect_as("c").reason, reason::success);
+  const auto claimed = held(cluster, 1, "c");
+  ASSERT_TRUE(claimed);
+  const auto from = cluster.world.now_ms();
+  ASSERT_TRUE(cluster.run([&] { return cluster.world.now_ms() - from > 50; }));
+  left.reset();
+  ASSERT_TRUE(cluster.run([&] { return !held(cluster, 0, "c").has_value(); }, 10s));
+  cluster.nodes.network().heal();
+  EXPECT_TRUE(cluster.run([&] {
+    const auto now = held(cluster, 0, "c");
+    return now && now->value == claimed->value;
+  }));
+  EXPECT_TRUE(live.quiet());
+  EXPECT_TRUE(live.open());
+  Client next(cluster, 0);
+  ASSERT_EQ(next.connect_as("c").reason, reason::success);
+  EXPECT_EQ(live.expect<mqtt::Disconnect>().reason, reason::session_taken_over);
 }
 
 // A live connection's register is put again before it expires, and is
