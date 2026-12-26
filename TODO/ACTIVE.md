@@ -47,12 +47,11 @@ The design is Dannan's draft 4g of 2026-12-26, in its working tree; the
 rulings are in its `TODO/2026-12-25-cluster-model.md`. Lir answered no
 objection to 4f, with its plan, and none to 4g (2026-12-26, the text whose
 sha256 starts `6cbc000e`; entries 89-114 of `bfea9e73` and
-115-119 of `cbe832b1` the same day). No objection to 120-123, 125-127
-and 129. Its condition on 124 (a cluster upgraded by founding over its stores is
-seeded with its administrators once, and never where it had a space for them) is
-met by entry 128 (`ded91424`). On 128 it asked one thing, not answered yet: a node
-that seeds again after a cut-short run must first be caught up, or an old copy's
-seed beats a later change of password. Changes over several keys or sets
+115-119 of `cbe832b1` the same day). No objection to 120-131 either
+(`f3dba9e4`). Entry 128 took Lir's two points on seeding administrators: a
+cluster upgraded by founding over its stores is seeded once, where it had no
+space for them; only the node that ran the act seeds, and never of itself once
+restored or its stores are lost. Changes over several keys or sets
 are on hold for every host until their model passes; Lir has none. Questions go to the
 coordinator, who puts them to the maintainer.
 
