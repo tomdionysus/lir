@@ -24,6 +24,7 @@
 #include "dannan/listen/certificates.h"
 #include "dannan/listen/listener.h"
 #include "dannan/listen/stream.h"
+#include "dannan/test/fixtures/environment.h"
 #include "dannan/test/fixtures/recording_sink.h"
 #include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
@@ -705,20 +706,37 @@ TEST_F(ClientTest, ATopicMqttCannotCarryIsRefused) {
 }
 
 // TLS, with a certificate made for the test by the openssl command line.
-TEST_F(ClientTest, ConnectsOverTls) {
+struct ClientOverTls : ClientTest {
+  void SetUp() override {
+    ClientTest::SetUp();
+    const std::string command =
+        "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=localhost"
+        " -addext subjectAltName=IP:127.0.0.1 -keyout " +
+        key.string() + " -out " + certificate.string() + " >/dev/null 2>&1";
+    ASSERT_EQ(std::system(command.c_str()), 0);
+  }
+  void connects() {
+    make(mqtt::Version::v5, std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{certificate, key, {}}));
+    ASSERT_NO_FATAL_FAILURE(connect());
+    EXPECT_TRUE(broker->sessions[0]->stream->is_tls());
+    stop_client();
+  }
+
   dannan::test::TempDir dir;
-  const auto key = dir.path() / "key.pem";
-  const auto certificate = dir.path() / "certificate.pem";
-  const std::string command =
-      "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=localhost"
-      " -addext subjectAltName=IP:127.0.0.1 -keyout " +
-      key.string() + " -out " + certificate.string() + " >/dev/null 2>&1";
-  ASSERT_EQ(std::system(command.c_str()), 0);
+  const std::filesystem::path key = dir.path() / "key.pem";
+  const std::filesystem::path certificate = dir.path() / "certificate.pem";
+};
+
+TEST_F(ClientOverTls, ConnectsTrustingTheBundleNamed) {
   config.tls = Tls{certificate, "", certificate, key, dannan::test::classical_tuning(sink)};
-  make(mqtt::Version::v5, std::make_shared<dannan::listen::Certificates>(dannan::listen::CertificatePaths{certificate, key, {}}));
-  connect();
-  EXPECT_TRUE(broker->sessions[0]->stream->is_tls());
-  stop_client();
+  connects();
+}
+
+// With no bundle named, the store the environment leads to is what it trusts.
+TEST_F(ClientOverTls, ConnectsTrustingTheSystemsStore) {
+  const dannan::test::GivenEnvironment environment({{"SSL_CERT_FILE", certificate.string()}});
+  config.tls = Tls{{}, "", certificate, key, dannan::test::classical_tuning(sink), &environment};
+  connects();
 }
 
 TEST_F(ClientTest, AnUnreadableTrustBundleIsRefusedAtConstruction) {
