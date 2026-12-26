@@ -89,12 +89,16 @@ is not in them yet.
    the other side, against `docs/contract.md`. A node removes a claim when its
    connection ends, and its own leftovers after a restart; the claims of a
    node gone for good are cleared on the member events, behind a port.
-2. A SUBSCRIBE is granted when retained messages cannot all be read: what is
-   held is sent, the rest follows once it can be read, and the node logs what
-   was missing (the maintainer, 2026-12-26; Decisions). In hand: the
-   design is at the head of `TODO/2026-11-23-retained.md` there; the
-   `RetainedRead` tests of a failed read, in `broker_retained_test.cpp`,
-   change with it.
+2. A SUBSCRIBE is granted when retained messages cannot all be read (the
+   maintainer, 2026-12-26; Decisions). Written on the branch, not yet compiled;
+   the design is at the head of `TODO/2026-11-23-retained.md` there. To run,
+   `Retained.*:RetainedRead.*`: first `lir-step2-red.tgz` (the new tests on the
+   old code), which must fail `AReadThatCannotBeMadeYetIsGoneOnWith`,
+   `APayloadThatCannotBeReadFollowsOnceItCan`, the two `AMissingMessage...` and
+   `AskingAgainReplacesTheReadStillGoingOn`; then the branch. The other three
+   `RetainedRead` tests changed are guards that pass on both.
+   Six tests of the old rule are replaced by these, one for one or merged; say
+   so in the record.
 3. `lir-node` stays up while it waits for a founding, and says which command
    founds it. A new node refuses CONNECT (0x88; 3.1.1: 3); one with old stores
    serves them. Staying up is written (above). Left: the reason logged is the
