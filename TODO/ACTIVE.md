@@ -91,11 +91,12 @@ is not in them yet.
    the three fixes it has in hand (the coordinator, 2026-12-26); Lir writes
    none of its own. When it is on Dannan's develop,
    `lir/admin/retained_routes.cpp:91` and its tests change.
-5. Late data is settled by the later write, with the original stamps. In hand,
-   written with 13 tests, uncompiled and uncommitted in `../lir-wt-move`:
+5. Late data is settled by the later write, with the original stamps. Written
+   (`f679cf9`), its 13 tests passed (`COMPLETED.md`):
    `lir/broker/late_data.{h,cpp}` over Dagda's
    `v10::LateDataPort` (`feature/cluster-contract`, `2bd42dd22`), tested
-   against a fake; wired in when Dagda serves the port. The design:
+   against a fake. Left: wire it in when Dagda serves the port, and the whole
+   suite, last run at `f600741`, once then. The design:
    - It takes the batches of Lir's two spaces, those pending at the start and
      each as it is told, one at a time, page by page. A batch of anything else
      is left unanswered for an operator, with one warning.
@@ -109,9 +110,9 @@ is not in them yet.
    - A retained message whose payload's object is `named_and_gone` is left out
      and logged, or a SUBSCRIBE's read would look for it for ever;
      `copies_unreachable` waits.
-   - The run is scripted, untracked: `build/ci/model/late-run.sh` (red, broken
-     and green trees, on node-b). Dagda's header is laid into the build prefix
-     there, so the branch builds against no released Dagda until that is out.
+   - Dagda's header is laid into the build prefix (`/root/lir-work/p0160` on
+     node-b and node-c), so the branch builds against no released Dagda until
+     that is out. The run: `build/ci/model/late-run.sh`, untracked.
    - A refusal tries the batch again after a delay that grows; every step may
      be repeated. `take` is answered only when every key is settled.
 6. The found act in the settings, package text, man page and

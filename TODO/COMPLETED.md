@@ -11,6 +11,21 @@ later one may supersede it. The first Lir's record (2026-11-03 to
 2026-11-19, built before the premise was written down) is in
 [`archive/COMPLETED-to-2026-11-19.md`](archive/COMPLETED-to-2026-11-19.md).
 
+## 2026-12-26: late data is settled by the later write, on `feature/cluster-model`
+
+Step 5 of the conformance (`f679cf9`), the maintainer's "Leave it out and
+log"; the design is in `ACTIVE.md`, step 5. Not merged, and not wired into
+`lir-node`: Dagda does not serve the port yet, so the tests use a fake of it.
+
+| `LateDataTest.*`, one run each, release, on node-c | Result |
+|---|---|
+| A stub that does nothing | 0 of 13 passed, as it had to be |
+| Three deliberate faults | 8 of 13 passed; failed the five that had to: `AMessageTheClusterMayHaveClearedIsLeftOutAndLogged`, `AClaimTheClusterMayHaveClearedIsDropped`, `AMessageWhosePayloadIsGoneIsLeftOutAndLogged`, `AMessageWhosePayloadIsOutOfReachWaitsAndHoldsNoOtherBack`, `ABatchAnsweredElsewhereIsLetGo` |
+| The branch | 13 of 13 passed |
+
+The whole suite was not run at this commit; nothing in the node calls the new
+code yet.
+
 ## 2026-12-26: a SUBSCRIBE is granted when retained messages cannot all be read, on `feature/cluster-model`
 
 Step 2 of the conformance (`f600741`), the maintainer's "Grant and stream";
