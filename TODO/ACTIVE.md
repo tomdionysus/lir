@@ -58,16 +58,18 @@ In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 is at the head of `TODO/2026-12-02-client-ids.md` there. Its red run is done
 (2026-12-26, on the old code: 6 new tests failed as designed, the guard
 `AConnectionTakenOverRemovesNothing` passed). The change is committed
-(`4a79581`); its first build failed to compile, over one argument, mended in
-`f0a3860` and not built since. Step 3's waiting part is committed too
-(`c67bc6a`), never built: `lir/broker/opening.h` and its four tests.
+(`4a79581`, mended in `f0a3860`), as is step 3's waiting part (`c67bc6a`:
+`lir/broker/opening.h` and its four tests).
 
-Next, in one claim of one core (asked for on any build node, 2026-12-26):
-the opening tests on the tree whose body does not retry
-(`build/ci/model/lir-opening-red.tgz`, untracked), which must fail in three of
-the four; then the whole branch
-(`lir-opening-green.tgz`) with the opening, client-id and client-id settings
-tests; then the suite once. Then the new client-id tests seen red by breaking
+Run on node-b, 2026-12-26, 15:56Z: the tree whose opening does not retry
+built, and 43 of 46 named tests passed; the three that failed are the three
+that had to (`Opening.OneThatDoesNotOpenIsTriedUntilItDoes`,
+`WhatItWaitsForIsToldWhenItChanges`, `NoTryFollowsItsEnd`). Every client-id
+test passed, so step 1's named run is green.
+
+Next, on the same claim, with the trees in `build/ci/model/` (untracked): the
+whole branch (`lir-opening-green.tgz`), the same tests; the new client-id
+tests seen red by breaking
 the code: `lir-break1.tgz` must fail `ARemovalThatDoesNotStandIsMadeAgain`,
 `AConnectDuringRemovalsIsInTheNextCommit` and
 `ANodeGoneForGoodHasItsClaimsRemoved`; `lir-break2.tgz`
