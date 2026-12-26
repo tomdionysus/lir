@@ -91,7 +91,8 @@ is not in them yet.
    none of its own. When it is on Dannan's develop,
    `lir/admin/retained_routes.cpp:91` and its tests change.
 5. Late data is settled by the later write, with the original stamps. In hand,
-   nothing written yet: `lir/broker/late_data.{h,cpp}` over Dagda's
+   written with 13 tests, uncompiled and uncommitted in `../lir-wt-move`:
+   `lir/broker/late_data.{h,cpp}` over Dagda's
    `v10::LateDataPort` (`feature/cluster-contract`, `2bd42dd22`), tested
    against a fake; wired in when Dagda serves the port. The design:
    - It takes the batches of Lir's two spaces, those pending at the start and
@@ -101,12 +102,15 @@ is not in them yet.
      or a removal the cluster saw stands.
    - `below_frontier`: `read_handover`. Where the cluster still holds an older
      write there (`first` is `brought`), it cannot have seen the brought one,
-     so that is kept with `below_frontier_too` (Lir's reading, to be told to
-     the coordinator). Otherwise it is left out: a retained message is logged,
+     so that is kept with `below_frontier_too` (Lir's reading, with the
+     coordinator for Dagda to check). Otherwise it is left out: a retained message is logged,
      a claim or a removal is not.
    - A retained message whose payload's object is `named_and_gone` is left out
      and logged, or a SUBSCRIBE's read would look for it for ever;
      `copies_unreachable` waits.
+   - The run is scripted, untracked: `build/ci/model/late-run.sh` (red, broken
+     and green trees, on node-b). Dagda's header is laid into the build prefix
+     there, so the branch builds against no released Dagda until that is out.
    - A refusal tries the batch again after a delay that grows; every step may
      be repeated. `take` is answered only when every key is settled.
 6. The found act in the settings, package text, man page and
