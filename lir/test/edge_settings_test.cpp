@@ -469,6 +469,28 @@ TEST(EdgeSettings, TheAdminListenersTlsRelaxesOnlyItsCertificate) {
   EXPECT_EQ(refused.signature_algorithms, suite.signature_algorithms);
 }
 
+// So are the calls to an issuer, which the listeners' relaxations do not touch.
+TEST(EdgeSettings, TheCallsToAnIssuerHaveRelaxationsOfTheirOwn) {
+  const auto suite = suite_algorithms();
+  const auto tuning = [&](std::vector<const char*> refused) {
+    Variables variables;
+    for (const auto* name : refused) variables.values[name] = "true";
+    return lugh_tls_tuning(read_raw({}, variables), suite, dannan::status::ScopedLogger(std::make_shared<dannan::test::RecordingSink>(), "lir.lugh.tls"));
+  };
+  const auto allowed = tuning({"LIR_TLS_RELAXATIONS_MQTT_GROUPS_REFUSE", "LIR_TLS_RELAXATIONS_ADMIN_CERTIFICATE_REFUSE"});
+  EXPECT_EQ(allowed.groups, suite.groups + "/X25519:P-256");
+  EXPECT_TRUE(names(allowed.signature_algorithms, "ECDSA+SHA256"));
+  ASSERT_TRUE(allowed.classical.logger && allowed.classical.peer && allowed.classical.groups);
+  EXPECT_FALSE(allowed.classical.peer->refuse);
+  EXPECT_FALSE(allowed.classical.groups->refuse);
+  EXPECT_FALSE(allowed.classical.certificate);
+  const auto refused = tuning({"LIR_TLS_RELAXATIONS_LUGH_CERTIFICATE_REFUSE", "LIR_TLS_RELAXATIONS_LUGH_GROUPS_REFUSE"});
+  EXPECT_TRUE(refused.classical.peer->refuse);
+  EXPECT_TRUE(refused.classical.groups->refuse);
+  EXPECT_EQ(refused.groups, suite.groups);
+  EXPECT_EQ(refused.signature_algorithms, suite.signature_algorithms);
+}
+
 TEST(EdgeSettings, LughSettingsNeedThePluginAndAnAudience) {
 #ifdef LIR_WITH_LUGH
   EXPECT_THROW(read({"--lugh-issuers", "https://lugh.example"}), config::ConfigError);

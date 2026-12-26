@@ -44,6 +44,10 @@ inline constexpr RelaxationName client_certificate{"mqtt.client_certificate", "a
 // The admin listener's own: browsers do not take a post-quantum certificate yet.
 inline constexpr RelaxationName admin_certificate{"admin.certificate", "a classical certificate of the admin listener, for browsers"};
 
+// The calls to Lugh's issuers: what stands before one is the operator's choice.
+inline constexpr RelaxationName issuer_certificate{"lugh.certificate", "a Lugh issuer's classical certificate"};
+inline constexpr RelaxationName issuer_groups{"lugh.groups", "classical key exchange with a Lugh issuer"};
+
 // Listed after the Suite's own. The groups are a tuple of their own ("/"): a
 // client that has both is asked for the Suite's, whichever share it sent first.
 inline constexpr const char* classical_group_list = "/X25519:P-256";
@@ -169,7 +173,7 @@ void add_settings(config::Reader& reader) {
            setting("admin.page_default", Kind::value, "the items of a page when the call names no limit, at most the ceiling"),
        })
     reader.settings.push_back(std::move(s));
-  for (const auto& relaxation : {own_certificate, classical_groups, client_certificate, admin_certificate})
+  for (const auto& relaxation : {own_certificate, classical_groups, client_certificate, admin_certificate, issuer_certificate, issuer_groups})
     supervise::add_relaxation_setting(reader, prefix, relaxation.name, relaxation.allows);
 }
 
@@ -283,6 +287,18 @@ dannan::listen::TlsTuning admin_tls_tuning(const config::Settings& settings, con
   out.classical.logger = std::move(logger);
   out.classical.certificate = supervise::relaxation_setting(settings, admin_certificate.name, admin_certificate.allows);
   if (!out.classical.certificate->refuse) out.signature_algorithms += classical_signature_list;
+  return out;
+}
+
+dannan::listen::TlsTuning lugh_tls_tuning(const config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite, dannan::status::ScopedLogger logger) {
+  dannan::listen::TlsTuning out;
+  out.groups = suite.groups;
+  out.signature_algorithms = suite.signature_algorithms;
+  out.classical.logger = std::move(logger);
+  out.classical.peer = supervise::relaxation_setting(settings, issuer_certificate.name, issuer_certificate.allows);
+  out.classical.groups = supervise::relaxation_setting(settings, issuer_groups.name, issuer_groups.allows);
+  if (!out.classical.groups->refuse) out.groups += classical_group_list;
+  if (!out.classical.peer->refuse) out.signature_algorithms += classical_signature_list;
   return out;
 }
 

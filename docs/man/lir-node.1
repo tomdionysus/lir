@@ -91,8 +91,20 @@ and
 .BR anonymous.subscribe .
 .TP
 .B lugh.*
-With the Lugh plugin: the issuers whose access tokens sign clients in, and
-the audience a token must name.
+With the Lugh plugin:
+.BR lugh.issuers ,
+whose access tokens sign clients in and people on to the admin API;
+.BR lugh.audience ,
+which a client's token must name (the admin API's must name
+.BR lir );
+and
+.BR lugh.ca ,
+the roots the issuers' certificates chain to. Classical TLS with an issuer is
+allowed, with a warning, unless
+.B tls.relaxations.lugh.certificate.refuse
+or
+.B tls.relaxations.lugh.groups.refuse
+is set.
 .TP
 .B storage.data.*
 The node's Dagda store, which keeps the retained messages and the client

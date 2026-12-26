@@ -28,6 +28,12 @@
 #include "lir/test/fixtures/real_time.h"
 #include "lir/test/fixtures/servers.h"
 
+#ifdef LIR_WITH_LUGH
+#include "dannan/identity/signing.h"
+#include "lugh/client/admin_verifier.h"
+#include "lugh/client/testing.h"
+#endif
+
 // The admin listener as a node serves it (TODO/2026-12-23-admin-plugin.md):
 // the kit's routes, Dannan's, Lir's, the page and the console's module.
 namespace lir::edge {
@@ -291,6 +297,52 @@ TEST_F(EdgeAdmin, WithNobodyToSignOnThereIsNoSignOn) {
   start();
   EXPECT_EQ(sign("ada", "right").status, 404u);
 }
+
+#ifdef LIR_WITH_LUGH
+// A person signed on at Lugh, beside a configured token, as the root wires
+// them: the names Lugh gives the scopes are the ones Lir's routes ask for.
+struct EdgeAdminLugh : EdgeAdmin {
+  static constexpr const char* issuer = "https://lugh.example";
+
+  EdgeAdminLugh() { either = std::make_unique<dannan::admin::FirstOf>(std::vector<dannan::admin::FirstOf::Entry>{{verifier, {}}, {people, {}}}); }
+  std::string token(const std::string& audience, const std::string& scope) const {
+    return lugh::client::testing::sign_access_token(key, "k1",
+                                                    {{"iss", issuer},
+                                                     {"sub", "person-7"},
+                                                     {"aud", audience},
+                                                     {"client_id", "console"},
+                                                     {"exp", wall.unix_ms() / 1000 + 300},
+                                                     {"jti", "j1"},
+                                                     {"scope", scope}});
+  }
+  test::HttpAnswer with(const std::string& token, const std::string& target) { return ask("GET", target, {{"Authorization", "Bearer " + token}}); }
+
+  const dannan::identity::SigningKey key = dannan::identity::SigningKey::generate(dannan::identity::SigningAlgorithm::es256);
+  lugh::client::Verifier issued{{issuer}, wall};
+  lugh::client::AdminVerifier people{issued, "lir"};
+};
+
+TEST_F(EdgeAdminLugh, APersonSignedOnAtLughIsHeldToTheirScopes) {
+  issued.set_keys(issuer, lugh::client::testing::jwks(key, "k1"));
+  start();
+  const auto who = with(token("lir", "openid lir:read"), "/api/v1/whoami");
+  ASSERT_EQ(who.status, 200u) << who.body;
+  EXPECT_EQ(who.object().at("subject").as_string(), "person-7");
+  EXPECT_EQ(with(token("lir", "lir:read"), "/api/v1/nodes").status, 200u);
+  EXPECT_EQ(with(token("lir", "lir:admin"), "/api/v1/retained").status, 200u);
+  // Lugh knows the person, and has granted them nothing here.
+  EXPECT_EQ(with(token("lir", "openid"), "/api/v1/nodes").status, 403u);
+  EXPECT_EQ(with(token("hearth", "lir:read"), "/api/v1/nodes").status, 401u);
+  EXPECT_EQ(read("/api/v1/nodes").status, 200u);
+}
+
+// A console that is told 401 sends everyone to sign on again, for nothing.
+TEST_F(EdgeAdminLugh, BeforeTheIssuersKeysComeOnlyItsTokensWait) {
+  start();
+  EXPECT_EQ(with(token("lir", "lir:read"), "/api/v1/nodes").status, 503u);
+  EXPECT_EQ(read("/api/v1/nodes").status, 200u);
+}
+#endif
 
 // A page installed in part is found at the start, not by whoever opens it.
 TEST_F(EdgeAdmin, AManifestThatCannotBeReadStopsTheStart) {

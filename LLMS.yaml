@@ -284,7 +284,9 @@ interfaces:
     transports: [tls, http]
     authentication: >-
       A bearer token with the scopes lir:read, lir:clients.write,
-      lir:retained.write or lir:admin. Lugh's tokens are not accepted yet.
+      lir:retained.write or lir:admin: a configured token, a password's
+      session, or, in a node built with the Lugh plug-in, a Lugh access token
+      for the audience lir.
     specification:
       path: docs/admin.md
       authority: informative

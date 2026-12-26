@@ -26,7 +26,16 @@
   the page and console module that show them, with how many writes of each
   node are kept and not yet safe. It is called with a configured
   token (`admin.tokens`) or, on the node's own page, a password
-  (`admin.users`).
+  (`admin.users`). A node built with the Lugh plugin also takes the access
+  tokens its issuers give for `lir`, the Tir Admin console's among them.
+- With the Lugh plugin, a node logs when an issuer's keys cannot be read, with
+  the reason, and when they are read again; and it lets go of Lugh's client
+  before its io context ends, as that client requires. It ended in the wrong
+  order before.
+- With the Lugh plugin, a classical certificate or key exchange of an issuer is
+  allowed with a warning, or refused by `tls.relaxations.lugh.certificate.refuse`
+  and `tls.relaxations.lugh.groups.refuse`. An issuer with RSA anywhere in its
+  chain is refused.
 - The service units (`lir.service`, and the standing cluster's
   `lir-node.service`) start after `time-sync.target` and want it, so a node
   does not judge expiry and leases by a clock not yet set.

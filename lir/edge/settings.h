@@ -43,7 +43,11 @@
 //     server's certificate, the key exchange and a client's certificate. Each
 //     is allowed by default, with a warning logged at each use.
 //   anonymous.allow, anonymous.publish, anonymous.retain, anonymous.subscribe
-//   lugh.issuers, lugh.audience, lugh.ca (with the Lugh plugin)
+//   lugh.issuers, lugh.audience, lugh.ca (with the Lugh plugin). The issuers'
+//     tokens sign MQTT clients in, by lugh.audience, and people on to the admin
+//     API, by its own name there, "lir".
+//   tls.relaxations.<name>.refuse, for lugh.certificate and lugh.groups:
+//     refuses classical TLS on the calls to an issuer, likewise.
 //   storage.data.path, storage.data.limit, storage.data.reserve_free: the
 //     node's Dagda store's one DATA backend, where a retained payload too
 //     large for a register is kept; without a path the store keeps heads
@@ -122,6 +126,11 @@ dannan::listen::TlsTuning tls_tuning(const dannan::config::Settings& settings, c
 // and a classical certificate unless its relaxation refuses it.
 dannan::listen::TlsTuning admin_tls_tuning(const dannan::config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite,
                                            dannan::status::ScopedLogger logger);
+
+// The calls to Lugh's issuers: the Suite's algorithms, then the classical ones
+// that no relaxation refuses. They present no certificate.
+dannan::listen::TlsTuning lugh_tls_tuning(const dannan::config::Settings& settings, const dannan::crypto::TlsAlgorithms& suite,
+                                          dannan::status::ScopedLogger logger);
 
 // admin.tokens, none when not given. Throws dannan::config::ConfigError naming
 // the entry that cannot be used.

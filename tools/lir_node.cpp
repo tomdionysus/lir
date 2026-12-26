@@ -59,6 +59,7 @@
 
 #ifdef LIR_WITH_LUGH
 #include "lir/auth/lugh.h"
+#include "lugh/client/admin_verifier.h"
 #include "lugh/client/relying_party.h"
 #endif
 
@@ -197,6 +198,7 @@ int main(int argc, char** argv) {
   std::unique_ptr<lir::contract::Authenticator> authenticator;
 #ifdef LIR_WITH_LUGH
   std::unique_ptr<lugh::client::RelyingParty> relying_party;
+  std::unique_ptr<lugh::client::AdminVerifier> lugh_people;
 #endif
   std::unique_ptr<lir::broker::RetainedSpace> retained;
   std::unique_ptr<lir::broker::ClientIdSpace> client_ids;
@@ -275,11 +277,21 @@ int main(int argc, char** argv) {
       lugh.issuers = settings.lugh_issuers;
       lugh.audience = settings.lugh_audience;
       lugh.ca_path = settings.lugh_ca;
-      relying_party = std::make_unique<lugh::client::RelyingParty>(program.io(), std::move(lugh), context.time().source(), wall);
+      lugh.tls = lir::edge::lugh_tls_tuning(program.settings(), suite.tls, program.logger("lir.lugh.tls"));
+      lugh.keys.logger.emplace(program.logger("lir.lugh"));
+      relying_party = std::make_unique<lugh::client::RelyingParty>(program.io(), std::move(lugh), context.time().source(), wall, environment);
       relying_party->start();
       authenticator = std::make_unique<lir::auth::Lugh>([&party = *relying_party](std::string_view token) { return party.verify(token); }, settings.anonymous,
                                                         context.time().source(), wall);
-      program.on_stop([&] { relying_party->stop(); });
+      // After the listeners above, and while the io context and the node's clock
+      // it holds are still there: they end with run_node_program.
+      program.on_stop([&] {
+        relying_party->stop();
+        credentials.reset();
+        lugh_people.reset();
+        authenticator.reset();
+        relying_party.reset();
+      });
     }
 #endif
     if (!authenticator) authenticator = std::make_unique<lir::auth::Anonymous>(settings.anonymous);
@@ -301,6 +313,13 @@ int main(int argc, char** argv) {
         kinds.push_back({*sign_on, std::string(dannan::admin::session_prefix)});
       }
       kinds.push_back({*verifier, {}});
+#ifdef LIR_WITH_LUGH
+      // After the configured tokens, so those are taken while no issuer answers.
+      if (relying_party) {
+        lugh_people = std::make_unique<lugh::client::AdminVerifier>(relying_party->verifier(), settings.admin->api.service);
+        kinds.push_back({*lugh_people, {}});
+      }
+#endif
       credentials = std::make_unique<dannan::admin::FirstOf>(std::move(kinds));
       // Each by itself: one that cannot be read does not hold back the other.
       program.on_reload([&, log] {
@@ -336,7 +355,8 @@ int main(int argc, char** argv) {
               .figures = [&](boost::asio::any_io_executor executor, auto done) { server->views().figures(std::move(executor), std::move(done)); },
               .wall = wall,
               .files = files});
-      if (verifier->size() == 0 && !sign_on) log.warn("the admin API has neither a token nor a user configured, so every call to it is refused");
+      if (verifier->size() == 0 && !sign_on && settings.lugh_issuers.empty())
+        log.warn("the admin API has no token, user or Lugh issuer configured, so every call to it is refused");
     }
     server->start();
     if (admin) {

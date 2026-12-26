@@ -86,24 +86,56 @@ is a secret, as whoever reads it can try passwords against it. Put it in
 
 ### People: Lugh
 
-Not yet: the node does not accept Lugh's tokens in this version. When it does,
-Lir is registered at Lugh once, as an application of kind `api` with
-`scope_prefix` `lir`, which gives the scopes above their names. Lugh never lets
-a prefix be changed, or used again once its application is deleted, so do not
-delete that application to start afresh.
+A node built with the Lugh plugin takes the access tokens of the issuers it is
+given, on every node alike:
+
+```yaml
+lugh:
+  issuers: [https://id.example.com]
+  audience: lir
+```
+
+`lugh.audience` is what an MQTT client's token must name. A token for the admin
+API must name `lir`, whatever that setting is.
+
+At Lugh, an administrator:
+
+1. registers Lir once, as an application of kind `api` with `scope_prefix`
+   `lir`, which gives the scopes above their names. Lugh never lets a prefix be
+   changed, or used again once its application is deleted, so do not delete
+   that application to start afresh;
+2. adds `lir` to the `audiences` of each application that will call the API,
+   the console among them, and the scopes it may ask for to its `scopes`. Its
+   `sender_constraint` is `none` and `opaque_access_tokens` off: the node
+   refuses a token bound to a key or a certificate;
+3. grants the scopes to the groups whose people may use them.
+
+| Answer | Why |
+|---|---|
+| 401 | The token is not a trusted issuer's, is not for `lir`, has ended, or is bound |
+| 403 | The person is known, and has not been granted the scope the call needs |
+| 503 | The node has not yet read an issuer's keys. It keeps trying, and its log names the issuer and the reason; configured tokens and passwords still work |
+
+A node checks a token by itself, so one that Lugh revokes is taken until it
+ends, 300 seconds unless its application says otherwise.
+
+The node's own page does not sign on with Lugh: it takes a password or a
+configured token. Lugh's sign-on is the console's.
+
+The certificate and the key exchange of an issuer may be classical, with a
+warning logged at each use, unless `tls.relaxations.lugh.certificate.refuse` or
+`tls.relaxations.lugh.groups.refuse` is set. RSA is refused either way.
 
 ## In the Tir Admin console
 
 The console loads Lir's screens from the node and signs people on with Lugh, so
-it needs the step above that this version lacks. Until then, list Lir in the
-console's registry by its own page, which the console links to:
+the node needs `lugh.issuers` as above. Lir's entry in the console's registry
+gives its `origin` and the `scopes` to ask for, and the console's origin is
+allowed on every node:
 
 ```json
-{ "id": "lir", "title": "Lir", "standalone": "https://lir.example.com:9443/" }
+{ "id": "lir", "title": "Lir", "origin": "https://lir.example.com:9443", "scopes": ["lir:read"] }
 ```
-
-Once Lugh's tokens are accepted, the entry becomes an `origin` with `scopes`,
-and the console's origin is allowed on every node:
 
 ```yaml
 admin:
