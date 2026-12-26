@@ -55,13 +55,12 @@ published on a lapsed lease alone (`lease_wait`).
 
 In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
 `feature/one-move`), a red test first for each. Step 1 is in hand: its design
-is at the head of `TODO/2026-12-02-client-ids.md` there. Its red tests are
-committed (`22da21c`, on the old code, not yet run); next is the red run on a
-build node, then `client_ids.cpp`, the settings `client_ids.refresh` and
-`client_ids.expiry` out of the code, man page and config, and the green run.
-Tests to change with the code: `ClientIdsPastAsciiAreKeptThroughARestart` and
-`AThousandConnectsAtOnceWithTheirRegistersHeldAreAccepted` hold their
-registers from a second node, since a node now removes its own leftovers.
+is at the head of `TODO/2026-12-02-client-ids.md` there, its red tests are
+committed (`22da21c`, `c29c560`), and its change is written: `client_ids.cpp`
+and `.h`, the settings `client_ids.refresh` and `client_ids.expiry` out of the
+code, man page and config, and the tests that went with them. Next, in order:
+the red run's result on the old code, a build of the change, the client-id
+tests, the suite once, and the record of why any test left or changed.
 
 1. Client-id claims have no expiry and no refresh. The fault, read in the
    code and not yet reproduced: the hourly refresh gives an old claim a new
