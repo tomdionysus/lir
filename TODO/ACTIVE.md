@@ -54,17 +54,19 @@ domain. Wills will be the only user of a lease. A live node's wills are never
 published on a lapsed lease alone (`lease_wait`).
 
 In order, on `feature/cluster-model` (`../lir-wt-move`, cut from
-`feature/one-move`), a red test first for each. Step 1 is in hand: its design
-is at the head of `TODO/2026-12-02-client-ids.md` there, its red tests are
-committed (`22da21c`, `c29c560`), and its change is written: `client_ids.cpp`
-and `.h`, the settings `client_ids.refresh` and `client_ids.expiry` out of the
-code, man page and config, and the tests that went with them. Next, in order:
-the red run's result on the old code, a build of the change, the client-id
-tests, the suite once, and the record of why any test left or changed.
+`feature/one-move`), a red test first for each. Step 1's design
+is at the head of `TODO/2026-12-02-client-ids.md` there. Its red run is done
+(2026-12-26, on the old code: 6 new tests failed as designed, the guard
+`AConnectionTakenOverRemovesNothing` passed), and the change is committed
+(`4a79581`), its first build and client-id run going. Then the suite once, and
+the record of why any test left or changed. Step 2's design is in
+`TODO/2026-11-23-retained.md` there, nothing written; its red tests are next
+(the `RetainedRead` tests of a failed read change with it, in
+`broker_retained_test.cpp`).
 
-1. Client-id claims have no expiry and no refresh. The fault, read in the
-   code and not yet reproduced: the hourly refresh gives an old claim a new
-   stamp, so after a split longer than an hour it beats a newer claim made on
+1. Client-id claims have no expiry and no refresh. The fault, reproduced on
+   the old code: the refresh gives an old claim a new stamp, so after a split
+   longer than the refresh (an hour) it beats a newer claim made on
    the other side, against `docs/contract.md`. A node removes a claim when its
    connection ends, and its own leftovers after a restart; the claims of a
    node gone for good are cleared on the member events, behind a port.
@@ -989,7 +991,9 @@ Not reopened without asking the maintainer.
   "no hosted CI" of 2026-12-07; linked packages stand, and arm64 only stood
   until the next decision.
   Reason: failing runs were mailing him, and he wants working ones.
-- (2026-12-11, the maintainer) When the retained messages for a SUBSCRIBE
+- (2026-12-11, the maintainer; replaced for step 2 by the cluster design's rule
+  that nothing is refused because a node cannot see everything, 2026-12-26)
+  When the retained messages for a SUBSCRIBE
   cannot be read after a bounded number of tries, the client is told: the
   SUBACK reports failure for that filter and the subscription is dropped;
   when it fails part way through the list, the connection is closed, with a
