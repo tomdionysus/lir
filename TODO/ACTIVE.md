@@ -60,8 +60,8 @@ is at the head of `TODO/2026-12-02-client-ids.md` there. Its red run is done
 `AConnectionTakenOverRemovesNothing` passed), and the change is committed
 (`4a79581`), its first build and client-id run going. Then the suite once, and
 the record of why any test left or changed. Step 2's design is in
-`TODO/2026-11-23-retained.md` there, nothing written; its red tests are next
-(the `RetainedRead` tests of a failed read change with it, in
+`TODO/2026-11-23-retained.md` there, a proposal
+until the maintainer answers (the `RetainedRead` tests of a failed read change with it, in
 `broker_retained_test.cpp`).
 
 1. Client-id claims have no expiry and no refresh. The fault, reproduced on
@@ -71,7 +71,9 @@ the record of why any test left or changed. Step 2's design is in
    connection ends, and its own leftovers after a restart; the claims of a
    node gone for good are cleared on the member events, behind a port.
 2. SUBSCRIBE is not refused when retained messages cannot all be read: what is
-   held is sent, the rest follows. This replaces the refusal of 2026-12-11.
+   held is sent, the rest follows. It would replace the
+   maintainer's decision of 2026-12-11 (Decisions), so nothing is built until
+   he answers; asked 2026-12-26. Step 3 goes ahead meanwhile.
 3. `lir-node` stays up while it waits for a founding, and says which command
    founds it. A new node refuses CONNECT (0x88; 3.1.1: 3); one with old stores
    serves them. Today it exits when its spaces do not open in 30 s.
@@ -991,8 +993,8 @@ Not reopened without asking the maintainer.
   "no hosted CI" of 2026-12-07; linked packages stand, and arm64 only stood
   until the next decision.
   Reason: failing runs were mailing him, and he wants working ones.
-- (2026-12-11, the maintainer; replaced for step 2 by the cluster design's rule
-  that nothing is refused because a node cannot see everything, 2026-12-26)
+- (2026-12-11, the maintainer; stands until he says otherwise: whether the
+  cluster design changes it was asked through the coordinator, 2026-12-26)
   When the retained messages for a SUBSCRIBE
   cannot be read after a bounded number of tries, the client is told: the
   SUBACK reports failure for that filter and the subscription is dropped;
